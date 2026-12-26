@@ -20,6 +20,9 @@ public record PlanSpec(ResourceLocation target, int qty, String name, int minute
             Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("choices", Map.of()).forGetter(PlanSpec::choices)
     ).apply(i, PlanSpec::new));
 
+    /** Letras que ocupa lo elegido. */
+    int weight() { return choices.entrySet().stream().mapToInt(e -> e.getKey().length() + e.getValue().length()).sum(); }
+
     public PlanSpec sanitized() {
         Map<String, String> c = new LinkedHashMap<>();
         for (var e : choices.entrySet()) {

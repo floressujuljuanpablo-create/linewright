@@ -99,6 +99,7 @@ public final class ClientSetup {
                 if (e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) Fantasma.click(e.isUseItem());
                 return;
             }
+            if (Fantasma.held() && (e.isUseItem() || e.isAttack())) { e.setCanceled(true); e.setSwingHand(false); return; }
             if (!e.isUseItem()) return;
             BlockPos p = WallPicture.lookedAt();
             if (p == null) return;

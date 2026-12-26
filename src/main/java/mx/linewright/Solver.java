@@ -65,6 +65,9 @@ public class Solver {
         private final List<Long> per = new ArrayList<>();
         private double yield = 1;
         int duration, slots;
+        /** Que casillas usa la receta en los ensambladores mecanicos, de izquierda a derecha y de arriba a abajo; vacio si no importa. */
+        public boolean[] shape = {};
+        public int shapeWide;
         /** Juegos de maquinas para terminar a tiempo y piezas de cada una. */
         public int groups = 1;
         public final Map<ResourceLocation, Integer> need = new LinkedHashMap<>();

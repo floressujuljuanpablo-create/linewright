@@ -24,7 +24,7 @@ public record UpdateWallPayload(BlockPos pos, int width, int height, int zoom, b
     public static void handle(UpdateWallPayload p, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
             var player = ctx.player();
-            if (player.distanceToSqr(p.pos().getCenter()) > 100) return;
+            if (player.isSpectator() || player.distanceToSqr(p.pos().getCenter()) > 100 || !player.level().isLoaded(p.pos()) || !player.level().mayInteract(player, p.pos())) return;
             if (player.level().getBlockEntity(p.pos()) instanceof LaminaBlockEntity be) be.apply(p.width(), p.height(), p.zoom(), p.expanded(), p.toggle());
         });
     }

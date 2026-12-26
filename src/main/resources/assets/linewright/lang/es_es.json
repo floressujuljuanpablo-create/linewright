@@ -278,6 +278,7 @@
  "linewright.tip.marcar": "Agáchate y haz clic derecho en un cofre para contarlo",
  "linewright.msg.cofre_dentro": "Cofre marcado (%s de %s)",
  "linewright.msg.cofre_fuera": "Cofre desmarcado (%s de %s)",
+ "linewright.msg.no_cabe": "En el portaplanos ya no cabe más: borra primero alguna línea",
  "linewright.msg.cofre_no": "Eso no guarda objetos ni líquidos",
  "linewright.msg.cofre_abrelo": "Ábrelo primero",
  "linewright.msg.cofre_lleno": "Ya marcaste %s, el máximo",

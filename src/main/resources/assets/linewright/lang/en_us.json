@@ -278,6 +278,7 @@
  "linewright.tip.marcar": "Sneak and right-click a chest to count it",
  "linewright.msg.cofre_dentro": "Chest marked (%s of %s)",
  "linewright.msg.cofre_fuera": "Chest unmarked (%s of %s)",
+ "linewright.msg.no_cabe": "The Plan Tube cannot hold more: delete a line first",
  "linewright.msg.cofre_no": "That does not store items or fluids",
  "linewright.msg.cofre_abrelo": "Open it first",
  "linewright.msg.cofre_lleno": "You already marked %s, the maximum",

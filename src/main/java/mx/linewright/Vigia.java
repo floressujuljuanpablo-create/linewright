@@ -60,7 +60,7 @@ import java.util.*;
 public final class Vigia {
     private Vigia() {}
     /** Cada cuantos ticks se mira. Impar, para no caer siempre en el mismo punto del ciclo de una maquina. */
-    private static final int EVERY = 7, REFRESH = 140, WAIT = 400, MAX_GAP = 2400, MAX_NET = 4096;
+    private static final int EVERY = 7, REFRESH = 140, WAIT = 400, MAX_GAP = 2400, MAX_NET = 4096, MAX_WATCH = 2 * EstucheData.MAX_FACTORIES;
     public static final int MAX_MACHINES = 128;
 
     enum Causa { NADA, GIRO, SOBRECARGA, LENTO, BANDA, FALTA, LLENO, MANO, CALOR }
@@ -114,12 +114,12 @@ public final class Vigia {
         });
         if (out) { tube.set(Linewright.ESTUCHE_DATA.get(), d.withFactories(l)); return "fabrica_fuera"; }
         if (!k.hasNetwork()) return "fabrica_sin_giro";
-        Fabrica f = new Fabrica();
+        GlobalPos g = GlobalPos.of(level.dimension(), pos.immutable());
+        Fabrica f = ALL.getOrDefault(g, new Fabrica());      // si otro jugador ya la vigila, se comparte lo medido
         discover(level, k, f);
         if (f.machines.isEmpty()) return "fabrica_vacia";
-        l.removeIf(g -> { ServerLevel w = level.getServer().getLevel(g.dimension()); return w == null || w.isLoaded(g.pos()) && !kinetic(w, g.pos()); });
+        l.removeIf(x -> { ServerLevel w = level.getServer().getLevel(x.dimension()); return w == null || w.isLoaded(x.pos()) && !kinetic(w, x.pos()); });
         if (l.size() >= EstucheData.MAX_FACTORIES) return "fabrica_llena";
-        GlobalPos g = GlobalPos.of(level.dimension(), pos.immutable());
         l.add(g);
         ALL.put(g, f);
         f.age = 0;
@@ -129,10 +129,28 @@ public final class Vigia {
     public static int size(ServerLevel level, BlockPos pos) { Fabrica f = ALL.get(GlobalPos.of(level.dimension(), pos)); return f == null ? 0 : f.machines.size(); }
 
     private static boolean known(Level l, BlockEntity be) {
-        if (be instanceof MechanicalCrafterBlockEntity c) return RecipeGridHandler.getTargetingCrafter(c) == null;     // de cada grupo, solo el que entrega
+        if (be instanceof MechanicalCrafterBlockEntity c) return l.isAreaLoaded(be.getBlockPos(), 1) && RecipeGridHandler.getTargetingCrafter(c) == null;     // de cada grupo, solo el que entrega
         if (be instanceof SawBlockEntity) return be.getBlockState().getValue(BlockStateProperties.FACING) == Direction.UP;
         return be instanceof BasinOperatingBlockEntity || be instanceof DeployerBlockEntity || be instanceof MillstoneBlockEntity
                 || be instanceof SpoutBlockEntity || be instanceof CrushingWheelControllerBlockEntity;
+    }
+
+    /** Un surtidor o unas trituradoras son de esta fabrica si las mueve o las alimenta una pieza de su red. */
+    private static boolean ours(Level l, Set<BlockPos> net, BlockEntity be) {
+        BlockPos p = be.getBlockPos();
+        if (be instanceof CrushingWheelControllerBlockEntity) return Direction.stream().anyMatch(d -> net.contains(p.relative(d)));
+        if (!(be instanceof SpoutBlockEntity)) return false;
+        if (l.getBlockEntity(p.below(2)) instanceof BeltBlockEntity b && b.hasNetwork()) return net.contains(p.below(2));
+        return BlockPos.betweenClosedStream(p.offset(-3, -3, -3), p.offset(3, 3, 3)).anyMatch(net::contains);
+    }
+    /** Una maquina que ya se vigilaba y se quedo sin giro, o cuyo chunk no esta cargado, sigue en la lista. */
+    private static boolean stays(ServerLevel l, Maq m) {
+        if (!l.isLoaded(m.pos)) return true;
+        BlockEntity be = l.getBlockEntity(m.pos);
+        if (be == null || be.getBlockState().getBlock() != m.block) return false;
+        if (be instanceof KineticBlockEntity k) return !k.hasNetwork();
+        return be instanceof CrushingWheelControllerBlockEntity && Direction.stream().map(d -> m.pos.relative(d)).filter(l::isLoaded)
+                .noneMatch(p -> l.getBlockEntity(p) instanceof KineticBlockEntity k && k.hasNetwork());
     }
 
     private static void discover(ServerLevel l, KineticBlockEntity anchor, Fabrica f) {
@@ -157,20 +175,26 @@ public final class Vigia {
             if (chunk != null) for (BlockEntity be : chunk.getBlockEntities().values()) {
                 BlockPos p = be.getBlockPos();
                 if ((be instanceof SpoutBlockEntity || be instanceof CrushingWheelControllerBlockEntity) && !be.isRemoved()
-                        && p.getX() >= x0 - 3 && p.getX() <= x1 + 3 && p.getY() >= y0 - 3 && p.getY() <= y1 + 3 && p.getZ() >= z0 - 3 && p.getZ() <= z1 + 3) found.add(be);
+                        && p.getX() >= x0 - 3 && p.getX() <= x1 + 3 && p.getY() >= y0 - 3 && p.getY() <= y1 + 3 && p.getZ() >= z0 - 3 && p.getZ() <= z1 + 3 && ours(l, all, be)) found.add(be);
             }
         }
         found.sort(Comparator.comparing(BlockEntity::getBlockPos));
-        Map<BlockPos, Maq> old = new HashMap<>(f.machines);
+        Map<BlockPos, Maq> old = new LinkedHashMap<>(f.machines);
         f.machines.clear();
         f.net = all;
-        Map<Block, Integer> count = new HashMap<>();
+        Set<BlockPos> seen = new HashSet<>();
+        for (BlockEntity be : found) seen.add(be.getBlockPos());
+        // Las conocidas conservan su numero aunque se agreguen o quiten otras
+        for (Maq m : old.values()) if (seen.contains(m.pos) ? l.getBlockState(m.pos).is(m.block) : stays(l, m)) f.machines.put(m.pos, m);
+        Map<Block, Set<Integer>> used = new HashMap<>();
+        for (Maq m : f.machines.values()) used.computeIfAbsent(m.block, k -> new HashSet<>()).add(m.n);
         for (BlockEntity be : found) {
             if (f.machines.size() >= MAX_MACHINES) break;
             Block b = be.getBlockState().getBlock();
-            Maq m = old.get(be.getBlockPos());
-            if (m == null || m.block != b) m = new Maq(be.getBlockPos().immutable(), b);
-            m.n = count.merge(b, 1, Integer::sum);
+            if (f.machines.containsKey(be.getBlockPos())) continue;
+            Maq m = new Maq(be.getBlockPos().immutable(), b);
+            Set<Integer> u = used.computeIfAbsent(b, k -> new HashSet<>());
+            for (m.n = 1; !u.add(m.n); ) m.n++;
             f.machines.put(m.pos, m);
         }
     }
@@ -187,9 +211,10 @@ public final class Vigia {
         for (Fabrica f : ALL.values()) f.watchers.clear();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             var inv = p.getInventory();
+            Set<GlobalPos> mine = new HashSet<>();      // con muchos portaplanos encima no se puede poner al servidor a vigilar de mas
             for (int i = 0; i < inv.getContainerSize(); i++) {
                 EstucheData d = inv.getItem(i).get(Linewright.ESTUCHE_DATA.get());
-                if (d != null) d.factories().stream().limit(EstucheData.MAX_FACTORIES).forEach(g -> ALL.computeIfAbsent(g, k -> new Fabrica()).watchers.add(p));
+                if (d != null) for (GlobalPos g : d.factories()) if (mine.contains(g) || mine.size() < MAX_WATCH && mine.add(g)) ALL.computeIfAbsent(g, k -> new Fabrica()).watchers.add(p);
             }
         }
         for (Iterator<Map.Entry<GlobalPos, Fabrica>> it = ALL.entrySet().iterator(); it.hasNext(); ) {
@@ -217,6 +242,8 @@ public final class Vigia {
 
     private static void check(ServerLevel l, GlobalPos at, Fabrica f) {
         KineticBlockEntity a = l.getBlockEntity(at.pos()) instanceof KineticBlockEntity k ? k : null;
+        // La pieza marcada se quedo sin giro: si otra maquina de la fabrica sigue girando, la fabrica no esta parada
+        if (a == null || !a.isOverStressed() && a.getSpeed() == 0) for (BlockPos p : f.machines.keySet()) if (l.isLoaded(p) && l.getBlockEntity(p) instanceof KineticBlockEntity k && k.hasNetwork() && k.getSpeed() != 0) { a = k; break; }
         if (a == null) for (BlockPos p : f.net) if (l.isLoaded(p) && l.getBlockEntity(p) instanceof KineticBlockEntity k) { a = k; break; }    // quitaron la pieza marcada
         if (a == null) return;
         f.age += EVERY;
@@ -241,7 +268,12 @@ public final class Vigia {
         // Si se paro toda la red, es un solo aviso
         boolean over = a.isOverStressed(), down = over || a.getSpeed() == 0;
         f.down = down ? f.down + EVERY : 0;
-        if (!down) { f.told = false; alerts(l, f); return; }
+        if (!down) {
+            if (f.told) for (Maq m : f.machines.values()) { m.told = false; m.idle = 0; }      // volvio el giro: la que no arranque merece su propio aviso
+            f.told = false;
+            alerts(l, f);
+            return;
+        }
         if (f.told || f.down < WAIT / 2) return;
         f.told = true;
         boolean worked = false;
@@ -366,7 +398,7 @@ public final class Vigia {
             m.rpm = 0;
             if (c.crushingspeed == 0) m.stop(Causa.GIRO, null); else inside(m, c.inventory);
         } else if (be instanceof SpoutBlockEntity s) spout(l, m, s);
-        else if (be instanceof MechanicalCrafterBlockEntity c) crafter(m, c);
+        else if (be instanceof MechanicalCrafterBlockEntity c && l.isAreaLoaded(m.pos, 16)) crafter(m, c);
     }
 
     private static void basin(ServerLevel l, Maq m, BasinOperatingBlockEntity b, BasinBlockEntity basin) {
@@ -431,6 +463,7 @@ public final class Vigia {
     private static void deployer(ServerLevel l, Maq m, DeployerBlockEntity d) {
         m.busy = !"WAITING".equals(String.valueOf(field(DeployerBlockEntity.class, "state", d)));
         BlockPos aim = m.pos.relative(d.getBlockState().getValue(BlockStateProperties.FACING), 2);
+        if (!l.isLoaded(aim)) return;
         boolean line = l.getBlockEntity(aim) instanceof DepotBlockEntity || l.getBlockEntity(aim) instanceof BeltBlockEntity;
         ItemStack hand = d.getPlayer() == null ? ItemStack.EMPTY : d.getPlayer().getMainHandItem();
         if (!hand.isEmpty()) { m.extra = Thing.of(hand.getItem()); m.ins.add(m.extra); }
@@ -457,7 +490,16 @@ public final class Vigia {
         ItemStack st = under(l, m, m.pos.below(2));
         FluidStack fl = s.getBehaviour(SmartFluidTankBehaviour.TYPE).getPrimaryHandler().getFluid();
         if (!fl.isEmpty()) { m.extra = Thing.of(fl.getFluid()); m.ins.add(m.extra); }
-        if (m.busy) { m.took(st); return; }
+        if (m.busy) {
+            m.took(st);
+            if (!st.isEmpty() && !fl.isEmpty() && !ItemStack.isSameItemSameComponents(st, m.asked)) {
+                m.asked = st.copy();
+                int need = FillingBySpout.getRequiredAmountForItem(l, st, fl);
+                ItemStack full = need > 0 ? FillingBySpout.fillItem(l, need, st.copyWithCount(1), fl.copy()) : ItemStack.EMPTY;
+                if (!full.isEmpty()) m.out = Thing.of(full.getItem());
+            }
+            return;
+        }
         if (m.causa != Causa.NADA) return;
         if (fl.isEmpty()) m.stop(Causa.FALTA, m.extra);
         else if (st.isEmpty()) m.stop(Causa.FALTA, m.in);

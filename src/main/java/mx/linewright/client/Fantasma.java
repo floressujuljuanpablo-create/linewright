@@ -46,6 +46,11 @@ final class Fantasma {
     private static boolean placing;
     private static Traza.Dibujo base, shown;
     private static boolean loaded;
+    /** La que ya estaba puesta, por si se cancela la nueva. */
+    private static Runnable back;
+    /** El boton que termino de colocar: mientras siga apretado no hace nada mas. */
+    private static net.minecraft.client.KeyMapping held;
+    static boolean held() { return held != null; }
 
     static boolean active(PlanSpec p) { load(); return spec != null && at != null && spec.equals(p); }
     static boolean placing() { return placing; }
@@ -55,6 +60,7 @@ final class Fantasma {
         load();
         Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p));
         if (d.parts().isEmpty()) return false;
+        if (at != null) { PlanSpec s = spec; GlobalPos g = at; Direction k = look; back = () -> { spec = s; at = g; look = k; base = shown = null; placing = false; }; }
         spec = p;
         base = d;
         at = null;
@@ -62,23 +68,25 @@ final class Fantasma {
         placing = true;
         return true;
     }
-    static void stop() { spec = null; at = null; base = shown = null; placing = false; save(); }
+    static void stop() { back = null; spec = null; at = null; base = shown = null; placing = false; save(); }
     /** Al salir del mundo: se olvida de la pantalla, pero queda guardada. */
-    static void leave() { spec = null; at = null; base = shown = null; placing = false; loaded = false; }
+    static void leave() { back = null; held = null; spec = null; at = null; base = shown = null; placing = false; loaded = false; }
     /** Cambiaron las recetas: se vuelve a trazar. */
     static void redraw() { base = shown = null; }
 
     /** Clic mientras se coloca. */
     static void click(boolean fix) {
         Minecraft mc = Minecraft.getInstance();
+        held = fix ? mc.options.keyUse : mc.options.keyAttack;
         if (fix && shown != null && aim() != null) {
             at = GlobalPos.of(mc.level.dimension(), aim());
             look = mc.player.getDirection();
             shown = null;
             placing = false;
+            back = null;
             save();
             mc.gui.setOverlayMessage(Component.translatable("linewright.fantasma.fija"), false);
-        } else if (!fix) stop();
+        } else if (!fix) { if (back == null) stop(); else { back.run(); back = null; } }
     }
     private static BlockPos aim() {
         Minecraft mc = Minecraft.getInstance();
@@ -104,6 +112,7 @@ final class Fantasma {
 
     static void render(PoseStack ps, Vec3 c) {
         Minecraft mc = Minecraft.getInstance();
+        if (held != null && !held.isDown()) held = null;
         Traza.Dibujo d = current();
         if (d == null) return;
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
@@ -186,7 +195,7 @@ final class Fantasma {
     static List<Map.Entry<Component, Integer>> lines(boolean tube) {
         Minecraft mc = Minecraft.getInstance();
         Traza.Dibujo d = placing && shown == null ? base : shown;
-        if (spec == null || d == null || mc.level == null) return List.of();
+        if (spec == null || d == null || mc.level == null || !placing && (at == null || at.dimension() != mc.level.dimension())) return List.of();
         List<Map.Entry<Component, Integer>> l = new ArrayList<>();
         Component name = spec.name().isBlank() ? PlanData.stackOf(spec.target()).getHoverName() : Component.literal(spec.name());
         if (placing) {

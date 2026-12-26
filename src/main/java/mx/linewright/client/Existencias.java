@@ -24,8 +24,10 @@ final class Existencias {
     /** Un servidor con la version 1.0 no sabe contestar. */
     static boolean supported() { var c = Minecraft.getInstance().getConnection(); return c != null && c.hasChannel(ExistenciasPayload.TYPE); }
 
-    static void ask(List<Solver.Node> nodes, Collection<ResourceLocation> machines, List<Costo> costs) {
-        if (!supported()) return;
+    private static int turn;
+    /** Devuelve en cuantos ticks hay que volver a preguntar. Si no cabe todo en una pregunta, la reparte en varias. */
+    static int ask(List<Solver.Node> nodes, Collection<ResourceLocation> machines, List<Costo> costs) {
+        if (!supported()) return 20;
         LinkedHashSet<String> k = new LinkedHashSet<>();
         for (Solver.Node n : nodes) k.add(Solver.key(n.thing));
         for (ResourceLocation m : machines) k.add("i:" + m);
@@ -33,11 +35,14 @@ final class Existencias {
         for (Solver.Node n : nodes) n.any.stream().limit(40).forEach(t -> k.add(Solver.key(t)));     // al final: si no caben todos, se pierde lo menos importante
         for (Costo c : costs) for (Solver.Node n : c.nodes()) n.any.stream().limit(40).forEach(t -> k.add(Solver.key(t)));
         k.removeIf(s -> s.length() > 200);
-        PacketDistributor.sendToServer(new ExistenciasPayload(k.stream().limit(ExistenciasPayload.MAX).toList()));
+        int parts = Math.max(1, Math.min(4, (k.size() + ExistenciasPayload.MAX - 1) / ExistenciasPayload.MAX));
+        turn = (turn + 1) % parts;
+        PacketDistributor.sendToServer(new ExistenciasPayload(k.stream().skip((long) turn * ExistenciasPayload.MAX).limit(ExistenciasPayload.MAX).toList()));
+        HAVE.keySet().removeIf(t -> !k.contains(Solver.key(t)));
+        return parts > 1 ? ExistenciasPayload.EVERY / 2 + 2 : 20;
     }
     static void answer(ExistenciasPayload.Respuesta p) {
         if (p.mine().size() != p.want().size() || p.chests().size() != p.want().size()) return;
-        HAVE.clear();
         for (int i = 0; i < p.want().size(); i++) { Thing t = Solver.thing(p.want().get(i)); if (t != null) HAVE.put(t, new long[]{p.mine().get(i), p.chests().get(i)}); }
         linked = p.linked(); away = p.away(); known = true;
     }
@@ -58,7 +63,6 @@ final class Existencias {
     static List<Renglon> compare(List<Solver.Node> nodes, Map<ResourceLocation, Integer> machines, List<Costo> costs) {
         Cuenta c = new Cuenta();
         for (Solver.Node n : nodes) c.named.add(n.thing);
-        for (Costo k : costs) for (Solver.Node n : k.nodes()) c.named.add(n.thing);
         c.walk(nodes, nodes.isEmpty() ? 0 : nodes.get(0).count, false);
         Map<Thing, long[]> mac = new LinkedHashMap<>();
         Map<ResourceLocation, Long> lack = new HashMap<>();
@@ -69,7 +73,10 @@ final class Existencias {
             add(mac, t, n, use);
             lack.put(id, n - use);
         });
-        for (Costo k : costs) if (lack.getOrDefault(k.id(), 0L) > 0 && !k.nodes().get(0).isBase()) c.walk(k.nodes(), lack.get(k.id()), true);
+        // Primero elige el plano; lo que piden las maquinas se aparta despues, con lo que sobro
+        costs = costs.stream().filter(k -> lack.getOrDefault(k.id(), 0L) > 0 && !k.nodes().get(0).isBase()).toList();
+        for (Costo k : costs) for (Solver.Node n : k.nodes()) c.named.add(n.thing);
+        for (Costo k : costs) c.walk(k.nodes(), lack.get(k.id()), true);
         List<Renglon> l = new ArrayList<>();
         c.rows(l, Clase.BASE, c.base);
         c.rows(l, Clase.HECHO, c.made);

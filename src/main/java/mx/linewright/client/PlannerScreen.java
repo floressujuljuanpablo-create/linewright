@@ -108,6 +108,14 @@ public class PlannerScreen extends Screen {
         s.manual = p.manual();
         List<Solver.Node> l = Solver.order(s.solve(BuiltInRegistries.ITEM.get(p.target()), p.qty()));
         Solver.pace(l, p.minutes(), p.rpm());
+        var recipes = Minecraft.getInstance().level.getRecipeManager();
+        for (Solver.Node n : l) {
+            ResourceLocation id = n.need.containsKey(ResourceLocation.parse("create:mechanical_crafter")) ? ResourceLocation.tryParse(n.recipe) : null;
+            if (id == null || !(recipes.byKey(id).map(h -> (Object) h.value()).orElse(null) instanceof net.minecraft.world.item.crafting.ShapedRecipe r)) continue;
+            n.shapeWide = r.getWidth();
+            n.shape = new boolean[r.getIngredients().size()];
+            for (int i = 0; i < n.shape.length; i++) n.shape[i] = !r.getIngredients().get(i).isEmpty();
+        }
         s.choices.clear();
         s.choices.putAll(keep);
         s.manual = man;
@@ -313,7 +321,7 @@ public class PlannerScreen extends Screen {
     @Override public void tick() {
         if (diagram != null) {
             diagram.tick();
-            if (--wait <= 0) { wait = 20; Existencias.ask(diagram.nodes, machines.keySet(), costs); }
+            if (--wait <= 0) wait = Existencias.ask(diagram.nodes, machines.keySet(), costs);
             rows = Existencias.compare(diagram.nodes, machines, costs);
         }
         if (book && !stack().is(Linewright.ESTUCHE.get())) onClose();

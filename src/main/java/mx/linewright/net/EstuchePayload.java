@@ -36,7 +36,11 @@ public record EstuchePayload(boolean offhand, int action, int index, Optional<Pl
             EstucheData d = book.getOrDefault(Linewright.ESTUCHE_DATA.get(), EstucheData.EMPTY);
             PlanData plan = p.plan().map(PlanData::sanitized).filter(x -> BuiltInRegistries.ITEM.containsKey(x.target())).orElse(null);
             switch (p.action()) {
-                case SAVE -> { if (plan != null && plan.spec().isPresent()) d = d.with(p.index(), plan.spec().get()); }
+                case SAVE -> { if (plan != null && plan.spec().isPresent()) {
+                    EstucheData n = d.with(p.index(), plan.spec().get());
+                    if (n == d) { player.displayClientMessage(Component.translatable("linewright.msg.no_cabe"), false); return; }
+                    d = n;
+                } }
                 case DELETE -> d = d.without(p.index());
                 case PAPER -> d = d.withPaper(d.paper() + takePaper(player, EstucheData.MAX_PAPER - d.paper()));
                 case SHARE -> {

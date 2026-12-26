@@ -91,7 +91,7 @@ public final class Cofres {
         for (GlobalPos p : links) {
             ServerLevel w = server.getLevel(p.dimension());
             if (w == null || !w.isLoaded(p.pos())) { away++; continue; }
-            if (done.contains(p) || unopened(w, p.pos())) continue;
+            if (done.contains(p) || unopened(w, p.pos()) || !w.mayInteract(player, p.pos())) continue;
             BlockPos other = pair(w, p.pos());
             if (unopened(w, other)) continue;
             done.add(p);

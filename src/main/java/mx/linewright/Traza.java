@@ -35,7 +35,7 @@ public final class Traza {
 
     private static final class Hoja {
         final Map<BlockPos, Pieza> parts = new LinkedHashMap<>();
-        int x, step, wide, deep;
+        int x, step, wide, deep, high;
         boolean cut;
         void put(int dx, int y, int dz, String id, String... props) { put(dx, y, dz, block(id, props), ItemStack.EMPTY); }
         void put(int dx, int y, int dz, BlockState s, ItemStack icon) {
@@ -45,6 +45,7 @@ public final class Traza {
             parts.put(p, new Pieza(p, s, icon, step));
             wide = Math.max(wide, x + dx + 1);
             deep = Math.max(deep, dz + 1);
+            high = Math.max(high, y + 1);
         }
     }
 
@@ -79,7 +80,7 @@ public final class Traza {
             if (x > 0 && x + h.wide > WIDE) { ends.add(x - GAP); x = 0; z += deep + 3; deep = 0; }
             // Quien mira al sur tiene la derecha hacia -x: asi los pasos se leen de izquierda a derecha
             for (Pieza p : h.parts.values()) if (l.size() < MAX) l.add(new Pieza(new BlockPos(-x - p.pos.getX(), p.pos.getY(), z + p.pos.getZ()), p.state, p.icon, p.step)); else cut = true;
-            steps.add(new Paso(n.thing, n.count, new BlockPos(-x - h.wide / 2, 4 + h.step % 2, z)));
+            steps.add(new Paso(n.thing, n.count, new BlockPos(-x - h.wide / 2, Math.max(4, h.high + 1) + h.step % 2, z)));
             row.add(ends.size());
             x += h.wide + GAP;
             deep = Math.max(deep, h.deep);
@@ -94,6 +95,7 @@ public final class Traza {
 
     private static void stage(Hoja h, Solver.Node n, String stage, String machine, int count) {
         if (h.wide > 0) h.x = h.wide + 1;
+        if (count > MAX) { count = MAX; h.cut = true; }      // un codigo ajeno puede pedir cantidades absurdas
         switch (machine) {
             case "create:mechanical_press", "create:mechanical_mixer" -> {
                 boolean basin = !stage.equals("create:pressing"), hot = basin && !n.heat.isEmpty() && !n.heat.equals("none");
@@ -111,8 +113,12 @@ public final class Traza {
                 for (int i = 0; i < count / 2; i++, h.x += 5) for (int k = 0; k < 3; k += 2) h.put(k + 1, 1, 0, block(machine, "axis", "z"), PlanData.stackOf(ResourceLocation.parse(machine)));
             }
             case "create:mechanical_crafter" -> {
-                int slots = Math.max(1, count / Math.max(1, n.groups)), w = (int) Math.ceil(Math.sqrt(slots));
-                for (int g = 0; g < count / slots; g++, h.x += w + 1) for (int i = 0; i < slots; i++) h.put(i % w, i / w, 0, machine, "facing", "north");
+                int slots = Math.max(1, n.need.get(ResourceLocation.parse(machine)) / Math.max(1, n.groups)), w = (int) Math.ceil(Math.sqrt(slots));
+                boolean[] grid = n.shape;
+                if (grid.length > 0) w = n.shapeWide;
+                int cells = grid.length > 0 ? grid.length : slots, rows = (cells + w - 1) / w;
+                // Con la forma de la receta: el primer renglon va arriba
+                for (int g = 0; g < Math.max(1, count / slots); g++, h.x += w + 1) for (int i = 0; i < cells; i++) if (grid.length == 0 || grid[i]) h.put(i % w, rows - 1 - i / w, 0, machine, "facing", "north");
             }
             case "create:encased_fan" -> {
                 String[] medium = switch (stage) {

@@ -28,7 +28,10 @@ public class EstucheItem extends Item {
         Level level = ctx.getLevel();
         BlockPos pos = ctx.getClickedPos();
         if (player == null || !player.isSecondaryUseActive() || level.getBlockEntity(pos) == null) return InteractionResult.PASS;
-        if (Vigia.kinetic(level, pos)) {
+        // Un molino marcado como almacen con la 1.1 se desmarca igual que antes; y a quien juega con la 1.1 no se le habla de fabricas
+        EstucheData had = ctx.getItemInHand().getOrDefault(Linewright.ESTUCHE_DATA.get(), EstucheData.EMPTY);
+        boolean old = player instanceof net.minecraft.server.level.ServerPlayer sp && !sp.connection.hasChannel(mx.linewright.net.FabricaPayload.TYPE);
+        if (Vigia.kinetic(level, pos) && !old && !had.links().contains(net.minecraft.core.GlobalPos.of(level.dimension(), pos))) {
             if (level instanceof ServerLevel server) {
                 String k = Vigia.toggle(server, player, ctx.getItemInHand(), pos);
                 boolean in = k.equals("fabrica_dentro");
