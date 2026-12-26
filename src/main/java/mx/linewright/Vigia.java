@@ -329,7 +329,7 @@ public final class Vigia {
     private static FabricaPayload report(GlobalPos at, Fabrica f) {
         Map<String, List<Maq>> kinds = new LinkedHashMap<>();
         int samples = 0;
-        for (Maq m : f.machines.values()) if (!m.gone) { kinds.computeIfAbsent(m.kind(), k -> new ArrayList<>()).add(m); samples = Math.max(samples, m.samples); }
+        for (Maq m : f.machines.values()) if (!m.gone) { if (!m.still(WAIT / 2)) kinds.computeIfAbsent(m.kind(), k -> new ArrayList<>()).add(m); samples = Math.max(samples, m.samples); }
         List<Maq> slow = List.of();
         double top = 0, low = 1;
         for (var l : kinds.values()) {
@@ -341,7 +341,7 @@ public final class Vigia {
         // Primero lo que esta parado sin culpa de otra; luego la que nunca descansa mientras las demas esperan
         Maq root = f.machines.values().stream().filter(m -> !m.gone && m.still(WAIT / 2) && cause(f, m) == null && !(m.causa == Causa.FALTA && m.what != null && f.machines.values().stream().anyMatch(o -> m.what.equals(o.out))))
                 .min(Comparator.comparing((Maq m) -> !m.worked)).orElse(null);
-        boolean found = slow.stream().anyMatch(m -> !m.still(WAIT / 2)) && samples >= 85 && top >= 0.6 && (kinds.size() == 1 || low < top - 0.15);
+        boolean found = !slow.isEmpty() && samples >= 85 && top >= 0.6 && (kinds.size() == 1 || low < top - 0.15);
         if (f.down > 0) { say.add(Component.translatable("linewright.fabrica.parada")); slow = List.of(); }
         else if (root != null) say.add(Component.translatable("linewright.fabrica.frena", name(f, root), why(root)));
         if (f.down == 0 && found) {
