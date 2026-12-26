@@ -254,7 +254,7 @@
  "linewright.gui.clase_base": "To gather",
  "linewright.gui.clase_hecho": "Already made",
  "linewright.gui.clase_maquina": "Machines",
- "linewright.gui.tambien": "Also counts your %s",
+ "linewright.gui.tambien_cuenta": "Also counts your %s",
  "linewright.gui.contigo": "With you: %s",
  "linewright.gui.en_cofres": "In marked chests: %s",
  "linewright.gui.te_falta": "Missing: %s",

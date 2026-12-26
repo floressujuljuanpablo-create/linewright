@@ -769,7 +769,7 @@ public class PlannerScreen extends Screen {
             if (note) Ui.small(g, f, r.machines() >= r.need() ? s("solo_maquinas") : s("para_maquinas", r.thing().amount(r.machines()).replace("×", "")), x + 31, ry + 13, 0.8f, Theme.INFO);
             if (o) {
                 tip = new ArrayList<>(List.of(r.thing().name()));
-                if (!r.also().isEmpty()) tip.add(t("tambien", r.also().stream().limit(3).map(z -> z.name().getString()).collect(java.util.stream.Collectors.joining(", ")) + (r.also().size() > 3 ? "…" : "")).copy().withColor(Theme.INFO));
+                if (!r.also().isEmpty()) tip.add(t("tambien_cuenta", r.also().stream().limit(3).map(z -> z.name().getString()).collect(java.util.stream.Collectors.joining(", ")) + (r.also().size() > 3 ? "…" : "")).copy().withColor(Theme.INFO));
                 tip.add(t("contigo", r.thing().amount(r.mine())).copy().withColor(Theme.MUTED));
                 if (n > 0) tip.add(t("en_cofres", r.thing().amount(r.chest())).copy().withColor(Theme.MUTED));
                 if (r.clase() == Existencias.Clase.HECHO) tip.add(t("hecho_ayuda").copy().withColor(Theme.INFO));
