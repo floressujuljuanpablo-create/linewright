@@ -1,0 +1,11 @@
+.gradle/
+build/
+run/
+run-cliente/
+libs/
+*.log
+.idea/
+*.iml
+out/
+bin/
+.vscode/

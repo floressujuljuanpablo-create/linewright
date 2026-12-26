@@ -1,0 +1,713 @@
+package mx.linewright.client;
+
+import mx.linewright.*;
+import mx.linewright.net.EstuchePayload;
+import mx.linewright.net.SavePlanPayload;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.*;
+import java.util.function.IntConsumer;
+
+/** Pantalla del planificador. Con el portaplanos en la mano muestra ademas la lista de planos guardados. */
+public class PlannerScreen extends Screen {
+    private static final int[] MINUTES = {1, 5, 10, 20, 30, 60, 120}, RPMS = {16, 32, 64, 128, 256};
+    private static final int HEAD = 28, FOOT = 58, SIGN = 178;
+    /** Cuadros abiertos, con la imagen de como se fabrica cada paso. Se recuerda mientras el juego siga abierto. */
+    private static boolean expanded = true;
+    private static Solver solver;
+    private static Object solverFor;
+    private static List<Item> allItems;
+
+    private final InteractionHand hand;
+    private final boolean book;
+    private EditBox search, qtyBox, nameBox;
+    private Item target;
+    private int qty = 64, minutes = 10, rpm = 128, index = -1;
+    private String name = "";
+    private boolean manual;
+    private final Map<String, String> choices = new LinkedHashMap<>();
+    private Diagram diagram;
+    private Map<ResourceLocation, Integer> machines = Map.of();
+    private Map<Thing, Long> spare = Map.of();
+    private double stress;
+    private final List<Item> suggestions = new ArrayList<>();
+
+    private float panX, panY, zoom = 1;
+    private boolean dragging, fitted;
+    private double travel;
+    private Solver.Node pressed;
+    private int menu;                   // 0 nada, 1 tiempo, 2 velocidad
+    private Thing detail;
+    private int detailScroll, planScroll, askDelete = -1;
+    private String status = "";
+    private long statusUntil;
+
+    private record Zone(float x, float y, float w, float h, Runnable click) {}
+    private final List<Zone> zones = new ArrayList<>();
+    private List<Component> tip;
+    private ItemStack tipStack = ItemStack.EMPTY;
+    private Font f;
+    private int mx, my;
+    /** Tamano real de la interfaz; con la escala del juego muy grande se trabaja en una hoja mas amplia y se encoge. */
+    private float k = 1;
+    // Zonas de la pantalla: marco (fx), lista de la derecha (desde px0), lienzo (cx), buscador (hx) y cuadro de datos (sg)
+    private int fx0, fy0, fx1, fy1, px0, cx0, cy0, cx1, cy1, hx, sg;
+
+    public PlannerScreen(InteractionHand hand, PlanData sheet) {
+        super(Component.translatable("linewright.gui.titulo"));
+        this.hand = hand;
+        book = sheet == null && stack().is(Linewright.ESTUCHE.get());
+        if (sheet != null) load(sheet.spec().orElse(new PlanSpec(sheet.target(), sheet.qty(), "", 10, 128, false, Map.of())));
+        else if (book && !data().plans().isEmpty()) { index = 0; load(data().plans().get(0)); }
+    }
+
+    private ItemStack stack() { var p = Minecraft.getInstance().player; return p == null ? ItemStack.EMPTY : p.getItemInHand(hand); }
+    private EstucheData data() { return stack().getOrDefault(Linewright.ESTUCHE_DATA.get(), EstucheData.EMPTY); }
+    private static Component t(String k, Object... a) { return Component.translatable("linewright.gui." + k, a); }
+    private static String s(String k, Object... a) { return t(k, a).getString(); }
+    private static Solver solver() {
+        var level = Minecraft.getInstance().level;
+        if (solver == null || solverFor != level.getRecipeManager()) { solverFor = level.getRecipeManager(); solver = new Solver(level.getRecipeManager(), level.registryAccess()); }
+        return solver;
+    }
+    /** Si el servidor vuelve a mandar las recetas (reload), hay que leerlas otra vez. */
+    static void forget() { solver = null; allItems = null; }
+
+    // ---------- plano actual ----------
+
+    private void load(PlanSpec p) {
+        Item it = BuiltInRegistries.ITEM.get(p.target());
+        target = it == Items.AIR ? null : it;
+        qty = p.qty(); name = p.name(); minutes = p.minutes(); rpm = p.rpm(); manual = p.manual();
+        choices.clear(); choices.putAll(p.choices());
+        fitted = false; detail = null; menu = 0;
+    }
+    private PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices)); }
+
+    /** Calcula el diagrama de un plano; tambien sirve para compartir uno de la lista sin abrirlo. */
+    private static List<Solver.Node> compute(PlanSpec p) {
+        Solver sv = solver();
+        sv.choices.clear();
+        p.choices().forEach((k, v) -> { Thing th = Solver.thing(k); if (th != null) sv.choices.put(th, v); });
+        sv.manual = p.manual();
+        List<Solver.Node> all = Solver.order(sv.solve(BuiltInRegistries.ITEM.get(p.target()), p.qty()));
+        Solver.pace(all, p.minutes(), p.rpm());
+        return all;
+    }
+    private void recompute() {
+        if (target == null) { diagram = null; machines = Map.of(); spare = Map.of(); stress = 0; return; }
+        List<Solver.Node> all = compute(spec());
+        diagram = new Diagram(all, expanded, rpm);
+        machines = Solver.machines(all);
+        spare = Solver.leftovers(all);
+        stress = 0;
+        machines.forEach((m, c) -> stress += Ritmo.impact(m) * rpm * c);
+    }
+    /** Vuelve a calcular sin que se mueva de lugar el cuadro que se estaba viendo. */
+    private void recomputeAround(Thing th) {
+        Diagram.Box a = find(th) == null ? null : diagram.box(find(th));
+        recompute();
+        Solver.Node n = find(th);
+        if (a == null || n == null) return;
+        Diagram.Box b = diagram.box(n);
+        panX += (a.x() + a.w() - b.x() - b.w()) * zoom;
+        panY += (a.y() + a.h() / 2 - b.y() - b.h() / 2) * zoom;
+    }
+    private Solver.Node find(Thing th) {
+        if (diagram != null && th != null) for (Solver.Node n : diagram.nodes) if (n.thing.equals(th)) return n;
+        return null;
+    }
+
+    private void fresh() { index = -1; target = null; name = ""; qty = 64; minutes = 10; rpm = 128; manual = false; choices.clear(); detail = null; fill(); setFocused(search); }
+    private void open(int i) { index = i; load(data().plans().get(i)); fill(); }
+    private void fill() {
+        search.setValue(target == null ? "" : new ItemStack(target).getHoverName().getString());
+        suggestions.clear();
+        qtyBox.setValue(String.valueOf(qty));
+        nameBox.setValue(name);
+        recompute();
+        fitted = false;
+    }
+    private void pick(Item it) { target = it; choices.clear(); detail = null; fill(); setFocused(null); }
+
+    private void save() {
+        if (target == null) { say("elige"); return; }
+        PlanData p = Solver.toPlan(diagram.root, spec());
+        if (!book) { PacketDistributor.sendToServer(new SavePlanPayload(hand == InteractionHand.OFF_HAND, p)); say("guardado"); return; }
+        int n = data().plans().size();
+        if ((index < 0 || index >= n) && n >= EstucheData.MAX_PLANS) { say("llena"); return; }
+        send(EstuchePayload.SAVE, index, new PlanData(p.target(), p.qty(), List.of(), List.of(), List.of(), p.spec(), List.of()));
+        if (index < 0 || index >= n) index = n;
+        say("guardado_b");
+    }
+    private void share(PlanSpec p) {
+        if (!book) { say("comparte_ya"); return; }
+        if (data().paper() < 1 && !minecraft.player.getAbilities().instabuild) { say("sin_papel"); return; }
+        send(EstuchePayload.SHARE, -1, Solver.toPlan(compute(p).get(0), p));
+        say("compartido");
+    }
+    private void paper() {
+        int have = minecraft.player.getInventory().items.stream().filter(x -> x.is(Items.PAPER)).mapToInt(ItemStack::getCount).sum();
+        if (data().paper() >= EstucheData.MAX_PAPER) { say("papel_lleno"); return; }
+        if (have == 0) { say("sin_papel_inv"); return; }
+        send(EstuchePayload.PAPER, -1, null);
+    }
+    private void delete(int i) {
+        if (askDelete != i) { askDelete = i; return; }
+        askDelete = -1;
+        send(EstuchePayload.DELETE, i, null);
+        if (index == i) fresh(); else if (index > i) index--;
+    }
+    private void send(int action, int i, PlanData p) { PacketDistributor.sendToServer(new EstuchePayload(hand == InteractionHand.OFF_HAND, action, i, Optional.ofNullable(p))); }
+    private void say(String k) { status = s(k); statusUntil = Util.getMillis() + 4000; }
+
+    // ---------- acomodo ----------
+
+    @Override
+    protected void init() {
+        k = Math.min(1, Math.min(width / 640f, height / 350f));
+        width = Math.round(width / k); height = Math.round(height / k);
+        Ui.shrink = k;
+        f = Ui.font(Ui.gui());
+        if (allItems == null) {
+            allItems = new ArrayList<>();
+            for (Item it : BuiltInRegistries.ITEM) if (it != Items.AIR) allItems.add(it);
+        }
+        fx0 = 10; fy0 = 14; fx1 = width - 10; fy1 = height - 12;
+        px0 = book ? fx1 - Mth.clamp(width / 5, 116, 170) : fx1;
+        cx0 = fx0 + 6; cx1 = px0 - 6; cy0 = fy0 + HEAD; cy1 = fy1 - FOOT - 11;
+        hx = cx0 + f.width(s("automatico")) + f.width(s("manual")) + 50;
+        sg = cx1 - SIGN;
+        search = box(hx + 20, fy0 + 10, Math.max(60, cx1 - 182 - hx - 26), 60, "buscar");
+        search.setResponder(this::updateSuggestions);
+        qtyBox = box(cx1 - 172, fy0 + 10, 34, 7, "cantidad");
+        qtyBox.setFilter(v -> v.isEmpty() || v.matches("\\d{1,7}"));
+        nameBox = box(sg + 20, cy1 + 11, SIGN - 28, PlanSpec.MAX_NAME, "nombre");
+        nameBox.setResponder(v -> name = v);
+        fill();
+        qtyBox.setResponder(v -> { qty = v.isEmpty() ? 1 : Mth.clamp(Integer.parseInt(v), 1, 1_000_000); recompute(); });
+        if (target == null) setInitialFocus(search);
+    }
+    private EditBox box(int x, int y, int w, int max, String hint) {
+        EditBox b = new EditBox(f, x, y, w, 10, t(hint));
+        b.setBordered(false);
+        b.setMaxLength(max);
+        b.setHint(t(hint).copy().withColor(Theme.MUTED));
+        b.setTextColor(Theme.TEXT);
+        return addWidget(b);
+    }
+
+    /** En minusculas y sin acentos, para que "tuberia" encuentre "Tuberia" con acento. */
+    private static String plain(String v) {
+        return java.text.Normalizer.normalize(v, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+    }
+    private boolean nothing;
+
+    private void updateSuggestions(String q) {
+        suggestions.clear();
+        nothing = false;
+        String k = plain(q.trim());
+        if (k.length() < 2) return;
+        List<Item> begins = new ArrayList<>(), has = new ArrayList<>();
+        for (Item it : allItems) {
+            String nm = plain(names.computeIfAbsent(it, i -> new ItemStack(i).getHoverName().getString())), id = BuiltInRegistries.ITEM.getKey(it).getPath();
+            if (nm.startsWith(k)) begins.add(it); else if (words(nm, k) || id.contains(k.replace(' ', '_'))) has.add(it);
+        }
+        begins.sort(Comparator.comparingInt(i -> new ItemStack(i).getHoverName().getString().length()));
+        begins.addAll(has);
+        suggestions.addAll(begins.subList(0, Math.min(8, begins.size())));
+        nothing = begins.isEmpty();
+    }
+    private final Map<Item, String> names = new HashMap<>();
+    private static boolean words(String name, String query) {
+        for (String w : query.split(" +")) if (!name.contains(w)) return false;
+        return true;
+    }
+
+    /** Ajusta el zoom para que el diagrama se vea entero; si es enorme, empieza por el objeto final. */
+    private void fit(boolean all) {
+        fitted = true;
+        if (diagram == null || diagram.root == null) return;
+        float aw = cx1 - cx0 - 24, ah = cy1 - cy0 - 24;
+        zoom = Mth.clamp(Math.min(aw / diagram.width, ah / diagram.height), all ? 0.2f : Math.min(1, 1.45f / Ui.gui()), 1.25f);
+        Diagram.Box r = diagram.box(diagram.root);
+        panX = diagram.width * zoom <= aw ? 12 + (aw - diagram.width * zoom) / 2 : 12 + aw - diagram.width * zoom;
+        panY = diagram.height * zoom <= ah ? 12 + (ah - diagram.height * zoom) / 2 : 12 + Mth.clamp(ah / 2 - (r.y() + r.h() / 2) * zoom, ah - diagram.height * zoom, 0);
+    }
+    @Override public void tick() { if (diagram != null) diagram.tick(); if (book && !stack().is(Linewright.ESTUCHE.get())) onClose(); }
+
+    // ---------- dibujo ----------
+
+    private boolean over(float x, float y, float w, float h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+    private boolean zone(float x, float y, float w, float h, Runnable r) { zones.add(new Zone(x, y, w, h, r)); return over(x, y, w, h); }
+    private void field(GuiGraphics g, float x, float y, float w, float h, boolean hot) { Ui.box(g, x, y, w, h, 1, 1, hot ? Theme.COPPER : Theme.EDGE, Theme.FIELD); }
+    private boolean button(GuiGraphics g, float x, float y, float w, float h, int icon, String text, boolean main, Runnable r, Component help) {
+        boolean o = zone(x, y, w, h, r);
+        if (main) Ui.box(g, x, y, w, h, 1, 1, Theme.COPPER_DARK, o ? Theme.COPPER_LIGHT : Theme.COPPER);
+        else field(g, x, y, w, h, o);
+        float tw = text == null ? 0 : f.width(text) + 4, ix = x + (w - 10 - tw) / 2;
+        Ui.icon(g, icon, ix, y + (h - 10) / 2, 10, main ? Theme.ON_COPPER : o ? Theme.ACCENT : Theme.GRAPHITE);
+        if (text != null) Ui.text(g, f, text, ix + 14, y + (h - 8) / 2, main ? Theme.ON_COPPER : Theme.TEXT);
+        if (o && help != null) tip = List.of(help);
+        return o;
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float pt) {
+        Ui.shrink = k;
+        f = Ui.font(Ui.gui());
+        mx = Mth.floor(mouseX / k); my = Mth.floor(mouseY / k);
+        g.pose().pushPose();
+        g.pose().scale(k, k, 1);
+        zones.clear(); tip = null; tipStack = ItemStack.EMPTY;
+        if (!fitted) fit(false);
+        g.fill(0, 0, width, height, 0xA0201C16);
+        Ui.frame(g, fx0, fy0, fx1, fy1, 6);
+        Ui.rect(g, fx0, fy0, fx1, fy1, Theme.PANEL);
+        header(g);
+        canvas(g);
+        f = Ui.font(Ui.gui());          // el diagrama deja puesta la letra de su zoom
+        footer(g);
+        if (book) sidebar(g);
+        Ui.corners(g, fx0 - 7, fy0 - 7, fx1 + 7, fy1 + 7, 12);
+        search.render(g, mx, my, pt); if (search.isFocused() && search.getValue().isEmpty()) Ui.text(g, f, t("buscar"), search.getX() + 6, search.getY(), Theme.MUTED); qtyBox.render(g, mx, my, pt); nameBox.render(g, mx, my, pt);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400);
+        if (detail != null) detail(g);
+        else if (menu != 0) menu(g);
+        else if (!suggestions.isEmpty() && search.isFocused()) suggestions(g);
+        else if (nothing && search.isFocused()) {
+            Ui.box(g, hx, fy0 + 24, Math.max(170, cx1 - 182 - hx), 20, 1, 1, Theme.EDGE, Theme.FIELD);
+            Ui.text(g, f, t("sin_resultados"), hx + 8, fy0 + 30, Theme.MUTED);
+        }
+        if (Util.getMillis() < statusUntil) {
+            float w = f.width(status) + 16, x = (cx0 + cx1 - w) / 2f;
+            Ui.box(g, x, cy0 + 6, w, 16, 1, 1, Theme.COPPER_DARK, Theme.COPPER);
+            Ui.text(g, f, status, x + 8, cy0 + 10, Theme.ON_COPPER);
+        }
+        if (menu == 0 && tipStack.isEmpty() && tip != null) Ui.tip(g, tip, Math.min(240, width / 2), mx, my, width, height);
+        g.pose().popPose();
+        g.pose().popPose();
+        Ui.shrink = 1;
+        if (!tipStack.isEmpty()) { g.pose().pushPose(); g.pose().translate(0, 0, 400); g.renderTooltip(font, tipStack, mouseX, mouseY); g.pose().popPose(); }
+    }
+    @Override public void renderBackground(GuiGraphics g, int x, int y, float pt) {}
+
+    /** Lista de la derecha: planos guardados y papel. */
+    private void sidebar(GuiGraphics g) {
+        EstucheData d = data();
+        float x = px0 + 2, w = fx1 - 6 - x;
+        Ui.rect(g, px0 - 2.5f, fy0 + 5, px0 - 1.8f, fy1 - 5, Theme.EDGE);
+        g.renderItem(stack(), (int) x, fy0 + 6);
+        Ui.fit(g, f, Component.translatable("item.linewright.estuche").getString(), x + 20, fy0 + 6, (int) w - 20, Theme.TEXT);
+        Ui.small(g, f, s("de_planos", d.plans().size(), EstucheData.MAX_PLANS), x + 20, fy0 + 16, 0.85f, Theme.MUTED);
+        button(g, x, cy0, w, 17, Ui.PLUS, s("nuevo"), false, this::fresh, null);
+
+        float by = fy1 - 24, y0 = cy0 + 22;
+        int rows = Math.max(1, (int) ((by - y0 - 4) / 26));
+        planScroll = Mth.clamp(planScroll, 0, Math.max(0, d.plans().size() - rows));
+        for (int r = 0; r < rows && r + planScroll < d.plans().size(); r++) {
+            int i = r + planScroll;
+            PlanSpec p = d.plans().get(i);
+            float y = y0 + r * 26;
+            boolean o = zone(x, y, w, 24, () -> open(i)), sel = i == index;
+            Ui.box(g, x, y, w, 24, 1, 1, sel ? Theme.COPPER : Theme.EDGE, sel ? Theme.PICKED : o ? Theme.HOVER : Theme.FIELD);
+            ItemStack st = PlanData.stackOf(p.target());
+            g.renderItem(st, (int) x + 4, (int) y + 4);
+            int room = (int) w - 27 - (o ? 26 : 2);
+            Ui.text(g, f, Ui.cut(f, p.name().isBlank() ? st.getHoverName().getString() : p.name(), room), x + 24, y + 4, Theme.TEXT);
+            Ui.small(g, f, Ui.cut(f, s("en_min", p.qty(), p.minutes()), (int) (room / 0.85f)), x + 24, y + 14, 0.85f, Theme.MUTED);
+            if (o) {
+                if (zone(x + w - 27, y + 5, 12, 13, () -> share(p))) tip = List.of(t("compartir_ayuda"));
+                if (zone(x + w - 14, y + 5, 12, 13, () -> delete(i))) tip = List.of(t(askDelete == i ? "borrar_seguro" : "borrar")); else askDelete = -1;
+                Ui.icon(g, Ui.SHARE, x + w - 26, y + 7, 10, Theme.GRAPHITE);
+                Ui.icon(g, Ui.TRASH, x + w - 13, y + 7, 10, askDelete == i ? Theme.BAD : Theme.GRAPHITE);
+            }
+        }
+        if (d.plans().isEmpty()) Ui.paragraph(g, f, t("sin_planos"), x + 3, y0 + 4, (int) w - 6, Theme.MUTED);
+
+        field(g, x, by, w, 18, false);
+        g.renderItem(new ItemStack(Items.PAPER), (int) x + 3, (int) by + 1);
+        Ui.fit(g, f, s("papel", d.paper(), EstucheData.MAX_PAPER), x + 21, by + 5, (int) w - 40, d.paper() == 0 ? Theme.WARN : Theme.TEXT);
+        if (over(x, by, w - 18, 18)) tip = List.of(t("papel_ayuda"));
+        button(g, x + w - 18, by, 18, 18, Ui.PLUS, null, true, this::paper, t("hojas_ayuda"));
+    }
+
+    private void header(GuiGraphics g) {
+        int y = fy0 + 5;
+        String a = s("automatico"), m = s("manual");
+        float aw = f.width(a) + 23, mw = f.width(m) + 23;
+        half(g, cx0, y, aw, Ui.BOLT, a, !manual, () -> mode(false), "automatico_ayuda");
+        half(g, cx0 + aw - 1, y, mw, Ui.PENCIL, m, manual, () -> mode(true), "manual_ayuda");
+        field(g, hx, y, cx1 - 182 - hx, 18, search.isFocused());
+        Ui.icon(g, Ui.SEARCH, hx + 6, y + 4, 10, Theme.COPPER);
+        field(g, cx1 - 178, y, 44, 18, qtyBox.isFocused());
+        if (over(cx1 - 178, y, 44, 18)) tip = List.of(t("cantidad"));
+        button(g, cx1 - 130, y, 62, 18, Ui.CLOCK, s("min", minutes), false, () -> menu = 1, t("tiempo_ayuda"));
+        button(g, cx1 - 66, y, 66, 18, Ui.GAUGE, rpm + " rpm", false, () -> menu = 2, t("rpm_ayuda"));
+    }
+    /** Una mitad del interruptor Automatico / Manual. */
+    private void half(GuiGraphics g, float x, float y, float w, int icon, String text, boolean on, Runnable r, String help) {
+        boolean o = zone(x, y, w, 18, r);
+        Ui.box(g, x, y, w, 18, 1, 1, on ? Theme.GRAPHITE : Theme.EDGE, on ? Theme.GRAPHITE : o ? Theme.HOVER : Theme.FIELD);
+        Ui.icon(g, icon, x + 5, y + 4.5f, 9, on ? Theme.COPPER_LIGHT : Theme.MUTED);
+        Ui.text(g, f, text, x + 17, y + 5, on ? Theme.ON_COPPER : Theme.MUTED);
+        if (o) tip = List.of(t(help));
+    }
+    private void mode(boolean m) { manual = m; if (!m) choices.values().removeIf(String::isEmpty); recompute(); fitted = false; }
+
+    private void canvas(GuiGraphics g) {
+        Ui.box(g, cx0 - 1, cy0 - 1, cx1 - cx0 + 2, cy1 - cy0 + 2, 0, 1, Theme.NODE_EDGE, Theme.PAPER);
+        g.enableScissor(Math.round(cx0 * k), Math.round(cy0 * k), Math.round(cx1 * k), Math.round(cy1 * k));
+        float step = 12 * Math.max(0.6f, zoom);
+        Ui.grid(g, cx0, cy0, cx1, cy1, step, panX, panY);
+        if (diagram == null) blank(g);
+        else {
+            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 78);
+            double lx = live ? (mx - cx0 - panX) / zoom : -9999, ly = live ? (my - cy0 - panY) / zoom : -9999;
+            g.pose().pushPose();
+            g.pose().translate(cx0 + panX, cy0 + panY, 0);
+            g.pose().scale(zoom, zoom, 1);
+            diagram.draw(g, zoom * Ui.gui(), lx, ly, -panX / zoom, -panY / zoom, (cx1 - cx0 - panX) / zoom, (cy1 - cy0 - panY) / zoom);
+            g.pose().popPose();
+            Solver.Node n = diagram.at(lx, ly);
+            if (!diagram.hoverStack.isEmpty()) tipStack = diagram.hoverStack;
+            else if (n != null && !dragging) tip = describe(n);
+        }
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 250);
+        float x = cx0 + 5, y = cy0 + 5;
+        f = Ui.font(Ui.gui());          // el diagrama deja puesta la letra de su zoom
+        tool(g, x, y, Ui.CENTER, false, () -> fit(true), "centrar");
+        tool(g, x, y + 18, expanded ? Ui.COMPACT : Ui.EXPAND, expanded, () -> { expanded = !expanded; recompute(); fit(false); }, expanded ? "compactar_ayuda" : "expandir_ayuda");
+        tool(g, x, y + 36, Ui.RESET, false, () -> { choices.clear(); recompute(); fit(false); }, "restablecer");
+        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 56, 0.85f, Theme.MUTED);
+        g.pose().popPose();
+        g.disableScissor();
+    }
+    private void tool(GuiGraphics g, float x, float y, int icon, boolean on, Runnable r, String help) {
+        boolean o = zone(x, y, 16, 16, r);
+        Ui.box(g, x, y, 16, 16, 1, 1, o ? Theme.COPPER : Theme.NODE_EDGE, on ? Theme.PICKED : Theme.FIELD);
+        Ui.icon(g, icon, x + 3, y + 3, 10, on || o ? Theme.ACCENT : Theme.GRAPHITE);
+        if (o) tip = List.of(t(help));
+    }
+    private void blank(GuiGraphics g) {
+        float c = (cx0 + cx1) / 2f, y = (cy0 + cy1) / 2f - 14, a = 16 * Mth.sin((Util.getMillis() % 6283) / 1000f);
+        // Un compas que va y viene sobre su arco
+        for (int i = -24; i <= 24; i++) {
+            double r = Math.toRadians(i * 1.6);
+            float px = c + 48 * (float) Math.sin(r), py = y - 30 + 48 * (float) Math.cos(r);
+            Ui.rect(g, px - 0.7f, py - 0.7f, px + 0.7f, py + 0.7f, Theme.COPPER_LIGHT);
+        }
+        Ui.compass(g, c, y - 30, 48, a);
+        Ui.center(g, f, s("vacio1"), c, y + 30, Theme.TEXT);
+        Ui.center(g, f, s("vacio2"), c, y + 42, Theme.MUTED);
+    }
+
+    private void footer(GuiGraphics g) {
+        float y = cy1 + 5, right = sg - 6;
+        Ui.box(g, cx0 - 1, y, cx1 - cx0 + 2, FOOT, 0, 1, Theme.NODE_EDGE, Theme.FIELD);
+        Ui.rect(g, sg - 1, y, sg, y + FOOT, Theme.NODE_EDGE);
+        Ui.rect(g, cx0, y + 19, cx1, y + 19.7f, Theme.EDGE);
+        Ui.rect(g, cx0, y + 38, cx1, y + 38.7f, Theme.EDGE);
+        sign(g, y);
+        float x = label(g, Ui.TOOLS, "maquinas", cx0 + 6, y + 5, Theme.ACCENT);
+        int left = machines.size();
+        for (var e : machines.entrySet()) {
+            String c = "×" + e.getValue();
+            if (x + 20 + f.width(c) > right - 14) { Ui.text(g, f, "+" + left, x, y + 6.5f, Theme.MUTED); break; }
+            left--;
+            ItemStack st = PlanData.stackOf(e.getKey());
+            g.renderItem(st, (int) x, (int) y + 2);
+            Ui.text(g, f, c, x + 18, y + 6.5f, Theme.TEXT);
+            if (over(x, y + 2, 18 + f.width(c), 17)) {
+                double im = Ritmo.impact(e.getKey());
+                tip = new ArrayList<>(List.of(st.getHoverName()));
+                if (im > 0) tip.add(t("su_cada", Math.round(im * rpm), rpm).copy().withColor(Theme.MUTED));
+            }
+            x += 24 + f.width(c);
+        }
+        y += 38;
+        x = label(g, Ui.SPARE, "sobra", cx0 + 6, y + 5, Theme.SPARE);
+        if (over(cx0 + 6, y + 2, x - cx0 - 6, 17)) tip = List.of(t("sobra_ayuda"));
+        if (spare.isEmpty()) Ui.text(g, f, "—", x, y + 6.5f, Theme.MUTED);
+        left = spare.size();
+        for (var e : spare.entrySet()) {
+            if (x + 34 + f.width(e.getKey().amount(e.getValue())) > right) { Ui.text(g, f, "+" + left, x, y + 6.5f, Theme.MUTED); break; }
+            left--;
+            float nx = entry(g, e.getKey(), e.getValue(), x, y, Theme.SPARE);
+            if (over(x, y + 2, nx - x - 3, 17)) tip = List.of(e.getKey().name(), t("sobra_ayuda").copy().withColor(Theme.MUTED));
+            x = nx;
+        }
+        y -= 19;
+        x = label(g, Ui.MOUNTAIN, "materiales", cx0 + 6, y + 5, Theme.OK);
+        if (diagram == null) return;
+        Map<Thing, Long> base = new LinkedHashMap<>();
+        for (Solver.Node n : diagram.nodes) if (n.isBase()) base.merge(n.thing, n.count, Long::sum);
+        left = base.size();
+        for (var e : base.entrySet()) {
+            if (x + 34 + f.width(e.getKey().amount(e.getValue())) > right) {
+                Ui.text(g, f, "+" + left, x, y + 6.5f, Theme.MUTED);
+                if (over(x, y + 2, 20, 17)) {
+                    tip = new ArrayList<>(List.of(t("materiales")));
+                    int skip = base.size() - left;
+                    for (var r : base.entrySet()) if (skip-- <= 0 && tip.size() < 24) tip.add(Component.literal(r.getKey().amount(r.getValue()) + "  ").append(r.getKey().name()).withColor(Theme.OK));
+                }
+                break;
+            }
+            left--;
+            float nx = entry(g, e.getKey(), e.getValue(), x, y, Theme.TEXT);
+            if (zone(x, y + 2, nx - x - 3, 17, () -> detail = e.getKey())) { Solver.Node n = find(e.getKey()); if (n != null) tip = describe(n); }
+            x = nx;
+        }
+    }
+    /** Cuadro de datos, abajo a la derecha como en un dibujo tecnico: nombre, resumen y botones. */
+    private void sign(GuiGraphics g, float y) {
+        Ui.icon(g, Ui.PENCIL, sg + 6, y + 5, 10, nameBox.isFocused() ? Theme.COPPER : Theme.MUTED);
+        String su = String.format(Locale.ROOT, "%,d SU", Math.round(stress));
+        float right = cx1 - 7 - f.width(su);
+        Ui.text(g, f, su, right, y + 25, Theme.TEXT);
+        Ui.icon(g, Ui.BOLT, right - 12, y + 24, 10, Theme.COPPER);
+        if (over(right - 12, y + 21, cx1 - right + 8, 17)) tip = List.of(t("su_ayuda", rpm));
+        if (diagram != null) {
+            long steps = diagram.nodes.stream().filter(n -> !n.isBase()).count();
+            Ui.fit(g, f, s(steps == 1 ? "resumen1" : "resumen", steps, machines.values().stream().mapToInt(i -> i).sum()), sg + 7, y + 25, (int) (right - sg - 24), Theme.MUTED);
+        }
+        float w = (cx1 - sg - 4) / 2f;
+        button(g, sg + 1, y + 39.5f, w, 17, Ui.SAVE, s("guardar_boton"), true, this::save, t(book ? "guardar_b" : "guardar"));
+        button(g, sg + 3 + w, y + 39.5f, w, 17, Ui.SHARE, s("compartir_boton"), false, () -> { if (target == null) say("elige"); else share(spec()); }, t("compartir_ayuda"));
+    }
+    private float label(GuiGraphics g, int icon, String k, float x, float y, int c) {
+        Ui.icon(g, icon, x, y, 10, c);
+        Ui.text(g, f, t(k), x + 14, y + 1.5f, Theme.MUTED);
+        return x + 20 + f.width(t(k));
+    }
+    private float entry(GuiGraphics g, Thing th, long n, float x, float y, int c) {
+        g.renderItem(new ItemStack(th.icon()), (int) x, (int) y + 2);
+        Ui.text(g, f, th.amount(n), x + 18, y + 6.5f, c);
+        return x + 22 + f.width(th.amount(n));
+    }
+
+    // ---------- explicaciones ----------
+
+    private List<Component> describe(Solver.Node n) {
+        List<Component> l = new ArrayList<>();
+        l.add(n.thing.name());
+        l.add((n.thing.isFluid() ? t("cantidad_mb", n.count) : t("cantidad_n", n.count)).copy().withColor(Theme.MUTED));
+        if (n.keep) l.add(t("herramienta").copy().withColor(Theme.INFO));
+        if (n.isBase()) origin(l, n);
+        else {
+            if (n.stages.size() > 1 || n.loops > 1) {
+                l.add(t("secuencia", n.loops).copy().withColor(Theme.ACCENT));
+                int i = 1;
+                for (ResourceLocation st : n.stages) l.add(Component.literal("  " + i++ + ". ").append(Origenes.process(st)).withColor(Theme.ACCENT));
+            } else l.add(t("maquina", Origenes.process(n.stages.get(0))).copy().withColor(Theme.ACCENT));
+            if (!n.heat.isEmpty() && !n.heat.equals("none")) l.add(t("calor_" + n.heat).copy().withColor(Theme.WARN));
+            if (n.chance < 0.999) l.add(t("probabilidad", Math.round(n.chance * 100), n.crafts).copy().withColor(Theme.MUTED));
+        }
+        l.add(t("detalle").copy().withColor(Theme.MUTED));
+        return l;
+    }
+    /** De donde sale un material que no se fabrica en este plano, o por que el plano no lo desglosa. */
+    private static void origin(List<Component> l, Solver.Node n) {
+        List<Component> o = Origenes.lines(n.thing);
+        if (n.why != Solver.Why.SOURCE || o.isEmpty()) l.add(Diagram.why(n).withColor(n.why == Solver.Why.CUT ? Theme.INFO : n.why == Solver.Why.MANUAL ? Theme.ACCENT : Theme.WARN));
+        if (o.isEmpty()) return;
+        l.add(t("origen").copy().withColor(Theme.OK));
+        for (Component c : o.subList(0, Math.min(8, o.size()))) l.add(Component.literal("  ").append(c).withColor(Theme.TEXT));
+    }
+
+    /** Cajon de la izquierda con el detalle de un cuadro: de donde sale y todas las formas de hacerlo, para elegir. */
+    private void detail(GuiGraphics g) {
+        Solver.Node n = find(detail);
+        if (n == null) { detail = null; return; }
+        zones.clear(); tip = null; tipStack = ItemStack.EMPTY;
+        zones.add(new Zone(0, 0, width, height, () -> detail = null));
+        g.fill(0, 0, width, height, 0x50201C16);
+        int w = Math.min(290, width / 2), h = fy1 - fy0, x = fx0, y = fy0;
+        zones.add(new Zone(x, y, w, h, () -> {}));
+        Ui.frame(g, x, y, x + w, y + h, 3);
+        Ui.rect(g, x, y, x + w, y + h, Theme.PAPER);
+        Ui.rect(g, x, y, x + w, y + 30, Theme.PANEL);
+        g.renderItem(new ItemStack(n.thing.icon()), x + 10, y + 9);
+        Ui.fit(g, f, n.thing.name().getString(), x + 32, y + 8, w - 60, Theme.ACCENT);
+        Ui.text(g, f, n.thing.amount(n.count) + (n.isBase() ? "" : "  ·  " + s("operaciones", n.crafts * n.loops)), x + 32, y + 19, Theme.MUTED);
+        if (zone(x + w - 20, y + 7, 14, 14, () -> detail = null)) Ui.round(g, x + w - 20, y + 7, 14, 14, 1, Theme.PICKED);
+        Ui.icon(g, Ui.CLOSE, x + w - 18, y + 9, 10, Theme.TEXT);
+        int yy = y + 34, bottom = y + h - 6;
+        List<Component> o = Origenes.lines(n.thing);
+        Ui.icon(g, Ui.MOUNTAIN, x + 9, yy, 10, o.isEmpty() ? Theme.MUTED : Theme.OK);
+        Ui.text(g, f, t(n.isBase() || o.isEmpty() ? "origen" : "tambien"), x + 22, yy + 1, Theme.OK);
+        yy += 12;
+        if (o.isEmpty()) { Ui.text(g, f, t(n.options.isEmpty() ? "por_unknown" : "solo_fabrica"), x + 22, yy, Theme.MUTED); yy += 10; }
+        int limit = n.options.isEmpty() ? bottom - 10 : y + 34 + (h - 40) * 2 / 5;
+        out:
+        for (Component c : o) for (FormattedCharSequence q : f.split(c, w - 34)) {
+            if (yy > limit) break out;
+            g.drawString(f, q, x + 22, yy, Theme.TEXT, false);
+            yy += 10;
+        }
+        if (n.options.isEmpty()) return;
+        yy += 4;
+        Ui.rect(g, x + 8, yy, x + w - 8, yy + 0.7f, Theme.RULE);
+        yy += 5;
+        Ui.icon(g, Ui.TOOLS, x + 9, yy, 10, Theme.ACCENT);
+        Ui.text(g, f, t("formas", n.options.size()), x + 22, yy + 1, Theme.ACCENT);
+        if (diagram.root != n && zoneText(g, s("propio"), x + w - 8, yy + 1, () -> { index = -1; name = ""; pick(n.thing.icon()); })) tip = List.of(t("propio_ayuda"));
+        yy += 13;
+        String key = Solver.key(n.thing), chosen = choices.get(key);
+        List<Solver.Opcion> opts = n.options;
+        boolean canBase = diagram.root != n;
+        int extra = canBase ? 1 : 0, rows = Math.max(1, (bottom - yy) / 20);
+        detailScroll = Mth.clamp(detailScroll, 0, Math.max(0, opts.size() + extra - rows));
+        for (int r = 0; r < rows && r + detailScroll < opts.size() + extra; r++) {
+            int i = r + detailScroll - extra;
+            float ry = yy + r * 20;
+            boolean sel = i < 0 ? n.isBase() : opts.get(i).recipe().equals(n.recipe);
+            boolean ov = zone(x + 8, ry, w - 16, 18, () -> choose(n, key, i < 0 ? "" : opts.get(i).recipe()));
+            Ui.box(g, x + 8, ry, w - 16, 18, 1, 1, sel || ov ? Theme.COPPER : Theme.EDGE, sel ? Theme.PICKED : Theme.FIELD);
+            if (i < 0) { Ui.icon(g, Ui.MOUNTAIN, x + 13, ry + 4, 10, Theme.OK); Ui.text(g, f, t("como_base"), x + 30, ry + 5, Theme.TEXT); continue; }
+            Solver.Opcion op = opts.get(i);
+            ResourceLocation st = op.stages().get(0);
+            g.renderItem(PlanData.stackOf(Solver.machineFor(st)), x + 11, (int) ry + 1);
+            int icons = Math.min(7, op.inputs().size());
+            float ix = x + w - 12 - icons * 17;
+            Ui.fit(g, f, op.stages().size() > 1 ? s("ensamblaje") : Origenes.process(st).getString(), x + 30, ry + 5, (int) (ix - x - 34), Theme.TEXT);
+            for (int k = 0; k < icons; k++) {
+                g.renderItem(new ItemStack(op.inputs().get(k).icon()), (int) ix + k * 17, (int) ry + 1);
+                if (over(ix + k * 17, ry + 1, 16, 16)) tip = List.of(op.inputs().get(k).name());
+            }
+        }
+        if (!n.isBase()) {
+            // Si sobra lugar, la imagen de como se hace la receta elegida
+            Vista v = Vista.of(n);
+            float top = yy + (opts.size() + extra) * 20 + 4, vx = x + (w - v.w()) / 2f, vy = top + (bottom - top - v.h()) / 2;
+            if (bottom - top >= v.h()) v.draw(g, Math.round(vx), Math.round(vy), -9999, -9999);
+        }
+        if (opts.size() + extra > rows) {
+            float th = (bottom - yy) * rows / (float) (opts.size() + extra), ty = yy + (bottom - yy - th) * detailScroll / (float) (opts.size() + extra - rows);
+            Ui.round(g, x + w - 5, ty, 2, th, 1, Theme.COPPER);
+        }
+    }
+    private boolean zoneText(GuiGraphics g, String text, float right, float y, Runnable r) {
+        float w = f.width(text);
+        boolean o = zone(right - w, y - 2, w, 11, r);
+        Ui.text(g, f, text, right - w, y, o ? Theme.ACCENT : Theme.INFO);
+        return o;
+    }
+    private void choose(Solver.Node n, String key, String recipe) {
+        choices.put(key, recipe);
+        recomputeAround(n.thing);
+        Solver.Node m = find(n.thing);
+        if (m != null && !recipe.isEmpty() && !m.recipe.equals(recipe)) say("no_se_puede");
+        if (manual) detail = null;
+    }
+
+    private void menu(GuiGraphics g) {
+        int[] v = menu == 1 ? MINUTES : RPMS;
+        int x = menu == 1 ? cx1 - 130 : cx1 - 66, y = fy0 + 24, w = menu == 1 ? 62 : 66, now = menu == 1 ? minutes : rpm;
+        IntConsumer set = menu == 1 ? n -> minutes = n : n -> rpm = n;
+        boolean time = menu == 1;
+        zones.clear();
+        zones.add(new Zone(0, 0, width, height, () -> menu = 0));
+        Ui.box(g, x, y, w, v.length * 15 + 6, 1, 1, Theme.GRAPHITE, Theme.FIELD);
+        for (int i = 0; i < v.length; i++) {
+            int n = v[i];
+            boolean o = zone(x + 3, y + 3 + i * 15, w - 6, 15, () -> { set.accept(n); menu = 0; recompute(); });
+            if (o || n == now) Ui.round(g, x + 3, y + 3 + i * 15, w - 6, 14, 3, n == now ? Theme.PICKED : Theme.HOVER);
+            Ui.center(g, f, time ? s("min", n) : n + " rpm", x + w / 2f, y + 6 + i * 15, n == now ? Theme.ACCENT : Theme.TEXT);
+        }
+    }
+
+    private void suggestions(GuiGraphics g) {
+        int x = hx, y = fy0 + 24, w = Math.max(170, cx1 - 182 - hx);
+        Ui.box(g, x, y, w, suggestions.size() * 18 + 6, 1, 1, Theme.GRAPHITE, Theme.FIELD);
+        tip = null; tipStack = ItemStack.EMPTY;
+        for (int i = 0; i < suggestions.size(); i++) {
+            Item it = suggestions.get(i);
+            float yy = y + 3 + i * 18;
+            if (zone(x + 3, yy, w - 6, 18, () -> pick(it))) Ui.round(g, x + 3, yy, w - 6, 18, 1, Theme.HOVER);
+            g.renderItem(new ItemStack(it), x + 6, (int) yy + 1);
+            Ui.fit(g, f, new ItemStack(it).getHoverName().getString(), x + 26, yy + 5, w - 34, Theme.TEXT);
+        }
+    }
+
+    // ---------- interaccion ----------
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        x /= k; y /= k;
+        if (button == 0) for (int i = zones.size() - 1; i >= 0; i--) {
+            Zone z = zones.get(i);
+            if (x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) {
+                z.click.run();
+                minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1f, 0.2f));
+                return true;
+            }
+        }
+        if (detail != null || menu != 0) return true;
+        for (EditBox b : List.of(search, qtyBox, nameBox)) if (x >= b.getX() - 18 && x < b.getX() + b.getWidth() + 6 && y >= b.getY() - 5 && y < b.getY() + 13) {
+            setFocused(b);
+            b.mouseClicked(Mth.clamp(x, b.getX(), b.getX() + b.getWidth() - 1), b.getY() + 2, button);
+            if (b == search) updateSuggestions(search.getValue());
+            return true;
+        }
+        setFocused(null);
+        if (diagram != null && x >= cx0 && x < cx1 && y >= cy0 && y < cy1) {
+            pressed = button == 0 ? diagram.at((x - cx0 - panX) / zoom, (y - cy0 - panY) / zoom) : null;
+            travel = 0;
+            dragging = true;
+        }
+        return true;
+    }
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        x /= k; y /= k; dx /= k; dy /= k;
+        if (!dragging) return super.mouseDragged(x, y, button, dx, dy);
+        travel += Math.abs(dx) + Math.abs(dy);
+        panX += (float) dx; panY += (float) dy;
+        return true;
+    }
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (dragging && travel <= 3 && pressed != null) { detail = pressed.thing; detailScroll = 0; }
+        dragging = false; pressed = null;
+        return super.mouseReleased(x / k, y / k, button);
+    }
+    @Override
+    public boolean mouseScrolled(double x, double y, double sx, double sy) {
+        x /= k; y /= k;
+        if (detail != null) { detailScroll -= (int) Math.signum(sy); return true; }
+        if (book && x > px0) { planScroll -= (int) Math.signum(sy); return true; }
+        if (x < cx0 || x >= cx1 || y < cy0 || y >= cy1 || menu != 0) return false;
+        float old = zoom, lx = (float) x - cx0, ly = (float) y - cy0;
+        zoom = Mth.clamp(zoom * (float) Math.pow(1.13, sy), 0.12f, 2.5f);
+        panX = lx - (lx - panX) * zoom / old;
+        panY = ly - (ly - panY) * zoom / old;
+        return true;
+    }
+    @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        if (key == 256 && (detail != null || menu != 0)) { detail = null; menu = 0; return true; }
+        if ((key == 257 || key == 335) && search.isFocused() && !suggestions.isEmpty()) { pick(suggestions.get(0)); return true; }
+        if (super.keyPressed(key, scan, mods)) return true;
+        if (!(getFocused() instanceof EditBox) && minecraft.options.keyInventory.matches(key, scan)) { onClose(); return true; }
+        return false;
+    }
+    @Override public boolean isPauseScreen() { return false; }
+}

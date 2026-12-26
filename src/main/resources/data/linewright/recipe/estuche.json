@@ -1,0 +1,7 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [" C ", "LPL", " C "],
+ "key": {"C": {"item": "create:copper_sheet"}, "L": {"item": "minecraft:leather"}, "P": {"item": "minecraft:paper"}},
+ "result": {"id": "linewright:estuche", "count": 1}
+}

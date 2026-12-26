@@ -1,0 +1,45 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+issueTrackerURL="https://github.com/floressujuljuanpablo-create/linewright/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+logoFile="linewright.png"
+displayURL="https://github.com/floressujuljuanpablo-create/linewright"
+description='''
+Production line planner for Create: pick an item and it draws every step, machine, speed and raw material, on a sheet you can mount on a wall.
+
+Planificador de líneas de producción para Create: eliges un objeto y dibuja cada paso, máquina, velocidad y material, en una lámina que puedes montar en la pared.
+'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1.219,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="create"
+    type="required"
+    versionRange="[6.0.10,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# JEI is only used for the recipe pictures
+[[dependencies.${mod_id}]]
+    modId="jei"
+    type="optional"
+    versionRange="[19.0,)"
+    ordering="AFTER"
+    side="CLIENT"

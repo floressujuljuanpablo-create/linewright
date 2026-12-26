@@ -1,0 +1,16 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "linewright:block/lamina_pared"
+  },
+  "facing=south": {
+   "model": "linewright:block/lamina_pared"
+  },
+  "facing=east": {
+   "model": "linewright:block/lamina_pared"
+  },
+  "facing=west": {
+   "model": "linewright:block/lamina_pared"
+  }
+ }
+}

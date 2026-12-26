@@ -1,0 +1,6 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [{"item": "minecraft:paper"}, {"item": "minecraft:paper"}, {"tag": "minecraft:coals"}],
+ "result": {"id": "linewright:lamina", "count": 2}
+}

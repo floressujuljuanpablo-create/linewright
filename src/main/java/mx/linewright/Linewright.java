@@ -1,0 +1,70 @@
+package mx.linewright;
+
+import mx.linewright.net.EstuchePayload;
+import mx.linewright.net.SavePlanPayload;
+import mx.linewright.net.UpdateWallPayload;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+@Mod(Linewright.MODID)
+public class Linewright {
+    public static final String MODID = "linewright";
+
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    public static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(MODID);
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<PlanData>> PLAN = COMPONENTS.registerComponentType("plan",
+            b -> b.persistent(PlanData.CODEC).networkSynchronized(PlanData.STREAM_CODEC));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<EstucheData>> ESTUCHE_DATA = COMPONENTS.registerComponentType("estuche",
+            b -> b.persistent(EstucheData.CODEC).networkSynchronized(EstucheData.STREAM_CODEC));
+
+    public static final DeferredBlock<LaminaBlock> LAMINA_PARED = BLOCKS.register("lamina_pared",
+            () -> new LaminaBlock(BlockBehaviour.Properties.of().noCollission().noOcclusion().strength(0.3f)
+                    .sound(SoundType.WOOD).pushReaction(PushReaction.DESTROY)));
+
+    public static final DeferredItem<LaminaItem> LAMINA = ITEMS.register("lamina", () -> new LaminaItem(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredItem<EstucheItem> ESTUCHE = ITEMS.register("estuche", () -> new EstucheItem(new Item.Properties().stacksTo(1)));
+
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LaminaBlockEntity>> LAMINA_PARED_BE = BLOCK_ENTITIES.register("lamina_pared",
+            () -> BlockEntityType.Builder.of(LaminaBlockEntity::new, LAMINA_PARED.get()).build(null));
+
+    public Linewright(IEventBus bus) {
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        BLOCK_ENTITIES.register(bus);
+        COMPONENTS.register(bus);
+        bus.addListener(this::creativeTab);
+        bus.addListener(this::payloads);
+    }
+
+    private void creativeTab(BuildCreativeModeTabContentsEvent e) {
+        if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(ESTUCHE.get()); e.accept(LAMINA.get()); }
+    }
+
+    private void payloads(RegisterPayloadHandlersEvent e) {
+        PayloadRegistrar r = e.registrar("2");
+        r.playToServer(SavePlanPayload.TYPE, SavePlanPayload.STREAM_CODEC, SavePlanPayload::handle);
+        r.playToServer(EstuchePayload.TYPE, EstuchePayload.STREAM_CODEC, EstuchePayload::handle);
+        r.playToServer(UpdateWallPayload.TYPE, UpdateWallPayload.STREAM_CODEC, UpdateWallPayload::handle);
+    }
+}
