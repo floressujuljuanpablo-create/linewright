@@ -74,6 +74,12 @@ Click a card with several recipes and press **Compare recipes**: you see the mat
 
 With two or more lines in the tube, **Whole base** adds them up: materials, machines and power. Pick which lines count. What you already have is counted only once.
 
+### Fit it in your base
+
+![The size of a line and its layout from above](docs/space.png)
+
+The last button on the left opens the space of the line. Write the most it can take, in blocks: width, length and height. Leave a box empty for no limit. The machines are laid out as close as they can go with room to walk, on a second floor if they need it, and the map shows where each step goes. If they do not fit, it tells you how much room they need. The size counts machines and shafts; leave extra room for belts, pipes, spilled lava or water, and the power source. Save the line to keep its size.
+
 ### Build it with the Schematicannon
 
 ![A line placed by the Schematicannon](docs/schematic.png)
@@ -128,6 +134,8 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 **Toda la base:** con dos o más líneas en el portaplanos, suma los materiales, las máquinas y la energía de las que elijas. Lo que ya tienes se cuenta una sola vez.
 
 **Construir con el esquematicañón:** el botón de la hoja, abajo del cubo, guarda la línea como esquema de Create. Cárgalo en una tabla de esquemas y el esquematicañón pone las máquinas, ya unidas con ejes. Conecta tu fuente de giro al eje suelto de cada grupo. La lava, el agua, las bandas, las tuberías y las flechas de los ensambladores van por tu cuenta.
+
+**Que quepa en tu base:** el último botón de la izquierda abre el espacio de la línea. Escribe lo más que puede ocupar, en bloques: ancho, largo y alto. Lo que dejes vacío no tiene límite. Las máquinas quedan lo más juntas que se pueda, con lugar para pasar, y si hace falta en un segundo piso; el mapa enseña dónde va cada paso. Si no caben, te dice cuánto lugar necesitan. Cuenta máquinas y ejes: deja lugar aparte para las bandas, las tuberías, la lava o el agua que se derrame y la fuente de giro. Guarda la línea para conservar el tamaño.
 
 **Recetas que no entiende:** si otro mod trae una receta que Linewright no sabe leer, la mesa te avisa abajo y el panel de ese objeto te dice que falta una forma de hacerlo.
 

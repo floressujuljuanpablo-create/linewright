@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- **Largest size.** Set the width, length and height a line can take. The machines are laid out to fit, on more than one floor if needed, and it says so when they do not.
+- **Compact layout.** The ghost factory and the schematic now take less ground: steps that pass items to each other stay close, and the shafts are counted in.
+- **View from above.** See the layout, step by step, before you build it.
+- A ghost factory placed with an earlier version is laid out again: place it anew if you had not finished building it.
+
 ## 1.3.0
 
 - **Upgrade a line.** Says which machines to add to get more out of a line you already built.
