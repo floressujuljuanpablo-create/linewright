@@ -282,5 +282,18 @@
  "linewright.msg.cofre_abrelo": "Open it first",
  "linewright.msg.cofre_lleno": "You already marked %s, the maximum",
  "key.linewright.plan": "Open the production line of the item",
- "key.categories.linewright": "Linewright"
+ "key.categories.linewright": "Linewright",
+ "linewright.gui.costo": "Add what the machines cost",
+ "linewright.gui.costo_ayuda": "Also asks for the materials to craft the machines you do not have yet. Each one is counted once.",
+ "linewright.gui.para_maquinas": "For the machines: %s",
+ "linewright.gui.energia": "Power",
+ "linewright.gui.energia_pide": "This line needs %s SU at %s rpm",
+ "linewright.gui.energia_ver": "Click to see how to power it",
+ "linewright.gui.energia_elige": "Any one of these is enough:",
+ "linewright.gui.energia_large_water_wheel": "%s SU each, at %s rpm",
+ "linewright.gui.energia_water_wheel": "%s SU each, at %s rpm",
+ "linewright.gui.energia_windmill_bearing": "With %s sails each: %s rpm and %s SU",
+ "linewright.gui.energia_steam_engine": "%s SU each. Boiler: lit Blaze Burners: %s, tank blocks: %s, water: %s mB/s. Up to 18 engines per boiler",
+ "linewright.gui.energia_subir": "It turns at %s rpm: raise it to %s with cogwheels or a Rotation Speed Controller",
+ "linewright.gui.energia_nota": "Only counts the machines of this line. Leave some room for the rest."
 }

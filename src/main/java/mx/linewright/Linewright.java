@@ -49,7 +49,8 @@ public class Linewright {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LaminaBlockEntity>> LAMINA_PARED_BE = BLOCK_ENTITIES.register("lamina_pared",
             () -> BlockEntityType.Builder.of(LaminaBlockEntity::new, LAMINA_PARED.get()).build(null));
 
-    public Linewright(IEventBus bus) {
+    public Linewright(IEventBus bus, net.neoforged.fml.ModContainer mod) {
+        mod.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, Ajustes.SPEC);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);

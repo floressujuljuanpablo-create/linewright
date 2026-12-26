@@ -282,5 +282,18 @@
  "linewright.msg.cofre_abrelo": "Abrilo primero",
  "linewright.msg.cofre_lleno": "Ya marcaste %s, el máximo",
  "key.linewright.plan": "Abrir la línea de producción del objeto",
- "key.categories.linewright": "Linewright"
+ "key.categories.linewright": "Linewright",
+ "linewright.gui.costo": "Sumar lo que cuestan las máquinas",
+ "linewright.gui.costo_ayuda": "Pide también los materiales para fabricar las máquinas que aún no tenés. Cada una se cuenta una sola vez.",
+ "linewright.gui.para_maquinas": "Para las máquinas: %s",
+ "linewright.gui.energia": "Energía",
+ "linewright.gui.energia_pide": "Esta línea pide %s SU a %s rpm",
+ "linewright.gui.energia_ver": "Clic para ver con qué moverla",
+ "linewright.gui.energia_elige": "Con cualquiera de estas alcanza:",
+ "linewright.gui.energia_large_water_wheel": "%s SU cada una, a %s rpm",
+ "linewright.gui.energia_water_wheel": "%s SU cada una, a %s rpm",
+ "linewright.gui.energia_windmill_bearing": "Con %s velas cada uno: %s rpm y %s SU",
+ "linewright.gui.energia_steam_engine": "%s SU cada uno. Caldera: Blaze Burner encendidos: %s, bloques de tanque: %s, agua: %s mB/s. Caben 18 motores por caldera",
+ "linewright.gui.energia_subir": "Gira a %s rpm: subilo a %s con engranajes o un controlador de velocidad",
+ "linewright.gui.energia_nota": "Solo cuenta las máquinas de esta línea. Dejá algo de margen para lo demás."
 }

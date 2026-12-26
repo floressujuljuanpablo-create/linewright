@@ -54,7 +54,8 @@ public class PlannerScreen extends Screen {
     private int menu;                   // 0 nada, 1 tiempo, 2 velocidad
     private Thing detail;
     private int detailScroll, planScroll, askDelete = -1, listScroll, wait;
-    private boolean list;
+    private boolean list, power;
+    private List<Existencias.Costo> costs = List.of();
     private List<Existencias.Renglon> rows = List.of();
     /** Pantalla a la que se regresa si se llego desde JEI o desde un cofre. */
     private Screen parent;
@@ -122,6 +123,7 @@ public class PlannerScreen extends Screen {
         return all;
     }
     private void recompute() {
+        costs = List.of();
         if (target == null) { diagram = null; machines = Map.of(); spare = Map.of(); stress = 0; return; }
         List<Solver.Node> all = compute(spec());
         diagram = new Diagram(all, expanded, rpm);
@@ -129,8 +131,13 @@ public class PlannerScreen extends Screen {
         spare = Solver.leftovers(all);
         stress = 0;
         machines.forEach((m, c) -> stress += Ritmo.impact(m) * rpm * c);
+        if (Ajustes.COSTO_MAQUINAS.get()) {
+            Solver sv = solver();
+            sv.manual = false;
+            costs = machines.entrySet().stream().map(e -> new Existencias.Costo(e.getKey(), Solver.order(sv.solve(PlanData.stackOf(e.getKey()).getItem(), e.getValue())))).toList();
+        }
         wait = Math.min(wait, 4);
-        rows = Existencias.compare(diagram.nodes, machines);
+        rows = Existencias.compare(diagram.nodes, machines, costs);
     }
     /** Vuelve a calcular sin que se mueva de lugar el cuadro que se estaba viendo. */
     private void recomputeAround(Thing th) {
@@ -291,8 +298,8 @@ public class PlannerScreen extends Screen {
     @Override public void tick() {
         if (diagram != null) {
             diagram.tick();
-            if (--wait <= 0) { wait = 20; Existencias.ask(diagram.nodes, machines.keySet()); }
-            rows = Existencias.compare(diagram.nodes, machines);
+            if (--wait <= 0) { wait = 20; Existencias.ask(diagram.nodes, machines.keySet(), costs); }
+            rows = Existencias.compare(diagram.nodes, machines, costs);
         }
         if (book && !stack().is(Linewright.ESTUCHE.get())) onClose();
     }
@@ -336,6 +343,7 @@ public class PlannerScreen extends Screen {
         g.pose().translate(0, 0, 400);
         if (detail != null) detail(g);
         else if (list) list(g);
+        else if (power) power(g);
         else if (menu != 0) menu(g);
         else if (!suggestions.isEmpty() && search.isFocused()) suggestions(g);
         else if (nothing && search.isFocused()) {
@@ -425,7 +433,7 @@ public class PlannerScreen extends Screen {
         Ui.grid(g, cx0, cy0, cx1, cy1, step, panX, panY);
         if (diagram == null) blank(g);
         else {
-            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && !list && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 122);
+            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && !list && !power && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 122);
             double lx = live ? (mx - cx0 - panX) / zoom : -9999, ly = live ? (my - cy0 - panY) / zoom : -9999;
             g.pose().pushPose();
             g.pose().translate(cx0 + panX, cy0 + panY, 0);
@@ -511,7 +519,10 @@ public class PlannerScreen extends Screen {
         Set<Thing> ready = new HashSet<>();
         if (Existencias.known) {
             // Resumen de lo que falta; abre la lista completa
-            long lack = rows.stream().filter(r -> r.clase() == Existencias.Clase.BASE && r.missing() > 0).count();
+            // Con el costo de las maquinas activo, tambien falta la que no se puede fabricar (cubeta de lava)
+            Set<Thing> found = new HashSet<>();
+            for (var c : costs) if (c.nodes().get(0).isBase()) found.add(c.nodes().get(0).thing);
+            long lack = rows.stream().filter(r -> r.missing() > 0 && (r.clase() == Existencias.Clase.BASE || r.clase() == Existencias.Clase.MAQUINA && found.contains(r.thing()))).count();
             for (var n : diagram.nodes) if (n.isBase()) ready.add(n.thing);
             rows.forEach(r -> { if (r.missing() > 0) ready.remove(r.thing()); });
             String txt = lack == 0 ? s("tienes_todo") : s(lack == 1 ? "falta1" : "faltan", lack);
@@ -545,7 +556,10 @@ public class PlannerScreen extends Screen {
         float right = cx1 - 7 - f.width(su);
         Ui.text(g, f, su, right, y + 25, Theme.TEXT);
         Ui.icon(g, Ui.BOLT, right - 12, y + 24, 10, Theme.COPPER);
-        if (over(right - 12, y + 21, cx1 - right + 8, 17)) tip = List.of(t("su_ayuda", rpm));
+        if (stress > 0 ? zone(right - 14, y + 21, cx1 - right + 12, 16, () -> { power = true; }) : over(right - 14, y + 21, cx1 - right + 12, 16)) {
+            tip = new ArrayList<>(List.of(t("su_ayuda", rpm)));
+            if (stress > 0) { tip.add(t("energia_ver").copy().withColor(Theme.INFO)); Ui.rect(g, right, y + 34, cx1 - 7, y + 34.8f, Theme.COPPER); }
+        }
         if (diagram != null) {
             long steps = diagram.nodes.stream().filter(n -> !n.isBase()).count();
             Ui.fit(g, f, s(steps == 1 ? "resumen1" : "resumen", steps, machines.values().stream().mapToInt(i -> i).sum()), sg + 7, y + 25, (int) (right - sg - 24), Theme.MUTED);
@@ -696,7 +710,13 @@ public class PlannerScreen extends Screen {
         List<Object> all = new ArrayList<>();
         Existencias.Clase last = null;
         for (var r : rows) { if (r.clase() != last) all.add(last = r.clase()); all.add(r); }
-        int top = y + 34, fits = Math.max(1, (end - top - 2) / 20);
+        // Interruptor: sumar lo que cuestan las maquinas que faltan
+        boolean on = Ajustes.COSTO_MAQUINAS.get();
+        if (zone(x + 8, y + 34, w - 16, 16, () -> { Ajustes.flip(Ajustes.COSTO_MAQUINAS); recompute(); wait = 1; })) tip = List.of(t("costo_ayuda"));
+        Ui.box(g, x + 9, y + 36, 12, 12, 1, 1, on ? Theme.COPPER_DARK : Theme.EDGE, on ? Theme.COPPER : Theme.FIELD);
+        if (on) Ui.icon(g, Ui.CHECK, x + 10.5f, y + 37.5f, 9, Theme.ON_COPPER);
+        Ui.fit(g, f, s("costo"), x + 26, y + 38, w - 40, Theme.TEXT);
+        int top = y + 53, fits = Math.max(1, (end - top - 2) / 20);
         listScroll = Mth.clamp(listScroll, 0, Math.max(0, all.size() - fits));
         for (int i = 0; i < fits && i + listScroll < all.size(); i++) {
             float ry = top + i * 20;
@@ -705,7 +725,7 @@ public class PlannerScreen extends Screen {
                 continue;
             }
             var r = (Existencias.Renglon) all.get(i + listScroll);
-            boolean ok = r.missing() <= 0, node = r.clase() != Existencias.Clase.MAQUINA;
+            boolean ok = r.missing() <= 0, node = r.clase() != Existencias.Clase.MAQUINA && find(r.thing()) != null;
             boolean o = node ? zone(x + 8, ry, w - 20, 18, () -> { detail = r.thing(); detailScroll = 0; }) : over(x + 8, ry, w - 20, 18);
             Ui.box(g, x + 8, ry, w - 20, 18, 1, 1, o ? Theme.COPPER : Theme.EDGE, ok ? Theme.NODE_BASE : Theme.FIELD);
             if (!ok && r.use() > 0) Ui.rect(g, x + 9, ry + 15.5f, x + 9 + (w - 22) * (float) ((double) r.use() / r.need()), ry + 17, Theme.COPPER_LIGHT);
@@ -721,13 +741,51 @@ public class PlannerScreen extends Screen {
                 tip.add(t("contigo", r.thing().amount(r.mine())).copy().withColor(Theme.MUTED));
                 if (n > 0) tip.add(t("en_cofres", r.thing().amount(r.chest())).copy().withColor(Theme.MUTED));
                 if (r.clase() == Existencias.Clase.HECHO) tip.add(t("hecho_ayuda").copy().withColor(Theme.INFO));
-                else tip.add(ok ? t("completo").copy().withColor(Theme.OK) : t("te_falta", r.thing().amount(r.missing())).copy().withColor(Theme.WARN));
+                else if (r.machines() > 0) tip.add(t("para_maquinas", r.thing().amount(r.machines())).copy().withColor(Theme.INFO));
+                if (r.clase() != Existencias.Clase.HECHO) tip.add(ok ? t("completo").copy().withColor(Theme.OK) : t("te_falta", r.thing().amount(r.missing())).copy().withColor(Theme.WARN));
+                if (!node && r.clase() == Existencias.Clase.BASE) for (Component c : Origenes.lines(r.thing()).stream().limit(4).toList()) tip.add(Component.literal("  ").append(c).withColor(Theme.OK));
             }
         }
         if (all.size() > fits) {
             float room = end - top - 4, th = room * fits / all.size(), ty = top + (room - th) * listScroll / (all.size() - fits);
             Ui.round(g, x + w - 7, ty, 2, th, 1, Theme.COPPER);
         }
+    }
+    /** Cajon de la izquierda: con que fuentes de giro se puede mover la linea. */
+    private void power(GuiGraphics g) {
+        zones.clear(); tip = null; tipStack = ItemStack.EMPTY;
+        zones.add(new Zone(0, 0, width, height, () -> power = false));
+        g.fill(0, 0, width, height, 0x50201C16);
+        int w = Math.min(290, width / 2), h = fy1 - fy0, x = fx0, y = fy0;
+        zones.add(new Zone(x, y, w, h, () -> {}));
+        Ui.frame(g, x, y, x + w, y + h, 3);
+        Ui.rect(g, x, y, x + w, y + h, Theme.PAPER);
+        Ui.rect(g, x, y, x + w, y + 30, Theme.PANEL);
+        Ui.icon(g, Ui.BOLT, x + 11, y + 9, 14, Theme.COPPER);
+        Ui.fit(g, f, s("energia"), x + 32, y + 8, w - 60, Theme.ACCENT);
+        Ui.fit(g, f, s("energia_pide", String.format(Locale.ROOT, "%,d", Math.round(stress)), rpm), x + 32, y + 19, w - 60, Theme.MUTED);
+        if (zone(x + w - 20, y + 7, 14, 14, () -> power = false)) Ui.round(g, x + w - 20, y + 7, 14, 14, 1, Theme.PICKED);
+        Ui.icon(g, Ui.CLOSE, x + w - 18, y + 9, 10, Theme.TEXT);
+        float yy = y + 36;
+        Ui.text(g, f, t("energia_elige"), x + 9, yy, Theme.OK);
+        yy += 13;
+        for (Energia.Fuente q : Energia.options(stress)) {
+            List<FormattedCharSequence> sub = f.split(t("energia_" + q.id().getPath(), q.args()), w - 46);
+            float rh = 22 + sub.size() * 10;
+            boolean o = over(x + 8, yy, w - 16, rh);
+            Ui.box(g, x + 8, yy, w - 16, rh, 1, 1, o ? Theme.COPPER : Theme.EDGE, Theme.FIELD);
+            g.renderItem(PlanData.stackOf(q.id()), x + 13, (int) yy + 5);
+            String c = "×" + String.format(Locale.ROOT, "%,d", q.count());
+            Ui.text(g, f, c, x + w - 14 - f.width(c), yy + 6, Theme.ACCENT);
+            Ui.fit(g, f, PlanData.stackOf(q.id()).getHoverName().getString(), x + 34, yy + 6, w - 54 - f.width(c), Theme.TEXT);
+            for (int i = 0; i < sub.size(); i++) g.drawString(f, sub.get(i), x + 34, Math.round(yy + 18 + i * 10), Theme.MUTED, false);
+            if (o && q.rpm() < rpm) tip = List.of(t("energia_subir", q.rpm(), rpm));
+            yy += rh + 4;
+        }
+        List<FormattedCharSequence> help = f.split(t("energia_nota"), w - 34);
+        int foot = help.size() * 10 + 8, end = y + h - foot;
+        Ui.rect(g, x, end, x + w, y + h, Theme.PANEL);
+        for (int i = 0; i < help.size(); i++) g.drawString(f, help.get(i), x + 11, end + 5 + i * 10, Theme.MUTED, false);
     }
     private boolean zoneText(GuiGraphics g, String text, float right, float y, Runnable r) {
         float w = f.width(text);
@@ -785,7 +843,7 @@ public class PlannerScreen extends Screen {
                 return true;
             }
         }
-        if (detail != null || list || menu != 0) return true;
+        if (detail != null || list || power || menu != 0) return true;
         for (EditBox b : List.of(search, qtyBox, nameBox)) if (x >= b.getX() - 18 && x < b.getX() + b.getWidth() + 6 && y >= b.getY() - 5 && y < b.getY() + 13) {
             setFocused(b);
             b.mouseClicked(Mth.clamp(x, b.getX(), b.getX() + b.getWidth() - 1), b.getY() + 2, button);
@@ -830,9 +888,9 @@ public class PlannerScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         if (key == 256 && (detail != null || menu != 0)) { detail = null; menu = 0; return true; }
-        if (key == 256 && list) { list = false; return true; }
+        if (key == 256 && (list || power)) { list = power = false; return true; }
         // Pegar un codigo funciona en cualquier parte de la mesa, tambien con el buscador activo
-        if (isPaste(key) && Codigo.looksLike(minecraft.keyboardHandler.getClipboard())) { detail = null; list = false; menu = 0; paste(); return true; }
+        if (isPaste(key) && Codigo.looksLike(minecraft.keyboardHandler.getClipboard())) { detail = null; list = power = false; menu = 0; paste(); return true; }
         if ((key == 257 || key == 335) && search.isFocused() && !suggestions.isEmpty()) { pick(suggestions.get(0)); return true; }
         if (super.keyPressed(key, scan, mods)) return true;
         if (!(getFocused() instanceof EditBox) && minecraft.options.keyInventory.matches(key, scan)) { onClose(); return true; }
