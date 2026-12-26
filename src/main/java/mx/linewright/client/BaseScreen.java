@@ -309,7 +309,7 @@ final class BaseScreen extends Screen {
         if (note != null) Ui.small(g, f, Ui.cut(f, note, (int) (room / 0.8f)), x + 23, y + 13, 0.8f, makers.isEmpty() ? Theme.MUTED : Theme.INFO);
         if (!o) return;
         tip = new ArrayList<>(List.of(th.name()));
-        if (!r.also().isEmpty()) tip.add(gui("tambien", r.also().stream().limit(3).map(z -> z.name().getString()).collect(java.util.stream.Collectors.joining(", ")) + (r.also().size() > 3 ? "…" : "")).copy().withColor(Theme.INFO));
+        if (!r.also().isEmpty()) tip.add(gui("tambien_cuenta", r.also().stream().limit(3).map(z -> z.name().getString()).collect(java.util.stream.Collectors.joining(", ")) + (r.also().size() > 3 ? "…" : "")).copy().withColor(Theme.INFO));
         if (Existencias.known) {
             tip.add(gui("contigo", th.amount(r.mine())).copy().withColor(Theme.MUTED));
             if (Existencias.linked > 0) tip.add(gui("en_cofres", th.amount(r.chest())).copy().withColor(Theme.MUTED));
