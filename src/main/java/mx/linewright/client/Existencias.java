@@ -1,5 +1,6 @@
 package mx.linewright.client;
 
+import mx.linewright.Conjunto;
 import mx.linewright.PlanData;
 import mx.linewright.Solver;
 import mx.linewright.Thing;
@@ -25,9 +26,16 @@ final class Existencias {
     static boolean supported() { var c = Minecraft.getInstance().getConnection(); return c != null && c.hasChannel(ExistenciasPayload.TYPE); }
 
     private static int turn;
+    private static long sent;
     /** Devuelve en cuantos ticks hay que volver a preguntar. Si no cabe todo en una pregunta, la reparte en varias. */
-    static int ask(List<Solver.Node> nodes, Collection<ResourceLocation> machines, List<Costo> costs) {
+    static int ask(List<Solver.Node> nodes, Collection<ResourceLocation> machines, List<Costo> costs) { return ask(nodes, machines, costs, true); }
+    /** Con prune se olvida lo que ya no se pregunta; sin el, la pantalla de atras conserva sus cuentas. */
+    static int ask(List<Solver.Node> nodes, Collection<ResourceLocation> machines, List<Costo> costs, boolean prune) {
         if (!supported()) return 20;
+        // El servidor no contesta dos preguntas en menos de medio segundo
+        long ago = net.minecraft.Util.getMillis() - sent;
+        if (ago < 520) return (int) (520 - ago) / 50 + 1;
+        sent += ago;
         LinkedHashSet<String> k = new LinkedHashSet<>();
         for (Solver.Node n : nodes) k.add(Solver.key(n.thing));
         for (ResourceLocation m : machines) k.add("i:" + m);
@@ -35,10 +43,10 @@ final class Existencias {
         for (Solver.Node n : nodes) n.any.stream().limit(40).forEach(t -> k.add(Solver.key(t)));     // al final: si no caben todos, se pierde lo menos importante
         for (Costo c : costs) for (Solver.Node n : c.nodes()) n.any.stream().limit(40).forEach(t -> k.add(Solver.key(t)));
         k.removeIf(s -> s.length() > 200);
-        int parts = Math.max(1, Math.min(4, (k.size() + ExistenciasPayload.MAX - 1) / ExistenciasPayload.MAX));
+        int parts = Math.max(1, Math.min(12, (k.size() + ExistenciasPayload.MAX - 1) / ExistenciasPayload.MAX));
         turn = (turn + 1) % parts;
         PacketDistributor.sendToServer(new ExistenciasPayload(k.stream().skip((long) turn * ExistenciasPayload.MAX).limit(ExistenciasPayload.MAX).toList()));
-        HAVE.keySet().removeIf(t -> !k.contains(Solver.key(t)));
+        if (prune) HAVE.keySet().removeIf(t -> !k.contains(Solver.key(t)));
         return parts > 1 ? ExistenciasPayload.EVERY / 2 + 2 : 20;
     }
     static void answer(ExistenciasPayload.Respuesta p) {
@@ -60,13 +68,16 @@ final class Existencias {
      * Si las recetas aceptan cualquier tronco, cuentan todos, menos los que el plano pide por su nombre en otra parte.
      * Con costs, las maquinas que faltan tambien se bajan hasta lo que hay que juntar, una sola vez.
      */
-    static List<Renglon> compare(List<Solver.Node> nodes, Map<ResourceLocation, Integer> machines, List<Costo> costs) {
+    static List<Renglon> compare(List<Solver.Node> nodes, Map<ResourceLocation, Integer> machines, List<Costo> costs) { return compareAll(List.of(nodes), machines, costs); }
+    /** Lo mismo con varias lineas, una tras otra: lo que aparta una ya no lo tiene la siguiente. */
+    static List<Renglon> compareAll(List<List<Solver.Node>> lines, Map<ResourceLocation, ? extends Number> machines, List<Costo> costs) {
         Cuenta c = new Cuenta();
-        for (Solver.Node n : nodes) c.named.add(n.thing);
-        c.walk(nodes, nodes.isEmpty() ? 0 : nodes.get(0).count, false);
+        for (List<Solver.Node> l : lines) for (Solver.Node n : l) c.named.add(n.thing);
+        for (List<Solver.Node> l : lines) c.walk(l, l.isEmpty() ? 0 : l.get(0).count, false);
         Map<Thing, long[]> mac = new LinkedHashMap<>();
         Map<ResourceLocation, Long> lack = new HashMap<>();
-        machines.forEach((id, n) -> {
+        machines.forEach((id, count) -> {
+            long n = count.longValue();
             Thing t = Thing.of(PlanData.stackOf(id).getItem());
             long use = Math.min(n, Math.max(0, c.left.getOrDefault(t, 0L)));
             c.left.merge(t, -use, Long::sum);
@@ -130,5 +141,5 @@ final class Existencias {
             l.addAll(r);
         }
     }
-    private static void add(Map<Thing, long[]> m, Thing t, long need, long use) { long[] v = m.computeIfAbsent(t, k -> new long[2]); v[0] += need; v[1] += use; }
+    private static void add(Map<Thing, long[]> m, Thing t, long need, long use) { long[] v = m.computeIfAbsent(t, k -> new long[2]); v[0] = Conjunto.sum(v[0], need); v[1] += use; }
 }
