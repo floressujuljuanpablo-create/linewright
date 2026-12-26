@@ -29,7 +29,7 @@ final class Esquema {
 
     /** Devuelve el nombre del archivo, o null si el plano no tiene ninguna maquina que poner. Los detalles van al chat. */
     static String save(PlanSpec p) throws IOException {
-        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p));
+        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p), p.space());
         Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
         int fluids = 0;
         for (Traza.Pieza x : d.parts()) {
@@ -41,13 +41,15 @@ final class Esquema {
             blocks.put(x.pos(), s);
         }
         if (blocks.isEmpty()) return null;
-        Giro.Red r = Giro.de(d);
+        Giro.Red r = d.gears();
         blocks.putAll(r.parts());
         String title = p.name().isBlank() ? PlanData.stackOf(p.target()).getHoverName().getString() : p.name();
         Path f = write(CreatePaths.SCHEMATICS_DIR, slug(title, p.target().getPath()), structure(blocks));
 
         MutableComponent name = Component.literal("schematics/" + f.getFileName()).withStyle(s -> s.withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, f.getParent().toAbsolutePath().toString())));
         tell("guardado", name);
+        BlockPos z = d.size();
+        tell(d.fits() ? "ocupa" : "no_cabe", z.getX() + " × " + z.getZ() + " × " + z.getY(), p.space().text());
         if (!r.ends().isEmpty()) tell("puntas", r.ends().size());
         if (!r.idle().isEmpty()) {
             MutableComponent l = Component.empty();

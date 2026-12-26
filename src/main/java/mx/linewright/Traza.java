@@ -14,13 +14,12 @@ import net.minecraft.world.level.block.state.properties.Property;
 import java.util.*;
 
 /**
- * Acomoda en el mundo las maquinas de un plano: los pasos en filas, de la materia prima al objeto final, con las maquinas iguales pegadas
- * para que compartan el giro. No traza bandas ni ejes: eso lo decide quien construye. El dibujo mira al sur; turn() lo gira.
+ * Las maquinas de un plano como bloques: que piezas lleva cada paso y como van unas junto a otras. En que lugar va cada grupo lo decide Acomodo.
+ * No traza bandas ni tuberias: eso lo decide quien construye. El dibujo mira al sur; turn() lo gira.
  */
 public final class Traza {
     private Traza() {}
     public static final int MAX = 1200;
-    private static final int WIDE = 20, GAP = 3;
 
     /** icon = se dibuja como objeto porque el bloque no tiene un modelo que se vea quieto (lava, ruedas trituradoras). */
     public record Pieza(BlockPos pos, BlockState state, ItemStack icon, int step) {
@@ -31,21 +30,18 @@ public final class Traza {
     }
     /** Un paso: lo que hace y donde poner su letrero. */
     public record Paso(Thing thing, long count, BlockPos sign) {}
-    public record Dibujo(List<Pieza> parts, List<Paso> steps, boolean cut) {}
+    /** gears = ejes que lleva cada grupo; size = lo que ocupa todo, con sus ejes; floors = altura en que empieza cada piso; fits = false si no se pudo acomodar en el espacio pedido. */
+    public record Dibujo(List<Pieza> parts, List<Paso> steps, boolean cut, Giro.Red gears, BlockPos size, List<Integer> floors, boolean fits) {}
 
-    private static final class Hoja {
+    static final class Hoja {
         final Map<BlockPos, Pieza> parts = new LinkedHashMap<>();
-        int x, step, wide, deep, high;
-        boolean cut;
+        int x, step, wide;
         void put(int dx, int y, int dz, String id, String... props) { put(dx, y, dz, block(id, props), ItemStack.EMPTY); }
         void put(int dx, int y, int dz, BlockState s, ItemStack icon) {
             if (s.isAir()) return;
-            if (parts.size() >= MAX) { cut = true; return; }
             BlockPos p = new BlockPos(x + dx, y, dz);
             parts.put(p, new Pieza(p, s, icon, step));
             wide = Math.max(wide, x + dx + 1);
-            deep = Math.max(deep, dz + 1);
-            high = Math.max(high, y + 1);
         }
     }
 
@@ -60,65 +56,72 @@ public final class Traza {
     }
     private static <T extends Comparable<T>> BlockState set(BlockState s, Property<T> p, String v) { return p.getValue(v).map(x -> s.setValue(p, x)).orElse(s); }
 
-    public static Dibujo draw(List<Solver.Node> nodes) {
-        List<Pieza> l = new ArrayList<>();
-        List<Paso> steps = new ArrayList<>();
-        List<Integer> row = new ArrayList<>(), ends = new ArrayList<>();
-        int x = 0, z = 0, deep = 0;
+    public static Dibujo draw(List<Solver.Node> nodes, Espacio space) {
+        List<Acomodo.Etapas> steps = new ArrayList<>();
+        Map<Solver.Node, Integer> index = new IdentityHashMap<>();
+        int room = MAX;
         boolean cut = false;
         for (int i = nodes.size() - 1; i >= 0; i--) {
             Solver.Node n = nodes.get(i);
             if (n.isBase() || n.need.isEmpty()) continue;
-            Hoja h = new Hoja();
-            h.step = steps.size();
+            List<Etapa> l = new ArrayList<>();
             Map<ResourceLocation, Integer> left = new HashMap<>(n.need);
             for (ResourceLocation stage : new LinkedHashSet<>(n.stages)) {
-                Integer have = left.remove(Solver.machineFor(stage));
-                if (have != null) stage(h, n, stage.toString(), Solver.machineFor(stage).toString(), have);
+                ResourceLocation machine = Solver.machineFor(stage);
+                Integer have = left.remove(machine);
+                if (have == null) continue;
+                Hoja one = new Hoja();
+                unit(one, n, stage.toString(), machine.toString());
+                if (one.parts.isEmpty()) continue;
+                // Un codigo ajeno puede pedir cantidades absurdas
+                int many = Math.max(1, have / each(n, machine.toString())), fit = Math.min(many, room / one.parts.size());
+                cut |= fit < many;
+                room -= fit * one.parts.size();
+                if (fit > 0) l.add(new Etapa(stage.toString(), machine.toString(), fit, one.wide));
             }
-            if (h.parts.isEmpty()) continue;
-            if (x > 0 && x + h.wide > WIDE) { ends.add(x - GAP); x = 0; z += deep + 3; deep = 0; }
-            // Quien mira al sur tiene la derecha hacia -x: asi los pasos se leen de izquierda a derecha
-            for (Pieza p : h.parts.values()) if (l.size() < MAX) l.add(new Pieza(new BlockPos(-x - p.pos.getX(), p.pos.getY(), z + p.pos.getZ()), p.state, p.icon, p.step)); else cut = true;
-            steps.add(new Paso(n.thing, n.count, new BlockPos(-x - h.wide / 2, Math.max(4, h.high + 1) + h.step % 2, z)));
-            row.add(ends.size());
-            x += h.wide + GAP;
-            deep = Math.max(deep, h.deep);
-            cut |= h.cut;
+            if (l.isEmpty()) continue;
+            index.put(n, steps.size());
+            steps.add(new Acomodo.Etapas(n, l));
         }
-        ends.add(x - GAP);
-        // Cada fila se centra en el punto que se eligio
-        l.replaceAll(p -> new Pieza(p.pos.offset(ends.get(row.get(p.step)) / 2, 0, 0), p.state, p.icon, p.step));
-        for (int i = 0; i < steps.size(); i++) steps.set(i, new Paso(steps.get(i).thing, steps.get(i).count, steps.get(i).sign.offset(ends.get(row.get(i)) / 2, 0, 0)));
-        return new Dibujo(l, steps, cut);
+        List<int[]> links = new ArrayList<>();
+        index.forEach((n, to) -> { for (Solver.Node c : n.children) { Integer from = index.get(c); if (from != null && !from.equals(to)) links.add(new int[]{from, to}); } });
+        links.sort(Comparator.<int[]>comparingInt(l -> l[0]).thenComparingInt(l -> l[1]));
+        return Acomodo.de(steps, links, space.sanitized(), cut);
     }
 
-    private static void stage(Hoja h, Solver.Node n, String stage, String machine, int count) {
-        if (h.wide > 0) h.x = h.wide + 1;
-        if (count > MAX) { count = MAX; h.cut = true; }      // un codigo ajeno puede pedir cantidades absurdas
+    /** many = cuantas veces se repite; wide = lo que ocupa cada una a lo ancho. */
+    record Etapa(String stage, String machine, int many, int wide) {}
+
+    /** Cuantas maquinas trae cada unidad: un par de ruedas, una cuadricula completa de ensambladores, o una sola. */
+    private static int each(Solver.Node n, String machine) { return switch (machine) { case "create:crushing_wheel" -> 2; case "create:mechanical_crafter" -> slots(n, machine); default -> 1; }; }
+    private static int slots(Solver.Node n, String machine) { return Math.max(1, Math.min(MAX, n.need.get(ResourceLocation.parse(machine)) / Math.max(1, n.groups))); }
+
+    /** Pone una unidad en h.x y avanza hasta donde va la que sigue. */
+    static void unit(Hoja h, Solver.Node n, String stage, String machine) {
         switch (machine) {
             case "create:mechanical_press", "create:mechanical_mixer" -> {
                 boolean basin = !stage.equals("create:pressing"), hot = basin && !n.heat.isEmpty() && !n.heat.equals("none");
                 int y = hot ? 1 : 0;
-                for (int i = 0; i < count; i++, h.x++) {
-                    if (hot) h.put(0, 0, 0, "create:blaze_burner");
-                    h.put(0, y, 0, basin ? "create:basin" : "create:depot");
-                    h.put(0, y + 2, 0, machine, "facing", "east");
-                }
+                if (hot) h.put(0, 0, 0, "create:blaze_burner");
+                h.put(0, y, 0, basin ? "create:basin" : "create:depot");
+                h.put(0, y + 2, 0, machine, "facing", "east");
+                h.x++;
             }
-            case "create:deployer" -> { for (int i = 0; i < count; i++, h.x++) { h.put(0, 0, 0, "create:depot"); h.put(0, 2, 0, machine, "facing", "down", "axis_along_first", "true"); } }
-            case "create:spout" -> { for (int i = 0; i < count; i++, h.x++) { h.put(0, 0, 0, "create:depot"); h.put(0, 2, 0, machine); } }
-            case "create:mechanical_saw" -> { for (int i = 0; i < count; i++, h.x++) h.put(0, 0, 0, machine, "facing", "up", "axis_along_first", "true"); }
+            case "create:deployer" -> { h.put(0, 0, 0, "create:depot"); h.put(0, 2, 0, machine, "facing", "down", "axis_along_first", "true"); h.x++; }
+            case "create:spout" -> { h.put(0, 0, 0, "create:depot"); h.put(0, 2, 0, machine); h.x++; }
+            case "create:mechanical_saw" -> { h.put(0, 0, 0, machine, "facing", "up", "axis_along_first", "true"); h.x++; }
             case "create:crushing_wheel" -> {
-                for (int i = 0; i < count / 2; i++, h.x += 5) for (int k = 0; k < 3; k += 2) h.put(k + 1, 1, 0, block(machine, "axis", "z"), PlanData.stackOf(ResourceLocation.parse(machine)));
+                for (int k = 0; k < 3; k += 2) h.put(k + 1, 1, 0, block(machine, "axis", "z"), PlanData.stackOf(ResourceLocation.parse(machine)));
+                h.x += 5;
             }
             case "create:mechanical_crafter" -> {
-                int slots = Math.max(1, n.need.get(ResourceLocation.parse(machine)) / Math.max(1, n.groups)), w = (int) Math.ceil(Math.sqrt(slots));
+                int slots = slots(n, machine), w = (int) Math.ceil(Math.sqrt(slots));
                 boolean[] grid = n.shape;
                 if (grid.length > 0) w = n.shapeWide;
                 int cells = grid.length > 0 ? grid.length : slots, rows = (cells + w - 1) / w;
                 // Con la forma de la receta: el primer renglon va arriba
-                for (int g = 0; g < Math.max(1, count / slots); g++, h.x += w + 1) for (int i = 0; i < cells; i++) if (grid.length == 0 || grid[i]) h.put(i % w, rows - 1 - i / w, 0, machine, "facing", "north");
+                for (int i = 0; i < cells; i++) if (grid.length == 0 || grid[i]) h.put(i % w, rows - 1 - i / w, 0, machine, "facing", "north");
+                h.x += w + 1;
             }
             case "create:encased_fan" -> {
                 String[] medium = switch (stage) {
@@ -128,24 +131,25 @@ public final class Traza {
                     case "create:haunting" -> new String[]{"minecraft:soul_campfire", ""};
                     default -> null;
                 };
-                for (int i = 0; i < count; i++, h.x += 2) {
-                    h.put(0, 0, 0, machine, "facing", "south");
-                    if (medium != null) h.put(0, 0, 1, block(medium[0]), medium[1].isEmpty() ? ItemStack.EMPTY : PlanData.stackOf(ResourceLocation.parse(medium[1])));
-                    h.put(0, 0, 2, "create:depot");
-                }
+                h.put(0, 0, 0, machine, "facing", "south");
+                if (medium != null) h.put(0, 0, 1, block(medium[0]), medium[1].isEmpty() ? ItemStack.EMPTY : PlanData.stackOf(ResourceLocation.parse(medium[1])));
+                h.put(0, 0, 2, "create:depot");
+                h.x += 2;
             }
             default -> {
                 Block b = Block.byItem(BuiltInRegistries.ITEM.get(ResourceLocation.parse(machine)));
-                int gap = machine.startsWith("create:") ? 1 : 2;
-                if (b != Blocks.AIR) for (int i = 0; i < count; i++, h.x += gap) h.put(0, 0, 0, b.defaultBlockState(), ItemStack.EMPTY);
+                if (b != Blocks.AIR) h.put(0, 0, 0, b.defaultBlockState(), ItemStack.EMPTY);
+                h.x += machine.startsWith("create:") ? 1 : 2;
             }
         }
     }
 
+    private static Rotation rotation(Direction look) { return switch (look) { case WEST -> Rotation.CLOCKWISE_90; case NORTH -> Rotation.CLOCKWISE_180; case EAST -> Rotation.COUNTERCLOCKWISE_90; default -> Rotation.NONE; }; }
+    public static BlockPos spin(BlockPos p, Direction look) { return p.rotate(rotation(look)); }
     /** Lo gira para que se aleje de quien mira hacia ese lado, y lo pone en su lugar. */
     public static Dibujo turn(Dibujo d, BlockPos at, Direction look) {
-        Rotation r = switch (look) { case WEST -> Rotation.CLOCKWISE_90; case NORTH -> Rotation.CLOCKWISE_180; case EAST -> Rotation.COUNTERCLOCKWISE_90; default -> Rotation.NONE; };
+        Rotation r = rotation(look);
         return new Dibujo(d.parts.stream().map(p -> new Pieza(p.pos.rotate(r).offset(at), p.state.rotate(r), p.icon, p.step)).toList(),
-                d.steps.stream().map(s -> new Paso(s.thing, s.count, s.sign.rotate(r).offset(at))).toList(), d.cut);
+                d.steps.stream().map(s -> new Paso(s.thing, s.count, s.sign.rotate(r).offset(at))).toList(), d.cut, d.gears, d.size, d.floors, d.fits);
     }
 }

@@ -134,11 +134,15 @@ public class PlannerScreen extends Screen {
         Item it = BuiltInRegistries.ITEM.get(p.target());
         target = it == Items.AIR ? null : it;
         qty = p.qty(); name = p.name(); minutes = p.minutes(); rpm = p.rpm(); manual = p.manual();
-        choices.clear(); choices.putAll(p.choices());
+        choices.clear(); choices.putAll(p.choices()); space = p.space();
         fitted = false; detail = null; menu = 0;
         built = p;
     }
-    PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices)); }
+    PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices), space); }
+    /** Lo mas que puede ocupar la linea construida. */
+    private Espacio space = Espacio.FREE;
+    Espacio space() { return space; }
+    void space(Espacio e) { space = e; }
 
     /** Calcula el diagrama de un plano; tambien sirve para compartir uno de la lista sin abrirlo. */
     static List<Solver.Node> compute(PlanSpec p) {
@@ -182,7 +186,7 @@ public class PlannerScreen extends Screen {
         return null;
     }
 
-    private void fresh() { index = -1; target = null; name = ""; qty = 64; minutes = 10; rpm = 128; manual = false; choices.clear(); detail = null; fill(); setFocused(search); }
+    private void fresh() { index = -1; target = null; name = ""; qty = 64; minutes = 10; rpm = 128; manual = false; space = Espacio.FREE; choices.clear(); detail = null; fill(); setFocused(search); }
     private void open(int i) { index = i; load(data().plans().get(i)); fill(); }
     private void fill() {
         search.setValue(target == null ? "" : new ItemStack(target).getHoverName().getString());
@@ -219,7 +223,15 @@ public class PlannerScreen extends Screen {
         minecraft.keyboardHandler.setClipboard(c);
         say(c.length() > 1900 ? "codigo_largo" : "codigo_copiado");
     }
-    private void schematic(PlanSpec p) {
+    void ghost() {
+        if (target == null) say("elige");
+        else if (Fantasma.active(spec())) Fantasma.stop();
+        else if (Fantasma.start(spec())) onClose();
+        else say("fantasma_nada");
+    }
+    void schematic() {
+        if (target == null) { say("elige"); return; }
+        PlanSpec p = spec();
         try {
             String file = Esquema.save(p);
             status = file == null ? s("fantasma_nada") : s("esquema_listo", file);
@@ -477,7 +489,7 @@ public class PlannerScreen extends Screen {
         Ui.grid(g, cx0, cy0, cx1, cy1, step, panX, panY);
         if (diagram == null) blank(g);
         else {
-            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && cajon == null && !list && !power && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 135);
+            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && cajon == null && !list && !power && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 153);
             double lx = live ? (mx - cx0 - panX) / zoom : -9999, ly = live ? (my - cy0 - panY) / zoom : -9999;
             g.pose().pushPose();
             g.pose().translate(cx0 + panX, cy0 + panY, 0);
@@ -498,14 +510,10 @@ public class PlannerScreen extends Screen {
         tool(g, x, y + 58, Ui.COPY, false, () -> { if (target == null) say("elige"); else copy(spec()); }, "codigo_ayuda");
         tool(g, x, y + 76, Ui.PASTE, false, this::paste, "pegar_ayuda");
         boolean ghost = target != null && Fantasma.active(spec());
-        tool(g, x, y + 94, Ui.GHOST, ghost, () -> {
-            if (target == null) say("elige");
-            else if (ghost) Fantasma.stop();
-            else if (Fantasma.start(spec())) onClose();
-            else say("fantasma_nada");
-        }, ghost ? "fantasma_quitar" : "fantasma_ayuda");
-        tool(g, x, y + 112, Ui.SHEET, false, () -> { if (target == null) say("elige"); else schematic(spec()); }, "esquema_ayuda");
-        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 133, 0.85f, Theme.MUTED);
+        tool(g, x, y + 94, Ui.GHOST, ghost, this::ghost, ghost ? "fantasma_quitar" : "fantasma_ayuda");
+        tool(g, x, y + 112, Ui.SHEET, false, this::schematic, "esquema_ayuda");
+        tool(g, x, y + 130, Ui.SPACE, !space.free(), () -> { if (target == null) say("elige"); else show(new Medidas(this)); }, "espacio_ayuda");
+        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 151, 0.85f, Theme.MUTED);
         missed(g);
         g.pose().popPose();
         g.disableScissor();

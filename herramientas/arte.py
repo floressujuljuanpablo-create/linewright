@@ -56,7 +56,11 @@ def ghost(p):
     for a,b in [((32,6),(56,18)),((56,18),(56,46)),((56,46),(32,58)),((32,58),(8,46)),((8,46),(8,18)),((8,18),(32,6)),((8,18),(32,30)),((32,30),(56,18)),((32,30),(32,58))]:
         for k in (0,.4,.8):
             q=min(1,k+.24); p.ln([(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k),(a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q)],5)
-L=[search,clock,gauge,save,share,trash,load,plus,sheet,bolt,pencil,center,expand,compact,tools,mountain,spare,check,close,book,reset,minus,hand,lista,copy,paste,chest,plan,ghost]
+def space(p):
+    p.re(18,8,56,46,2,5)
+    p.ln([(6,8),(6,46)],4); p.ln([(2,8),(10,8)],4); p.ln([(2,46),(10,46)],4)
+    p.ln([(18,58),(56,58)],4); p.ln([(18,54),(18,62)],4); p.ln([(56,54),(56,62)],4)
+L=[search,clock,gauge,save,share,trash,load,plus,sheet,bolt,pencil,center,expand,compact,tools,mountain,spare,check,close,book,reset,minus,hand,lista,copy,paste,chest,plan,ghost,space]
 out=Image.new("RGBA",(512,256),(255,255,255,0))
 for i,f in enumerate(L):
     a=cell(f); c=Image.new("RGBA",(64,64),(255,255,255,255)); c.putalpha(a); out.paste(c,((i%8)*64,(i//8)*64))

@@ -22,35 +22,34 @@ public final class Giro {
     private final Red red = new Red(new LinkedHashMap<>(), new ArrayList<>(), new LinkedHashSet<>());
     private Giro() {}
 
-    public static Red de(Traza.Dibujo d) {
+    /** Un solo paso, sin girar. */
+    public static Red de(Collection<Traza.Pieza> parts) {
         Giro g = new Giro();
-        for (Traza.Pieza p : d.parts()) g.all.put(p.pos(), p.state());
-        for (int i = 0; i < d.steps().size(); i++) {
-            Map<String, List<BlockPos>> rows = new LinkedHashMap<>();
-            for (Traza.Pieza p : d.parts()) {
-                if (p.step() != i || !(p.state().getBlock() instanceof IRotate)) continue;
-                String m = BuiltInRegistries.BLOCK.getKey(p.state().getBlock()).toString(), at = ":" + p.pos().getY() + ":" + p.pos().getZ();
-                String row = switch (m) {
-                    case "create:mechanical_press", "create:deployer", "create:mechanical_saw" -> "eje" + at;
-                    case "create:mechanical_mixer", "create:millstone" -> "engrane" + at;
-                    case "create:encased_fan" -> "ventilador";
-                    case "create:crushing_wheel" -> "rueda";
-                    case "create:mechanical_crafter" -> "fabricador";
-                    default -> null;
-                };
-                if (row == null) g.red.idle.add(p.state().getBlock()); else rows.computeIfAbsent(row, k -> new ArrayList<>()).add(p.pos());
-            }
-            rows.forEach((k, l) -> {
-                l.sort(Comparator.comparingInt((BlockPos p) -> -p.getX()).thenComparingInt(BlockPos::getY));
-                switch (k.split(":")[0]) {
-                    case "eje" -> g.split(l, 2, g::shafts);
-                    case "engrane" -> g.split(l, 1, g::cogs);
-                    case "ventilador" -> g.split(l, 2, g::fans);
-                    case "rueda" -> g.wheels(l);
-                    default -> g.crafters(l);
-                }
-            });
+        for (Traza.Pieza p : parts) g.all.put(p.pos(), p.state());
+        Map<String, List<BlockPos>> rows = new LinkedHashMap<>();
+        for (Traza.Pieza p : parts) {
+            if (!(p.state().getBlock() instanceof IRotate)) continue;
+            String m = BuiltInRegistries.BLOCK.getKey(p.state().getBlock()).toString(), at = ":" + p.pos().getY() + ":" + p.pos().getZ();
+            String row = switch (m) {
+                case "create:mechanical_press", "create:deployer", "create:mechanical_saw" -> "eje" + at;
+                case "create:mechanical_mixer", "create:millstone" -> "engrane" + at;
+                case "create:encased_fan" -> "ventilador";
+                case "create:crushing_wheel" -> "rueda";
+                case "create:mechanical_crafter" -> "fabricador";
+                default -> null;
+            };
+            if (row == null) g.red.idle.add(p.state().getBlock()); else rows.computeIfAbsent(row, k -> new ArrayList<>()).add(p.pos());
         }
+        rows.forEach((k, l) -> {
+            l.sort(Comparator.comparingInt((BlockPos p) -> -p.getX()).thenComparingInt(BlockPos::getY));
+            switch (k.split(":")[0]) {
+                case "eje" -> g.split(l, 2, g::shafts);
+                case "engrane" -> g.split(l, 1, g::cogs);
+                case "ventilador" -> g.split(l, 2, g::fans);
+                case "rueda" -> g.wheels(l);
+                default -> g.crafters(l);
+            }
+        });
         return g.red;
     }
 

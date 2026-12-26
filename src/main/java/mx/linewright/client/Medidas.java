@@ -1,0 +1,147 @@
+package mx.linewright.client;
+
+import mx.linewright.Espacio;
+import mx.linewright.PlanSpec;
+import mx.linewright.Solver;
+import mx.linewright.Traza;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FastColor;
+import net.minecraft.util.Mth;
+
+import java.util.*;
+
+/** Cajon "espacio": cuanto puede ocupar la linea ya construida, y como queda acomodada vista desde arriba. */
+final class Medidas extends Cajon {
+    /** Un color por paso; se repiten si hay muchos, y el numero dice cual es. */
+    private static final int[] INKS = {0xFFC8643C, 0xFF2F7F8F, 0xFF7A9A3A, 0xFF8A5AA8, 0xFFD09A2C, 0xFF3F6FB0, 0xFFB0486A, 0xFF4E8F62};
+    private final EditBox[] boxes = new EditBox[3];
+    private Font boxFont;
+    private PlanSpec spec;
+    private Solver solver;
+    private Traza.Dibujo d;
+
+    Medidas(PlannerScreen p) { super(p); }
+
+    private void refresh() {
+        PlanSpec now = p.spec();
+        if (d != null && now.equals(spec) && solver == PlannerScreen.solver()) return;
+        spec = now;
+        solver = PlannerScreen.solver();
+        d = Traza.draw(PlannerScreen.nodes(now), now.space());
+    }
+
+    @Override int icon() { return Ui.SPACE; }
+    @Override Component title() { return t("espacio_titulo"); }
+    @Override Component sub() { return t("espacio_sub"); }
+    @Override Component note() { return t("espacio_nota"); }
+
+    @Override float body(GuiGraphics g, float y, float pt) {
+        refresh();
+        y = text(g, t("espacio_maximo"), y, Theme.ACCENT) + 2;
+        float each = (w - 18) / 3f;
+        for (int i = 0; i < 3; i++) input(g, i, x + 8 + each * i, y, each - 5, pt);
+        y += 34;
+        if (d.parts().isEmpty()) return text(g, t("fantasma_nada"), y, Theme.MUTED);
+
+        Ui.box(g, x + 8, y, w - 18, 34, 1, 1, d.fits() ? Theme.EDGE : Theme.WARN, Theme.FIELD);
+        BlockPos z = d.size();
+        Ui.icon(g, d.fits() ? Ui.CHECK : Ui.CLOSE, x + 13, y + 5, 10, d.fits() ? Theme.OK : Theme.WARN);
+        String size = z.getX() + " × " + z.getZ() + " × " + z.getY();
+        Ui.fit(g, f, d.fits() ? s("espacio_ocupa", size) : s("espacio_no_cabe", size), x + 28, y + 6, w - 48, d.fits() ? Theme.TEXT : Theme.WARN);
+        String more = s("espacio_puntas", d.gears().ends().size());
+        if (d.floors().size() > 1) more = s("espacio_pisos", d.floors().size()) + "  ·  " + more;
+        Ui.fit(g, f, more, x + 28, y + 19, w - 48, Theme.MUTED);
+        y += 39;
+        if (d.cut()) y = text(g, t("espacio_corta", Traza.MAX), y, Theme.WARN) + 3;
+
+        float half = (w - 22) / 2f;
+        button(g, x + 8, y, half, Ui.GHOST, "espacio_fantasma", p::ghost);
+        button(g, x + 12 + half, y, half, Ui.SHEET, "espacio_esquema", p::schematic);
+        y += 25;
+
+        for (int i = 0; i < d.floors().size(); i++) {
+            y = text(g, d.floors().size() == 1 ? t("espacio_arriba") : t("espacio_piso", i + 1, d.floors().get(i)), y, Theme.ACCENT) + 2;
+            y = map(g, i, y) + 6;
+        }
+        return y;
+    }
+
+    /** El piso visto desde arriba; quien la coloca esta parado abajo del dibujo. */
+    private float map(GuiGraphics g, int floor, float y) {
+        int low = d.floors().get(floor), top = floor + 1 < d.floors().size() ? d.floors().get(floor + 1) : Integer.MAX_VALUE;
+        BlockPos z = d.size();
+        // Si hay limite y cupo, la hoja es el espacio pedido: se ve lo que sobra
+        int wide = d.fits() ? Math.max(z.getX(), spec.space().wide()) : z.getX(), deep = d.fits() ? Math.max(z.getZ(), spec.space().deep()) : z.getZ();
+        float room = w - 20, u = Mth.clamp(Math.min(room / wide, 170f / deep), 1, 12);
+        if (u * wide > room) u = room / wide;
+        float x0 = x + 9 + (room - u * wide) / 2, h = u * deep;
+        if (!seen(y, h)) return y + h;
+        Ui.box(g, x0 - 1, y - 1, u * wide + 2, h + 2, 0, 1, Theme.EDGE, Theme.FIELD);
+        float left = x0 + u * (wide - z.getX()) / 2;
+        float gap = u > 5 ? 0.6f : 0;
+        record Cell(int x, int z) {}
+        Map<Cell, Traza.Pieza> seen = new HashMap<>();
+        Set<Cell> shafts = new HashSet<>();
+        for (BlockPos q : d.gears().parts().keySet()) if (q.getY() >= low && q.getY() < top) shafts.add(new Cell(q.getX(), q.getZ()));
+        for (Traza.Pieza q : d.parts()) if (q.pos().getY() >= low && q.pos().getY() < top) seen.merge(new Cell(q.pos().getX(), q.pos().getZ()), q, (a, b) -> a.pos().getY() > b.pos().getY() ? a : b);
+        int right = z.getX() / 2;
+        for (Cell c : shafts) { float cx = left + (right - c.x) * u, cy = y + h - (c.z + 1) * u; Ui.rect(g, cx + u * 0.3f, cy + u * 0.3f, cx + u * 0.7f, cy + u * 0.7f, Theme.MUTED); }
+        float[][] mid = new float[d.steps().size()][3];
+        for (var e : seen.entrySet()) {
+            float cx = left + (right - e.getKey().x) * u, cy = y + h - (e.getKey().z + 1) * u;
+            Traza.Pieza q = e.getValue();
+            boolean o = over(cx, cy, u, u);
+            int ink = INKS[q.step() % INKS.length];
+            Ui.rect(g, cx + gap, cy + gap, cx + u - gap, cy + u - gap, o ? FastColor.ARGB32.lerp(0.4f, ink, 0xFFFFFFFF) : ink);
+            float[] m = mid[q.step()];
+            if (m[2]++ == 0) { m[0] = cx + u / 2; m[1] = cy + u / 2; }
+            if (o) p.tip = List.of(Component.literal((q.step() + 1) + ". ").append(d.steps().get(q.step()).thing().name()), (q.icon().isEmpty() ? q.state().getBlock().getName() : q.icon().getHoverName().copy()).withColor(Theme.ACCENT));
+        }
+        if (u >= 4) for (int i = 0; i < mid.length; i++) if (mid[i][2] > 0) {
+            String n = String.valueOf(i + 1);
+            float r = 5 + (n.length() > 1 ? 1.5f : 0);
+            Ui.disc(g, mid[i][0], mid[i][1], r, Theme.GRAPHITE);
+            Ui.small(g, f, n, mid[i][0] - f.width(n) * 0.35f, mid[i][1] - 3, 0.7f, 0xFFFFFFFF);
+        }
+        return y + h;
+    }
+
+    private void button(GuiGraphics g, float bx, float y, float bw, int icon, String key, Runnable r) {
+        boolean o = zone(bx, y, bw, 19, r);
+        Ui.box(g, bx, y, bw, 19, 1, 1, o ? Theme.COPPER : Theme.EDGE, o ? Theme.PICKED : Theme.FIELD);
+        Ui.icon(g, icon, bx + 5, y + 4.5f, 10, Theme.ACCENT);
+        Ui.fit(g, f, s(key), bx + 19, y + 6, (int) bw - 23, Theme.TEXT);
+    }
+
+    private int side(int i) { Espacio e = p.space(); return i == 0 ? e.wide() : i == 1 ? e.deep() : e.high(); }
+    /** Cuadro de una medida; vacio es sin limite. Un clic lo selecciona completo. */
+    private void input(GuiGraphics g, int i, float bx, float y, float bw, float pt) {
+        String name = s(i == 0 ? "espacio_ancho" : i == 1 ? "espacio_largo" : "espacio_alto");
+        if (boxFont != f) { boxFont = f; Arrays.fill(boxes, null); }
+        if (boxes[i] == null) {
+            EditBox b = boxes[i] = new EditBox(f, 0, 0, (int) bw - 10, 10, Component.literal(name));
+            b.setBordered(false);
+            b.setMaxLength(3);
+            b.setTextColor(Theme.TEXT);
+            b.setFilter(v -> v.matches("[0-9]{0,3}"));
+            b.setValue(side(i) == 0 ? "" : String.valueOf(side(i)));
+            b.setResponder(v -> {
+                int n = v.isEmpty() ? 0 : Integer.parseInt(v);
+                Espacio e = p.space();
+                p.space(new Espacio(i == 0 ? n : e.wide(), i == 1 ? n : e.deep(), i == 2 ? n : e.high()).sanitized());
+            });
+        }
+        EditBox b = boxes[i];
+        Ui.fit(g, f, name, bx, y, (int) bw, Theme.MUTED);
+        boolean o = zone(bx, y + 11, bw, 18, () -> { p.setFocused(b); b.moveCursorToEnd(false); b.setHighlightPos(0); });
+        Ui.box(g, bx, y + 11, bw, 18, 1, 1, o || b.isFocused() ? Theme.COPPER : Theme.EDGE, Theme.FIELD);
+        if (b.getValue().isEmpty() && !b.isFocused()) Ui.fit(g, f, s("espacio_libre"), bx + 5, y + 16, (int) bw - 10, Theme.MUTED);
+        b.setX(Math.round(bx) + 5);
+        b.setY(Math.round(y) + 16);
+        b.render(g, 0, 0, pt);
+    }
+}

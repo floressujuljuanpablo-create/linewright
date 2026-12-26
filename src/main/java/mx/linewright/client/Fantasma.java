@@ -58,7 +58,7 @@ final class Fantasma {
     /** Empieza a colocar el plano; devuelve false si no tiene ninguna maquina que poner. */
     static boolean start(PlanSpec p) {
         load();
-        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p));
+        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p), p.space());
         if (d.parts().isEmpty()) return false;
         if (at != null) { PlanSpec s = spec; GlobalPos g = at; Direction k = look; back = () -> { spec = s; at = g; look = k; base = shown = null; placing = false; }; }
         spec = p;
@@ -98,7 +98,7 @@ final class Fantasma {
         Minecraft mc = Minecraft.getInstance();
         load();
         if (spec == null || mc.level == null) return null;
-        if (base == null) base = Traza.draw(PlannerScreen.nodes(spec));
+        if (base == null) base = Traza.draw(PlannerScreen.nodes(spec), spec.space());
         if (placing) {
             BlockPos p = aim();
             return shown = p == null ? null : Traza.turn(base, p, mc.player.getDirection());
@@ -147,6 +147,8 @@ final class Fantasma {
         buf.endBatch(glass);
         var lines = buf.getBuffer(RenderType.lines());
         for (Traza.Pieza p : bad) LevelRenderer.renderLineBox(ps, lines, new AABB(p.pos()).inflate(0.02).move(-c.x, -c.y, -c.z), 0.88f, 0.3f, 0.2f, 1);
+        // Mientras se coloca se ve todo lo que va a ocupar, con lugar para los ejes
+        if (placing && aim() != null) LevelRenderer.renderLineBox(ps, lines, box(d.size(), aim(), mc.player.getDirection()).move(-c.x, -c.y, -c.z), 0.94f, 0.54f, 0.3f, 0.8f);
         Traza.Pieza t = target(d);
         if (t != null) LevelRenderer.renderLineBox(ps, lines, new AABB(t.pos()).move(-c.x, -c.y, -c.z), 0.94f, 0.54f, 0.3f, 1);
         buf.endBatch(RenderType.lines());
@@ -154,6 +156,10 @@ final class Fantasma {
         for (int i = 0; i < left.length; i++) if (left[i] > 0) order.add(i);
         order.sort(Comparator.comparingDouble(i -> -d.steps().get(i).sign().distToCenterSqr(c)));     // de lejos a cerca
         for (int i : order) sign(ps, buf, d.steps().get(i), c, (i + 1) + ". ", all[i] - left[i], all[i]);
+    }
+    private static AABB box(BlockPos size, BlockPos at, Direction look) {
+        BlockPos a = Traza.spin(new BlockPos(size.getX() / 2 - size.getX() + 1, 0, 0), look).offset(at), b = Traza.spin(new BlockPos(size.getX() / 2, size.getY() - 1, size.getZ() - 1), look).offset(at);
+        return AABB.encapsulatingFullBlocks(a, b);
     }
     /** Letrero que siempre mira a la camara: el objeto que sale de ese renglon y cuantas piezas van puestas. */
     private static void sign(PoseStack ps, MultiBufferSource.BufferSource buf, Traza.Paso s, Vec3 c, String n, int done, int all) {
@@ -201,6 +207,8 @@ final class Fantasma {
         if (placing) {
             l.add(Map.entry(Component.translatable("linewright.fantasma.titulo", name, d.parts().size()), Theme.ACCENT));
             l.add(Map.entry(Component.translatable("linewright.fantasma.coloca"), Theme.TEXT));
+            BlockPos z = d.size();
+            l.add(Map.entry(Component.translatable(d.fits() ? "linewright.gui.espacio_ocupa" : "linewright.gui.espacio_no_cabe", z.getX() + " × " + z.getZ() + " × " + z.getY()), d.fits() ? Theme.MUTED : Theme.WARN));
             if (d.cut()) l.add(Map.entry(Component.translatable("linewright.fantasma.corta", Traza.MAX), Theme.WARN));
             return l;
         }
