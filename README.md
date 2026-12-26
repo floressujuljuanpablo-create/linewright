@@ -78,7 +78,7 @@ With two or more lines in the tube, **Whole base** adds them up: materials, mach
 
 ![A line placed by the Schematicannon](docs/schematic.png)
 
-The sheet button under the cube saves the line as a Create schematic. Load it at a Schematic Table and let the Schematicannon place the machines, already joined by shafts: connect your power source to the loose shaft of each group. Lava, water, belts, pipes and the arrows of the mechanical crafters are up to you.
+The sheet button under the cube saves the line as a Create schematic. Load it at a Schematic Table and let the Schematicannon place the machines, already joined by shafts: connect your power source to the loose shaft of each group (the purple motors in the picture). Lava, water, belts, pipes and the arrows of the mechanical crafters are up to you.
 
 ### Open a line from JEI
 
