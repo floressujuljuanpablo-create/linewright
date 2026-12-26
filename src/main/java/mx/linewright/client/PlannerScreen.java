@@ -126,7 +126,7 @@ public class PlannerScreen extends Screen {
         return l;
     }
     /** Si el servidor vuelve a mandar las recetas (reload), hay que leerlas otra vez. */
-    static void forget() { solver = null; allItems = null; }
+    static void forget() { solver = null; allItems = null; BaseScreen.forget(); }
 
     // ---------- plano actual ----------
 
@@ -404,7 +404,10 @@ public class PlannerScreen extends Screen {
         Ui.small(g, f, s("de_planos", d.plans().size(), EstucheData.MAX_PLANS), x + 20, fy0 + 16, 0.85f, Theme.MUTED);
         button(g, x, cy0, w, 17, Ui.PLUS, s("nuevo"), false, this::fresh, null);
 
-        float by = fy1 - 24, y0 = cy0 + 22;
+        boolean whole = d.plans().size() > 1;
+        if (whole) button(g, x, cy0 + 20, w, 17, Ui.PLAN, Component.translatable("linewright.base.boton").getString(), false, () -> minecraft.setScreen(new BaseScreen(this, hand)), Component.translatable("linewright.base.boton_ayuda"));
+
+        float by = fy1 - 24, y0 = cy0 + (whole ? 42 : 22);
         int rows = Math.max(1, (int) ((by - y0 - 4) / 26));
         planScroll = Mth.clamp(planScroll, 0, Math.max(0, d.plans().size() - rows));
         for (int r = 0; r < rows && r + planScroll < d.plans().size(); r++) {

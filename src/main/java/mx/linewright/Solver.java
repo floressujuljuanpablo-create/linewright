@@ -550,6 +550,9 @@ public class Solver {
         return root;
     }
 
+    /** Con tope: una cadena larga de recetas con una cantidad enorme no se sale de un long. */
+    private static long crafts(long count, double yield) { return Math.max(1, (long) Math.min(1e11, Math.ceil(count / yield - 1e-6))); }
+
     private static boolean hasCycle(Node n) { return n.isBase() ? n.why == Why.CYCLE : n.children.stream().anyMatch(Solver::hasCycle); }
 
     private Node build(Thing item, long count, Set<Thing> path, int depth) {
@@ -582,7 +585,7 @@ public class Solver {
         n.recipe = r.id(); n.type = r.type(); n.altIndex = idx; n.altCount = alts.size();
         n.stages = r.stages(); n.loops = r.loops(); n.chance = r.chance(); n.heat = r.heat();
         n.yield = r.yield(); n.duration = r.duration(); n.slots = r.slots(); n.others = r.others();
-        n.crafts = Math.max(1, (long) Math.ceil(count / r.yield() - 1e-6));
+        n.crafts = crafts(count, r.yield());
         LinkedHashMap<Thing, Long> occ = new LinkedHashMap<>();
         Set<Thing> tools = new HashSet<>();
         Map<Thing, Set<Thing>> any = new HashMap<>();
@@ -641,7 +644,7 @@ public class Solver {
         for (Node n : all) {
             n.amounts.clear();
             if (n.isBase()) continue;
-            n.crafts = Math.max(1, (long) Math.ceil(n.count / n.yield - 1e-6));
+            n.crafts = crafts(n.count, n.yield);
             for (int i = 0; i < n.children.size(); i++) {
                 Node c = n.children.get(i);
                 long per = n.per.get(i), a = per == 0 ? 1 : n.crafts * per;
