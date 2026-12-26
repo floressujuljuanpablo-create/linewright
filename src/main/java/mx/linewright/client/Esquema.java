@@ -1,0 +1,115 @@
+package mx.linewright.client;
+
+import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
+import com.simibubi.create.foundation.utility.CreatePaths;
+import mx.linewright.Giro;
+import mx.linewright.PlanData;
+import mx.linewright.PlanSpec;
+import mx.linewright.Traza;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.*;
+import java.text.Normalizer;
+import java.util.*;
+
+/** Guarda la fabrica fantasma, con sus ejes, como esquema de Create: un .nbt de estructura en la carpeta schematics del juego. */
+final class Esquema {
+    private Esquema() {}
+
+    /** Devuelve el nombre del archivo, o null si el plano no tiene ninguna maquina que poner. Los detalles van al chat. */
+    static String save(PlanSpec p) throws IOException {
+        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p));
+        Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
+        int fluids = 0;
+        for (Traza.Pieza x : d.parts()) {
+            BlockState s = x.state();
+            // El canon de Create no puede poner liquidos: los marca como imposibles
+            if (s.getBlock() instanceof LiquidBlock) { fluids++; continue; }
+            // Apagado seria la jaula vacia, que no calienta: se pide el quemador con su blaze
+            if (s.hasProperty(BlazeBurnerBlock.HEAT_LEVEL)) s = s.setValue(BlazeBurnerBlock.HEAT_LEVEL, BlazeBurnerBlock.HeatLevel.SMOULDERING);
+            blocks.put(x.pos(), s);
+        }
+        if (blocks.isEmpty()) return null;
+        Giro.Red r = Giro.de(d);
+        blocks.putAll(r.parts());
+        String title = p.name().isBlank() ? PlanData.stackOf(p.target()).getHoverName().getString() : p.name();
+        Path f = write(CreatePaths.SCHEMATICS_DIR, slug(title, p.target().getPath()), structure(blocks));
+
+        MutableComponent name = Component.literal("schematics/" + f.getFileName()).withStyle(s -> s.withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, f.getParent().toAbsolutePath().toString())));
+        tell("guardado", name);
+        if (!r.ends().isEmpty()) tell("puntas", r.ends().size());
+        if (!r.idle().isEmpty()) {
+            MutableComponent l = Component.empty();
+            for (Block b : r.idle()) l.append(l.getSiblings().isEmpty() ? "" : ", ").append(b.getName());
+            tell("sin_giro", l);
+        }
+        if (fluids > 0) tell("liquidos", fluids);
+        if (d.cut()) tell("corta", Traza.MAX);
+        tell("resto");
+        return f.getFileName().toString();
+    }
+    private static void tell(String k, Object... a) { Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.esquema." + k, a).withStyle(k.equals("guardado") ? ChatFormatting.GOLD : ChatFormatting.GRAY)); }
+
+    /** El mismo formato que guarda StructureTemplate, desde la esquina 0 0 0. */
+    static CompoundTag structure(Map<BlockPos, BlockState> blocks) {
+        int[] min = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, max = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (BlockPos p : blocks.keySet()) {
+            int[] c = {p.getX(), p.getY(), p.getZ()};
+            for (int i = 0; i < 3; i++) { min[i] = Math.min(min[i], c[i]); max[i] = Math.max(max[i], c[i]); }
+        }
+        Map<BlockState, Integer> ids = new LinkedHashMap<>();
+        ListTag palette = new ListTag(), list = new ListTag();
+        blocks.forEach((p, s) -> {
+            Integer id = ids.get(s);
+            if (id == null) { ids.put(s, id = ids.size()); palette.add(NbtUtils.writeBlockState(s)); }
+            CompoundTag b = new CompoundTag();
+            b.put("pos", ints(p.getX() - min[0], p.getY() - min[1], p.getZ() - min[2]));
+            b.putInt("state", id);
+            list.add(b);
+        });
+        CompoundTag t = new CompoundTag();
+        t.put("size", ints(max[0] - min[0] + 1, max[1] - min[1] + 1, max[2] - min[2] + 1));
+        t.put("palette", palette);
+        t.put("blocks", list);
+        t.put("entities", new ListTag());
+        return NbtUtils.addCurrentDataVersion(t);
+    }
+    private static ListTag ints(int... v) { ListTag l = new ListTag(); for (int i : v) l.add(IntTag.valueOf(i)); return l; }
+
+    /** El nombre puede venir del codigo de un desconocido: solo quedan letras sin acento y numeros. El prefijo evita los nombres reservados de Windows. */
+    static String slug(String name, String fallback) {
+        String s = plain(name);
+        if (s.isEmpty()) s = plain(fallback);
+        return "linewright_" + (s.isEmpty() ? "plan" : s);
+    }
+    private static String plain(String v) {
+        String s = Normalizer.normalize(v, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+        s = s.substring(0, Math.min(48, s.length()));
+        return s.replaceAll("^_|_$", "");
+    }
+
+    /** Nunca encima de otro archivo: si el nombre esta ocupado se numera; si es exactamente el mismo esquema, se queda el que ya estaba. */
+    static Path write(Path dir, String name, CompoundTag t) throws IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        NbtIo.writeCompressed(t, o);
+        byte[] data = o.toByteArray();
+        Files.createDirectories(dir);
+        for (int i = 1; i < 1000; i++) {
+            Path f = dir.resolve(name + (i == 1 ? "" : "_" + i) + ".nbt");
+            try { Files.write(f, data, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE); return f; }
+            catch (FileAlreadyExistsException e) { if (Files.isRegularFile(f) && Files.size(f) == data.length && Arrays.equals(Files.readAllBytes(f), data)) return f; }
+        }
+        throw new FileAlreadyExistsException(name);
+    }
+}

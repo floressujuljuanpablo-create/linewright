@@ -49,7 +49,7 @@ public final class Traza {
         }
     }
 
-    private static BlockState block(String id, String... props) {
+    static BlockState block(String id, String... props) {
         Block b = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
         BlockState s = b.defaultBlockState();
         for (int i = 0; i + 1 < props.length; i += 2) {
