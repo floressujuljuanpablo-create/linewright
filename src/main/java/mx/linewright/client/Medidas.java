@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
+import net.minecraft.Util;
 
 import java.util.*;
 
@@ -22,13 +23,19 @@ final class Medidas extends Cajon {
     private Font boxFont;
     private PlanSpec spec;
     private Solver solver;
+    private PlanSpec last;
+    private long since;
     private Traza.Dibujo d;
 
     Medidas(PlannerScreen p) { super(p); }
 
     private void refresh() {
         PlanSpec now = p.spec();
+        // Mientras se escribe no se acomoda con cada numero
+        long t = Util.getMillis();
+        if (!now.equals(last)) { last = now; since = t; }
         if (d != null && now.equals(spec) && solver == PlannerScreen.solver()) return;
+        if (d != null && t - since < 300) return;
         spec = now;
         solver = PlannerScreen.solver();
         d = Traza.draw(PlannerScreen.nodes(now), now.space());
@@ -103,9 +110,9 @@ final class Medidas extends Cajon {
         }
         if (u >= 4) for (int i = 0; i < mid.length; i++) if (mid[i][2] > 0) {
             String n = String.valueOf(i + 1);
-            float r = 5 + (n.length() > 1 ? 1.5f : 0);
+            float r = n.length() > 1 ? 5 : 3.8f;
             Ui.disc(g, mid[i][0], mid[i][1], r, Theme.GRAPHITE);
-            Ui.small(g, f, n, mid[i][0] - f.width(n) * 0.35f, mid[i][1] - 3, 0.7f, 0xFFFFFFFF);
+            Ui.small(g, f, n, mid[i][0] - f.width(n) * 0.3f, mid[i][1] - 2.6f, 0.6f, 0xFFFFFFFF);
         }
         return y + h;
     }
@@ -127,7 +134,7 @@ final class Medidas extends Cajon {
             b.setBordered(false);
             b.setMaxLength(3);
             b.setTextColor(Theme.TEXT);
-            b.setFilter(v -> v.matches("[0-9]{0,3}"));
+            b.setFilter(v -> v.matches("[0-9]{0,3}") && (v.isEmpty() || Integer.parseInt(v) <= Espacio.MAX));
             b.setValue(side(i) == 0 ? "" : String.valueOf(side(i)));
             b.setResponder(v -> {
                 int n = v.isEmpty() ? 0 : Integer.parseInt(v);

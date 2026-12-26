@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
+import java.util.stream.IntStream;
 
 /**
  * Busca donde poner cada grupo de maquinas para que la linea ocupe poco, quepa en el espacio pedido y los pasos que se pasan material queden cerca.
@@ -46,7 +47,7 @@ final class Acomodo {
         int w = e.wide() == 0 ? HUGE : e.wide(), d = e.deep() == 0 ? HUGE : e.deep(), h = e.high() == 0 ? HUGE : e.high();
         // Con dos bloques de paso entre maquinas si se puede, y si no con uno
         Plano p = a.search(w, d, h, 2);
-        if (p == null) p = a.search(w, d, h, 1);
+        if (p == null || p.floors.size() > 1) { Plano q = a.search(w, d, h, 1); if (p == null || q != null && q.floors.size() < p.floors.size()) p = q; }
         boolean fits = p != null;
         // No cupo: se busca lo que si haria falta, soltando primero el largo
         if (p == null) p = a.search(w, HUGE, h, 1);
@@ -83,7 +84,7 @@ final class Acomodo {
         r.parts().forEach((p, s) -> m.put(p.offset(by), s));
         return new Giro.Red(m, r.ends().stream().map(p -> p.offset(by)).toList(), r.idle());
     }
-    /** La lleva a la esquina 0 0 0 y la mide. */
+    /** La lleva a la esquina y la mide. La altura no se toca: las ruedas trituradoras van un bloque arriba del suelo. */
     private static Caja corner(List<Traza.Pieza> parts, Giro.Red r) {
         int[] a = {HUGE, HUGE, HUGE}, b = {-HUGE, -HUGE, -HUGE};
         List<BlockPos> all = new ArrayList<>(r.parts().keySet());
@@ -92,8 +93,8 @@ final class Acomodo {
             int[] c = {p.getX(), p.getY(), p.getZ()};
             for (int i = 0; i < 3; i++) { a[i] = Math.min(a[i], c[i]); b[i] = Math.max(b[i], c[i]); }
         }
-        BlockPos by = new BlockPos(-a[0], -a[1], -a[2]);
-        return new Caja(parts.stream().map(p -> move(p, by)).toList(), move(r, by), b[0] - a[0] + 1, b[2] - a[2] + 1, b[1] - a[1] + 1, parts.stream().anyMatch(p -> p.state().getBlock() instanceof LiquidBlock));
+        BlockPos by = new BlockPos(-a[0], 0, -a[2]);
+        return new Caja(parts.stream().map(p -> move(p, by)).toList(), move(r, by), b[0] - a[0] + 1, b[2] - a[2] + 1, b[1] + 1, parts.stream().anyMatch(p -> p.state().getBlock() instanceof LiquidBlock));
     }
 
     // ---------- busqueda ----------
@@ -108,7 +109,7 @@ final class Acomodo {
         List<Intento> all = new ArrayList<>();
         for (int turn = 0; turn < 2; turn++) {
             int a = turn == 0 ? w : d, b = turn == 0 ? d : w;
-            for (int wide : a == HUGE ? WIDES : new int[]{a}) for (int c = 0; c < CAPS.length; c++) {
+            for (int wide : a == HUGE ? WIDES : IntStream.concat(Arrays.stream(WIDES).filter(x -> x < a), IntStream.of(a)).toArray()) for (int c = 0; c < CAPS.length; c++) {
                 if (CAPS[c] > wide && c > 0) break;
                 int[] caps = new int[n];
                 Arrays.fill(caps, c);
@@ -122,9 +123,15 @@ final class Acomodo {
         all.sort(Comparator.comparingDouble(i -> i.p.cost));
         Plano best = all.get(0).p;
         Random r = new Random(7);
-        for (Intento t : all.subList(0, Math.min(5, all.size()))) {
+        // Se mejora el mejor de cada ancho: si no, todos los intentos parten casi del mismo
+        Set<Integer> done = new HashSet<>();
+        for (Intento t : all) {
+            if (done.size() >= 8) break;
+            if (!done.add(t.wide * 2 + (t.turned ? 1 : 0))) continue;
             // El tope se cuenta en trabajo y no en tiempo, para que el resultado no dependa de la computadora
-            int tries = (int) Math.min(2500, 12_000_000L / ((long) t.p.boxes.size() * Math.min(t.wide, 128) * 4));
+            long work = 1;
+            for (Caja b : t.p.boxes) work += (long) t.wide * (b.w + gap);
+            int tries = (int) Math.min(2000, 10_000_000L / work);
             Plano now = t.p;
             int[] order = t.order.clone(), caps = t.caps.clone();
             for (int i = 0; i < tries; i++) {
@@ -163,11 +170,11 @@ final class Acomodo {
                 if (b.w > wide || b.d > deep || b.h > high) return null;
                 int bu = -1, bv = 0;
                 for (int pass = 0; pass < 2 && bu < 0; pass++) {
-                    if (pass == 1) { base += tall + 1; tall = 0; floors.add(base); Arrays.fill(sky, 0); }
+                    if (pass == 1) { base += Math.max(tall + 1, 3); tall = 0; floors.add(base); Arrays.fill(sky, 0); }
                     if (base > 0 && b.wet || base + b.h > high) return null;
                     for (int at = 0; at + b.w <= wide; at++) {
                         int z = 0;
-                        for (int i = at; i < at + b.w + gap; i++) z = Math.max(z, sky[i]);
+                        for (int i = at; i < at + b.w + gap && (bu < 0 || z <= bv); i++) z = Math.max(z, sky[i]);
                         if (z + b.d <= deep && (bu < 0 || z < bv || z == bv && Math.abs(at - last) < Math.abs(bu - last))) { bu = at; bv = z; }
                     }
                 }
@@ -185,7 +192,7 @@ final class Acomodo {
         double walk = 0;
         for (int[] k : links) walk += Math.abs(mid[k[0]][0] - mid[k[1]][0]) + Math.abs(mid[k[0]][1] - mid[k[1]][1]) + 2 * Math.abs(mid[k[0]][2] - mid[k[1]][2]);
         // Poco terreno, sin quedar como una tira; pocos pisos; material que camina poco; pocas puntas de eje que conectar
-        double cost = w * d + 1.5 * Math.abs(w - d) + 400 * (floors.size() - 1) + 0.6 * walk + 0.4 * spread + 3 * count;
+        double cost = 0.6 * w * d + 0.4 * Math.max(w, d) * Math.max(w, d) + 400 * (floors.size() - 1) + 8 * walk / Math.max(12, links.size()) + 6 * spread / Math.max(15, count) + 3 * count;
         return new Plano(l, u, v, y, w, d, h, floors, turned, cost);
     }
 
