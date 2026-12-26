@@ -87,6 +87,8 @@ public class Solver {
         /** Se puede juntar del mundo y ademas hay recetas: un clic cambia entre las dos cosas. */
         public boolean gathered;
         public int recipes;
+        /** Se dejo de desglosar solo porque la linea ya es muy grande. */
+        public boolean limit;
         /** Herramienta o molde: se necesita, pero no se gasta. */
         public boolean keep;
         /** Lo que tambien sirve en su lugar para todas las recetas que lo piden (cualquier tronco, cualquier hoja). */
@@ -564,7 +566,7 @@ public class Solver {
         if (manual && depth > 0 && choice == null) { if (!all.isEmpty()) n.why = Why.MANUAL; return n; }
         if ((depth > 0 || known) && gather.containsKey(item) && choice == null
                 && (all.isEmpty() || gather.get(item) <= costOf(all.get(0)) + 1e-6)) return n;
-        if (++nodes > MAX_NODES || depth >= MAX_DEPTH) { if (!all.isEmpty()) n.why = Why.CUT; return n; }
+        if (++nodes > MAX_NODES || depth >= MAX_DEPTH) { if (!all.isEmpty()) { n.why = Why.CUT; n.limit = true; } return n; }
         Set<Thing> p2 = new HashSet<>(path);
         p2.add(item);
         List<Rec> alts = new ArrayList<>();

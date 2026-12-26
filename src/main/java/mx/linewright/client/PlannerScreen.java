@@ -55,6 +55,10 @@ public class PlannerScreen extends Screen {
     private Thing detail;
     private int detailScroll, planScroll, askDelete = -1, listScroll, wait;
     private boolean list, power;
+    /** Cajon con archivo propio (ampliar, comparar); null = ninguno. */
+    private Cajon cajon;
+    /** La linea como se abrio o se guardo por ultima vez: lo que ya se construyo. */
+    private PlanSpec built;
     private List<Existencias.Costo> costs = List.of();
     private List<Existencias.Renglon> rows = List.of();
     /** Pantalla a la que se regresa si se llego desde JEI o desde un cofre. */
@@ -64,12 +68,12 @@ public class PlannerScreen extends Screen {
 
     private record Zone(float x, float y, float w, float h, Runnable click) {}
     private final List<Zone> zones = new ArrayList<>();
-    private List<Component> tip;
+    List<Component> tip;
     private ItemStack tipStack = ItemStack.EMPTY;
-    private Font f;
+    Font f;
     private int mx, my;
     /** Tamano real de la interfaz; con la escala del juego muy grande se trabaja en una hoja mas amplia y se encoge. */
-    private float k = 1;
+    float k = 1;
     // Zonas de la pantalla: marco (fx), lista de la derecha (desde px0), lienzo (cx), buscador (hx) y cuadro de datos (sg)
     private int fx0, fy0, fx1, fy1, px0, cx0, cy0, cx1, cy1, hx, sg;
 
@@ -93,7 +97,7 @@ public class PlannerScreen extends Screen {
     private EstucheData data() { return stack().getOrDefault(Linewright.ESTUCHE_DATA.get(), EstucheData.EMPTY); }
     private static Component t(String k, Object... a) { return Component.translatable("linewright.gui." + k, a); }
     private static String s(String k, Object... a) { return t(k, a).getString(); }
-    private static Solver solver() {
+    static Solver solver() {
         var level = Minecraft.getInstance().level;
         if (solver == null || solverFor != level.getRecipeManager()) { solverFor = level.getRecipeManager(); solver = new Solver(level.getRecipeManager(), level.registryAccess()); }
         return solver;
@@ -132,11 +136,12 @@ public class PlannerScreen extends Screen {
         qty = p.qty(); name = p.name(); minutes = p.minutes(); rpm = p.rpm(); manual = p.manual();
         choices.clear(); choices.putAll(p.choices());
         fitted = false; detail = null; menu = 0;
+        built = p;
     }
-    private PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices)); }
+    PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices)); }
 
     /** Calcula el diagrama de un plano; tambien sirve para compartir uno de la lista sin abrirlo. */
-    private static List<Solver.Node> compute(PlanSpec p) {
+    static List<Solver.Node> compute(PlanSpec p) {
         Solver sv = solver();
         sv.choices.clear();
         p.choices().forEach((k, v) -> { Thing th = Solver.thing(k); if (th != null) sv.choices.put(th, v); });
@@ -172,7 +177,7 @@ public class PlannerScreen extends Screen {
         panX += (a.x() + a.w() - b.x() - b.w()) * zoom;
         panY += (a.y() + a.h() / 2 - b.y() - b.h() / 2) * zoom;
     }
-    private Solver.Node find(Thing th) {
+    Solver.Node find(Thing th) {
         if (diagram != null && th != null) for (Solver.Node n : diagram.nodes) if (n.thing.equals(th)) return n;
         return null;
     }
@@ -187,17 +192,19 @@ public class PlannerScreen extends Screen {
         recompute();
         fitted = false;
     }
-    private void pick(Item it) { target = it; choices.clear(); detail = null; fill(); setFocused(null); }
+    private void pick(Item it) { target = it; built = null; choices.clear(); detail = null; fill(); setFocused(null); }
 
     private void save() {
         if (target == null) { say("elige"); return; }
         if (hand == null) { say("sin_estuche"); return; }
         PlanData p = Solver.toPlan(diagram.root, spec());
+        if (!book) built = spec();
         if (!book) { PacketDistributor.sendToServer(new SavePlanPayload(hand == InteractionHand.OFF_HAND, p)); say("guardado"); return; }
         int n = data().plans().size();
         if ((index < 0 || index >= n) && n >= EstucheData.MAX_PLANS) { say("llena"); return; }
         send(EstuchePayload.SAVE, index, new PlanData(p.target(), p.qty(), List.of(), List.of(), List.of(), p.spec(), List.of()));
         if (index < 0 || index >= n) index = n;
+        built = spec();
         say("guardado_b");
     }
     private void share(PlanSpec p) {
@@ -329,8 +336,8 @@ public class PlannerScreen extends Screen {
 
     // ---------- dibujo ----------
 
-    private boolean over(float x, float y, float w, float h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
-    private boolean zone(float x, float y, float w, float h, Runnable r) { zones.add(new Zone(x, y, w, h, r)); return over(x, y, w, h); }
+    boolean over(float x, float y, float w, float h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+    boolean zone(float x, float y, float w, float h, Runnable r) { zones.add(new Zone(x, y, w, h, r)); return over(x, y, w, h); }
     private void field(GuiGraphics g, float x, float y, float w, float h, boolean hot) { Ui.box(g, x, y, w, h, 1, 1, hot ? Theme.COPPER : Theme.EDGE, Theme.FIELD); }
     private boolean button(GuiGraphics g, float x, float y, float w, float h, int icon, String text, boolean main, Runnable r, Component help) {
         boolean o = zone(x, y, w, h, r);
@@ -364,7 +371,8 @@ public class PlannerScreen extends Screen {
         search.render(g, mx, my, pt); if (search.isFocused() && search.getValue().isEmpty()) Ui.text(g, f, t("buscar"), search.getX() + 6, search.getY(), Theme.MUTED); qtyBox.render(g, mx, my, pt); nameBox.render(g, mx, my, pt);
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
-        if (detail != null) detail(g);
+        if (cajon != null) drawer(g, pt);
+        else if (detail != null) detail(g);
         else if (list) list(g);
         else if (power) power(g);
         else if (menu != 0) menu(g);
@@ -456,7 +464,7 @@ public class PlannerScreen extends Screen {
         Ui.grid(g, cx0, cy0, cx1, cy1, step, panX, panY);
         if (diagram == null) blank(g);
         else {
-            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && !list && !power && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 122);
+            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && cajon == null && !list && !power && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 122);
             double lx = live ? (mx - cx0 - panX) / zoom : -9999, ly = live ? (my - cy0 - panY) / zoom : -9999;
             g.pose().pushPose();
             g.pose().translate(cx0 + panX, cy0 + panY, 0);
@@ -515,11 +523,16 @@ public class PlannerScreen extends Screen {
         Ui.rect(g, cx0, y + 19, cx1, y + 19.7f, Theme.EDGE);
         Ui.rect(g, cx0, y + 38, cx1, y + 38.7f, Theme.EDGE);
         sign(g, y);
-        float x = label(g, Ui.TOOLS, "maquinas", cx0 + 6, y + 5, Theme.ACCENT);
+        float x = label(g, Ui.TOOLS, "maquinas", cx0 + 6, y + 5, Theme.ACCENT), edge = right;
+        if (!machines.isEmpty()) {
+            float w = f.width(s("ampliar")) + 26;
+            button(g, right - w, y + 1.5f, w, 16, Ui.PLUS, s("ampliar"), false, () -> show(new Ampliar(this, built != null && built.target().equals(spec().target()) ? built : spec(), spec())), t("ampliar_ayuda"));
+            edge -= w + 4;
+        }
         int left = machines.size();
         for (var e : machines.entrySet()) {
             String c = "×" + e.getValue();
-            if (x + 20 + f.width(c) > right - 14) { Ui.text(g, f, "+" + left, x, y + 6.5f, Theme.MUTED); break; }
+            if (x + 20 + f.width(c) > edge - 14) { Ui.text(g, f, "+" + left, x, y + 6.5f, Theme.MUTED); break; }
             left--;
             ItemStack st = PlanData.stackOf(e.getKey());
             g.renderItem(st, (int) x, (int) y + 2);
@@ -676,6 +689,10 @@ public class PlannerScreen extends Screen {
         Ui.text(g, f, t("formas", n.options.size()), x + 22, yy + 1, Theme.ACCENT);
         if (diagram.root != n && zoneText(g, s("propio"), x + w - 8, yy + 1, () -> { index = -1; name = ""; pick(n.thing.icon()); })) tip = List.of(t("propio_ayuda"));
         yy += 13;
+        if (n.options.size() > 1) {
+            button(g, x + 8, yy, w - 16, 16, Ui.LIST, s("comparar"), false, () -> show(new Comparar(this, n.thing)), t("comparar_ayuda"));
+            yy += 19;
+        }
         String key = Solver.key(n.thing), chosen = choices.get(key);
         List<Solver.Opcion> opts = n.options;
         boolean canBase = diagram.root != n;
@@ -818,13 +835,19 @@ public class PlannerScreen extends Screen {
         Ui.rect(g, x, end, x + w, y + h, Theme.PANEL);
         for (int i = 0; i < help.size(); i++) g.drawString(f, help.get(i), x + 11, end + 5 + i * 10, Theme.MUTED, false);
     }
+    private void show(Cajon c) { cajon = c; setFocused(null); }
+    void shut() { cajon = null; setFocused(null); }
+    private void drawer(GuiGraphics g, float pt) {
+        zones.clear(); tip = null; tipStack = ItemStack.EMPTY;
+        if (cajon.alive()) cajon.draw(g, fx0, fy0, fy1 - fy0, width, height, pt); else shut();
+    }
     private boolean zoneText(GuiGraphics g, String text, float right, float y, Runnable r) {
         float w = f.width(text);
         boolean o = zone(right - w, y - 2, w, 11, r);
         Ui.text(g, f, text, right - w, y, o ? Theme.ACCENT : Theme.INFO);
         return o;
     }
-    private void choose(Solver.Node n, String key, String recipe) {
+    void choose(Solver.Node n, String key, String recipe) {
         choices.put(key, recipe);
         recomputeAround(n.thing);
         Solver.Node m = find(n.thing);
@@ -874,7 +897,7 @@ public class PlannerScreen extends Screen {
                 return true;
             }
         }
-        if (detail != null || list || power || menu != 0) return true;
+        if (cajon != null || detail != null || list || power || menu != 0) return true;
         for (EditBox b : List.of(search, qtyBox, nameBox)) if (x >= b.getX() - 18 && x < b.getX() + b.getWidth() + 6 && y >= b.getY() - 5 && y < b.getY() + 13) {
             setFocused(b);
             b.mouseClicked(Mth.clamp(x, b.getX(), b.getX() + b.getWidth() - 1), b.getY() + 2, button);
@@ -906,6 +929,7 @@ public class PlannerScreen extends Screen {
     @Override
     public boolean mouseScrolled(double x, double y, double sx, double sy) {
         x /= k; y /= k;
+        if (cajon != null) { cajon.wheel(sy); return true; }
         if (detail != null) { detailScroll -= (int) Math.signum(sy); return true; }
         if (list) { listScroll -= (int) Math.signum(sy); return true; }
         if (book && x > px0) { planScroll -= (int) Math.signum(sy); return true; }
@@ -918,10 +942,13 @@ public class PlannerScreen extends Screen {
     }
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        if (key == 256 && cajon != null) { shut(); return true; }
+        // Tab y las flechas no deben llegar a los cuadros de texto que quedaron detras del cajon
+        if (cajon != null && (key == 258 || key == 264 || key == 265 || (key == 262 || key == 263) && getFocused() == null)) return true;
         if (key == 256 && (detail != null || menu != 0)) { detail = null; menu = 0; return true; }
         if (key == 256 && (list || power)) { list = power = false; return true; }
         // Pegar un codigo funciona en cualquier parte de la mesa, tambien con el buscador activo
-        if (isPaste(key) && Codigo.looksLike(minecraft.keyboardHandler.getClipboard())) { detail = null; list = power = false; menu = 0; paste(); return true; }
+        if (isPaste(key) && Codigo.looksLike(minecraft.keyboardHandler.getClipboard())) { detail = null; list = power = false; cajon = null; menu = 0; paste(); return true; }
         if ((key == 257 || key == 335) && search.isFocused() && !suggestions.isEmpty()) { pick(suggestions.get(0)); return true; }
         if (super.keyPressed(key, scan, mods)) return true;
         if (!(getFocused() instanceof EditBox) && minecraft.options.keyInventory.matches(key, scan)) { onClose(); return true; }
