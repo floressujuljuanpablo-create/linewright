@@ -86,6 +86,8 @@ public class Solver {
         public int recipes;
         /** Herramienta o molde: se necesita, pero no se gasta. */
         public boolean keep;
+        /** Lo que tambien sirve en su lugar para todas las recetas que lo piden (cualquier tronco, cualquier hoja). */
+        public Set<Thing> any = Set.of();
         /** "heated" o "superheated" si la receta pide Blaze Burner. */
         public String heat = "";
         public final List<Node> children = new ArrayList<>();
@@ -578,14 +580,18 @@ public class Solver {
         n.crafts = Math.max(1, (long) Math.ceil(count / r.yield() - 1e-6));
         LinkedHashMap<Thing, Long> occ = new LinkedHashMap<>();
         Set<Thing> tools = new HashSet<>();
+        Map<Thing, Set<Thing>> any = new HashMap<>();
         for (In i : r.inputs()) {
             Thing t = cheapest(i, p2);
+            any.merge(t, new LinkedHashSet<>(i.options()), (a, b) -> { a.retainAll(b); return a; });
             if (i.keep()) { if (occ.putIfAbsent(t, 1L) == null) tools.add(t); }
             else { if (tools.remove(t)) occ.remove(t); occ.merge(t, n.crafts * i.count(), Long::sum); }
         }
         for (Map.Entry<Thing, Long> e : occ.entrySet()) {
             Node c = build(e.getKey(), e.getValue(), p2, depth + 1);
             c.keep = tools.contains(e.getKey());
+            c.any = any.get(e.getKey());
+            c.any.remove(c.thing);
             n.children.add(c);
             n.per.add(c.keep ? 0L : e.getValue() / n.crafts);
         }
@@ -600,7 +606,7 @@ public class Solver {
         int k = 0;
         for (Node e; (e = done.get(key + k)) != null; k++) {
             Node f = e;
-            if (stack.stream().noneMatch(s -> reaches(f, s))) { e.keep &= t.keep; return e; }
+            if (stack.stream().noneMatch(s -> reaches(f, s))) { e.keep &= t.keep; if (e != t && !e.any.isEmpty()) e.any.retainAll(t.any); return e; }
         }
         done.put(key + k, t);
         stack.push(t);

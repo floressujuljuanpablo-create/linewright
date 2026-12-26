@@ -53,7 +53,11 @@ public class PlannerScreen extends Screen {
     private Solver.Node pressed;
     private int menu;                   // 0 nada, 1 tiempo, 2 velocidad
     private Thing detail;
-    private int detailScroll, planScroll, askDelete = -1;
+    private int detailScroll, planScroll, askDelete = -1, listScroll, wait;
+    private boolean list;
+    private List<Existencias.Renglon> rows = List.of();
+    /** Pantalla a la que se regresa si se llego desde JEI o desde un cofre. */
+    private Screen parent;
     private String status = "";
     private long statusUntil;
 
@@ -76,7 +80,15 @@ public class PlannerScreen extends Screen {
         else if (book && !data().plans().isEmpty()) { index = 0; load(data().plans().get(0)); }
     }
 
-    private ItemStack stack() { var p = Minecraft.getInstance().player; return p == null ? ItemStack.EMPTY : p.getItemInHand(hand); }
+    /** Desde JEI: una linea nueva para ese objeto. hand es null si no se trae portaplanos (se puede ver y copiar, no guardar). */
+    PlannerScreen(InteractionHand hand, Item item, Screen parent) {
+        super(Component.translatable("linewright.gui.titulo"));
+        this.hand = hand; this.parent = parent;
+        book = hand != null;
+        target = item;
+    }
+
+    private ItemStack stack() { if (hand == null) return ItemStack.EMPTY; var p = Minecraft.getInstance().player; return p == null ? ItemStack.EMPTY : p.getItemInHand(hand); }
     private EstucheData data() { return stack().getOrDefault(Linewright.ESTUCHE_DATA.get(), EstucheData.EMPTY); }
     private static Component t(String k, Object... a) { return Component.translatable("linewright.gui." + k, a); }
     private static String s(String k, Object... a) { return t(k, a).getString(); }
@@ -117,6 +129,8 @@ public class PlannerScreen extends Screen {
         spare = Solver.leftovers(all);
         stress = 0;
         machines.forEach((m, c) -> stress += Ritmo.impact(m) * rpm * c);
+        wait = Math.min(wait, 4);
+        rows = Existencias.compare(diagram.nodes, machines);
     }
     /** Vuelve a calcular sin que se mueva de lugar el cuadro que se estaba viendo. */
     private void recomputeAround(Thing th) {
@@ -147,6 +161,7 @@ public class PlannerScreen extends Screen {
 
     private void save() {
         if (target == null) { say("elige"); return; }
+        if (hand == null) { say("sin_estuche"); return; }
         PlanData p = Solver.toPlan(diagram.root, spec());
         if (!book) { PacketDistributor.sendToServer(new SavePlanPayload(hand == InteractionHand.OFF_HAND, p)); say("guardado"); return; }
         int n = data().plans().size();
@@ -156,10 +171,33 @@ public class PlannerScreen extends Screen {
         say("guardado_b");
     }
     private void share(PlanSpec p) {
+        if (hand == null) { say("sin_estuche"); return; }
         if (!book) { say("comparte_ya"); return; }
         if (data().paper() < 1 && !minecraft.player.getAbilities().instabuild) { say("sin_papel"); return; }
         send(EstuchePayload.SHARE, -1, Solver.toPlan(compute(p).get(0), p));
         say("compartido");
+    }
+    private void copy(PlanSpec p) {
+        String c = Codigo.write(p);
+        minecraft.keyboardHandler.setClipboard(c);
+        say(c.length() > 1900 ? "codigo_largo" : "codigo_copiado");
+    }
+    /** Lo pegado abre una linea nueva, sin guardar: nada de lo que ya estaba se pierde. */
+    private void paste() {
+        try {
+            Codigo.Leido r = Codigo.read(minecraft.keyboardHandler.getClipboard());
+            index = -1;
+            load(r.spec());
+            fill();
+            setFocused(null);
+            // Recetas que el otro servidor tiene y este no: se dice, para que no crea que es el mismo plano exacto
+            int other = r.missing();
+            for (Solver.Node n : diagram.nodes) { String c = choices.get(Solver.key(n.thing)); if (c != null && !c.isEmpty() && !c.equals(n.recipe)) other++; }
+            if (other > 0) { status = s("codigo_distinto", other); statusUntil = Util.getMillis() + 7000; } else say("codigo_abierto");
+        } catch (Codigo.Malo e) {
+            status = s(e.getMessage(), e.what);
+            statusUntil = Util.getMillis() + 6000;
+        }
     }
     private void paper() {
         int have = minecraft.player.getInventory().items.stream().filter(x -> x.is(Items.PAPER)).mapToInt(ItemStack::getCount).sum();
@@ -243,13 +281,21 @@ public class PlannerScreen extends Screen {
     private void fit(boolean all) {
         fitted = true;
         if (diagram == null || diagram.root == null) return;
-        float aw = cx1 - cx0 - 24, ah = cy1 - cy0 - 24;
+        float side = 30, aw = cx1 - cx0 - 12 - side, ah = cy1 - cy0 - 24;
         zoom = Mth.clamp(Math.min(aw / diagram.width, ah / diagram.height), all ? 0.2f : Math.min(1, 1.45f / Ui.gui()), 1.25f);
         Diagram.Box r = diagram.box(diagram.root);
-        panX = diagram.width * zoom <= aw ? 12 + (aw - diagram.width * zoom) / 2 : 12 + aw - diagram.width * zoom;
+        panX = diagram.width * zoom <= aw ? side + (aw - diagram.width * zoom) / 2 : side + aw - diagram.width * zoom;
         panY = diagram.height * zoom <= ah ? 12 + (ah - diagram.height * zoom) / 2 : 12 + Mth.clamp(ah / 2 - (r.y() + r.h() / 2) * zoom, ah - diagram.height * zoom, 0);
     }
-    @Override public void tick() { if (diagram != null) diagram.tick(); if (book && !stack().is(Linewright.ESTUCHE.get())) onClose(); }
+    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void tick() {
+        if (diagram != null) {
+            diagram.tick();
+            if (--wait <= 0) { wait = 20; Existencias.ask(diagram.nodes, machines.keySet()); }
+            rows = Existencias.compare(diagram.nodes, machines);
+        }
+        if (book && !stack().is(Linewright.ESTUCHE.get())) onClose();
+    }
 
     // ---------- dibujo ----------
 
@@ -289,6 +335,7 @@ public class PlannerScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
         if (detail != null) detail(g);
+        else if (list) list(g);
         else if (menu != 0) menu(g);
         else if (!suggestions.isEmpty() && search.isFocused()) suggestions(g);
         else if (nothing && search.isFocused()) {
@@ -378,7 +425,7 @@ public class PlannerScreen extends Screen {
         Ui.grid(g, cx0, cy0, cx1, cy1, step, panX, panY);
         if (diagram == null) blank(g);
         else {
-            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 78);
+            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && !list && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 122);
             double lx = live ? (mx - cx0 - panX) / zoom : -9999, ly = live ? (my - cy0 - panY) / zoom : -9999;
             g.pose().pushPose();
             g.pose().translate(cx0 + panX, cy0 + panY, 0);
@@ -396,7 +443,9 @@ public class PlannerScreen extends Screen {
         tool(g, x, y, Ui.CENTER, false, () -> fit(true), "centrar");
         tool(g, x, y + 18, expanded ? Ui.COMPACT : Ui.EXPAND, expanded, () -> { expanded = !expanded; recompute(); fit(false); }, expanded ? "compactar_ayuda" : "expandir_ayuda");
         tool(g, x, y + 36, Ui.RESET, false, () -> { choices.clear(); recompute(); fit(false); }, "restablecer");
-        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 56, 0.85f, Theme.MUTED);
+        tool(g, x, y + 58, Ui.COPY, false, () -> { if (target == null) say("elige"); else copy(spec()); }, "codigo_ayuda");
+        tool(g, x, y + 76, Ui.PASTE, false, this::paste, "pegar_ayuda");
+        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 97, 0.85f, Theme.MUTED);
         g.pose().popPose();
         g.disableScissor();
     }
@@ -417,6 +466,8 @@ public class PlannerScreen extends Screen {
         Ui.compass(g, c, y - 30, 48, a);
         Ui.center(g, f, s("vacio1"), c, y + 30, Theme.TEXT);
         Ui.center(g, f, s("vacio2"), c, y + 42, Theme.MUTED);
+        float bw = f.width(s("pegar_boton")) + 30;
+        button(g, c - bw / 2, y + 58, bw, 18, Ui.PASTE, s("pegar_boton"), false, this::paste, t("pegar_ayuda"));
     }
 
     private void footer(GuiGraphics g) {
@@ -457,6 +508,17 @@ public class PlannerScreen extends Screen {
         y -= 19;
         x = label(g, Ui.MOUNTAIN, "materiales", cx0 + 6, y + 5, Theme.OK);
         if (diagram == null) return;
+        Set<Thing> ready = new HashSet<>();
+        if (Existencias.known) {
+            // Resumen de lo que falta; abre la lista completa
+            long lack = rows.stream().filter(r -> r.clase() == Existencias.Clase.BASE && r.missing() > 0).count();
+            for (var n : diagram.nodes) if (n.isBase()) ready.add(n.thing);
+            rows.forEach(r -> { if (r.missing() > 0) ready.remove(r.thing()); });
+            String txt = lack == 0 ? s("tienes_todo") : s(lack == 1 ? "falta1" : "faltan", lack);
+            float w = f.width(txt) + 26;
+            button(g, right - w, y + 1.5f, w, 16, lack == 0 ? Ui.CHECK : Ui.LIST, txt, false, () -> { list = true; listScroll = 0; }, t("lista_ayuda"));
+            right -= w + 4;
+        }
         Map<Thing, Long> base = new LinkedHashMap<>();
         for (Solver.Node n : diagram.nodes) if (n.isBase()) base.merge(n.thing, n.count, Long::sum);
         left = base.size();
@@ -471,7 +533,7 @@ public class PlannerScreen extends Screen {
                 break;
             }
             left--;
-            float nx = entry(g, e.getKey(), e.getValue(), x, y, Theme.TEXT);
+            float nx = entry(g, e.getKey(), e.getValue(), x, y, ready.contains(e.getKey()) ? Theme.OK : Theme.TEXT);
             if (zone(x, y + 2, nx - x - 3, 17, () -> detail = e.getKey())) { Solver.Node n = find(e.getKey()); if (n != null) tip = describe(n); }
             x = nx;
         }
@@ -604,6 +666,69 @@ public class PlannerScreen extends Screen {
             Ui.round(g, x + w - 5, ty, 2, th, 1, Theme.COPPER);
         }
     }
+    /** Cajon de la izquierda con la lista de materiales: lo que se tiene, lo que hay en los cofres marcados y lo que falta. */
+    private void list(GuiGraphics g) {
+        if (diagram == null) { list = false; return; }
+        zones.clear(); tip = null; tipStack = ItemStack.EMPTY;
+        zones.add(new Zone(0, 0, width, height, () -> list = false));
+        g.fill(0, 0, width, height, 0x50201C16);
+        int w = Math.min(290, width / 2), h = fy1 - fy0, x = fx0, y = fy0;
+        zones.add(new Zone(x, y, w, h, () -> {}));
+        Ui.frame(g, x, y, x + w, y + h, 3);
+        Ui.rect(g, x, y, x + w, y + h, Theme.PAPER);
+        Ui.rect(g, x, y, x + w, y + 30, Theme.PANEL);
+        Ui.icon(g, Ui.LIST, x + 11, y + 9, 14, Theme.COPPER);
+        Ui.fit(g, f, s("lista"), x + 32, y + 8, w - 60, Theme.ACCENT);
+        int n = Existencias.linked, off = Existencias.away;
+        Ui.fit(g, f, n == 0 ? s("lista_solo") : off > 0 ? s("lista_lejos", n, off) : s(n == 1 ? "lista_cofre1" : "lista_cofres", n), x + 32, y + 19, w - 60, off > 0 ? Theme.WARN : Theme.MUTED);
+        if (off > 0 && over(x + 30, y + 17, w - 60, 12)) tip = List.of(t("lejos_ayuda"));
+        if (zone(x + w - 20, y + 7, 14, 14, () -> list = false)) Ui.round(g, x + w - 20, y + 7, 14, 14, 1, Theme.PICKED);
+        Ui.icon(g, Ui.CLOSE, x + w - 18, y + 9, 10, Theme.TEXT);
+
+        // Pie: como marcar cofres
+        List<FormattedCharSequence> help = f.split(t("marcar_ayuda"), w - 34 - (n > 0 && book ? 62 : 0));
+        int foot = Math.max(18, help.size() * 10 + 8), end = y + h - foot;
+        Ui.rect(g, x, end, x + w, y + h, Theme.PANEL);
+        Ui.icon(g, Ui.CHEST, x + 9, end + 5, 10, Theme.COPPER);
+        for (int i = 0; i < help.size(); i++) g.drawString(f, help.get(i), x + 24, end + 5 + i * 10, Theme.MUTED, false);
+        if (n > 0 && book && !data().links().isEmpty()) zoneText(g, s("olvidar"), x + w - 8, end + 5, () -> { send(EstuchePayload.FORGET, -1, null); wait = 3; });
+
+        List<Object> all = new ArrayList<>();
+        Existencias.Clase last = null;
+        for (var r : rows) { if (r.clase() != last) all.add(last = r.clase()); all.add(r); }
+        int top = y + 34, fits = Math.max(1, (end - top - 2) / 20);
+        listScroll = Mth.clamp(listScroll, 0, Math.max(0, all.size() - fits));
+        for (int i = 0; i < fits && i + listScroll < all.size(); i++) {
+            float ry = top + i * 20;
+            if (all.get(i + listScroll) instanceof Existencias.Clase c) {
+                Ui.text(g, f, t("clase_" + c.name().toLowerCase(Locale.ROOT)), x + 9, ry + 8, c == Existencias.Clase.MAQUINA ? Theme.ACCENT : c == Existencias.Clase.BASE ? Theme.OK : Theme.INFO);
+                continue;
+            }
+            var r = (Existencias.Renglon) all.get(i + listScroll);
+            boolean ok = r.missing() <= 0, node = r.clase() != Existencias.Clase.MAQUINA;
+            boolean o = node ? zone(x + 8, ry, w - 20, 18, () -> { detail = r.thing(); detailScroll = 0; }) : over(x + 8, ry, w - 20, 18);
+            Ui.box(g, x + 8, ry, w - 20, 18, 1, 1, o ? Theme.COPPER : Theme.EDGE, ok ? Theme.NODE_BASE : Theme.FIELD);
+            if (!ok && r.use() > 0) Ui.rect(g, x + 9, ry + 15.5f, x + 9 + (w - 22) * (float) ((double) r.use() / r.need()), ry + 17, Theme.COPPER_LIGHT);
+            g.renderItem(new ItemStack(r.thing().icon()), x + 11, (int) ry + 1);
+            String have = String.format(Locale.ROOT, "%,d / %,d", r.use(), r.need()) + (r.thing().isFluid() ? " mB" : "");
+            float hw = f.width(have);
+            Ui.text(g, f, have, x + w - 30 - hw, ry + 5, ok ? Theme.OK : r.clase() == Existencias.Clase.HECHO ? Theme.INFO : r.use() > 0 ? Theme.WARN : Theme.MUTED);
+            if (ok) Ui.icon(g, Ui.CHECK, x + w - 25, ry + 4, 10, Theme.OK);
+            Ui.fit(g, f, r.thing().name().getString(), x + 31, ry + 5, (int) (w - 66 - hw), Theme.TEXT);
+            if (o) {
+                tip = new ArrayList<>(List.of(r.thing().name()));
+                if (!r.also().isEmpty()) tip.add(t("tambien", r.also().stream().limit(3).map(z -> z.name().getString()).collect(java.util.stream.Collectors.joining(", ")) + (r.also().size() > 3 ? "…" : "")).copy().withColor(Theme.INFO));
+                tip.add(t("contigo", r.thing().amount(r.mine())).copy().withColor(Theme.MUTED));
+                if (n > 0) tip.add(t("en_cofres", r.thing().amount(r.chest())).copy().withColor(Theme.MUTED));
+                if (r.clase() == Existencias.Clase.HECHO) tip.add(t("hecho_ayuda").copy().withColor(Theme.INFO));
+                else tip.add(ok ? t("completo").copy().withColor(Theme.OK) : t("te_falta", r.thing().amount(r.missing())).copy().withColor(Theme.WARN));
+            }
+        }
+        if (all.size() > fits) {
+            float room = end - top - 4, th = room * fits / all.size(), ty = top + (room - th) * listScroll / (all.size() - fits);
+            Ui.round(g, x + w - 7, ty, 2, th, 1, Theme.COPPER);
+        }
+    }
     private boolean zoneText(GuiGraphics g, String text, float right, float y, Runnable r) {
         float w = f.width(text);
         boolean o = zone(right - w, y - 2, w, 11, r);
@@ -660,7 +785,7 @@ public class PlannerScreen extends Screen {
                 return true;
             }
         }
-        if (detail != null || menu != 0) return true;
+        if (detail != null || list || menu != 0) return true;
         for (EditBox b : List.of(search, qtyBox, nameBox)) if (x >= b.getX() - 18 && x < b.getX() + b.getWidth() + 6 && y >= b.getY() - 5 && y < b.getY() + 13) {
             setFocused(b);
             b.mouseClicked(Mth.clamp(x, b.getX(), b.getX() + b.getWidth() - 1), b.getY() + 2, button);
@@ -693,6 +818,7 @@ public class PlannerScreen extends Screen {
     public boolean mouseScrolled(double x, double y, double sx, double sy) {
         x /= k; y /= k;
         if (detail != null) { detailScroll -= (int) Math.signum(sy); return true; }
+        if (list) { listScroll -= (int) Math.signum(sy); return true; }
         if (book && x > px0) { planScroll -= (int) Math.signum(sy); return true; }
         if (x < cx0 || x >= cx1 || y < cy0 || y >= cy1 || menu != 0) return false;
         float old = zoom, lx = (float) x - cx0, ly = (float) y - cy0;
@@ -704,6 +830,9 @@ public class PlannerScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         if (key == 256 && (detail != null || menu != 0)) { detail = null; menu = 0; return true; }
+        if (key == 256 && list) { list = false; return true; }
+        // Pegar un codigo funciona en cualquier parte de la mesa, tambien con el buscador activo
+        if (isPaste(key) && Codigo.looksLike(minecraft.keyboardHandler.getClipboard())) { detail = null; list = false; menu = 0; paste(); return true; }
         if ((key == 257 || key == 335) && search.isFocused() && !suggestions.isEmpty()) { pick(suggestions.get(0)); return true; }
         if (super.keyPressed(key, scan, mods)) return true;
         if (!(getFocused() instanceof EditBox) && minecraft.options.keyInventory.matches(key, scan)) { onClose(); return true; }

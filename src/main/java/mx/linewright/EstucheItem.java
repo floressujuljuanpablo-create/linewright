@@ -1,12 +1,18 @@
 package mx.linewright;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
@@ -14,6 +20,25 @@ import java.util.List;
 /** Libro que guarda hasta 20 planos; con papel adentro se pueden compartir en hojas para colgar. */
 public class EstucheItem extends Item {
     public EstucheItem(Properties p) { super(p); }
+
+    /** Agachado y con clic derecho en un cofre, boveda o tanque: lo marca para contar lo que tiene. */
+    @Override
+    public InteractionResult useOn(UseOnContext ctx) {
+        Player player = ctx.getPlayer();
+        Level level = ctx.getLevel();
+        BlockPos pos = ctx.getClickedPos();
+        if (player == null || !player.isSecondaryUseActive() || level.getBlockEntity(pos) == null) return InteractionResult.PASS;
+        if (level instanceof ServerLevel server) {
+            String k = Cofres.toggle(server, player, ctx.getItemInHand(), pos);
+            if (k != null) {
+                int n = ctx.getItemInHand().getOrDefault(Linewright.ESTUCHE_DATA.get(), EstucheData.EMPTY).links().size();
+                player.displayClientMessage(Component.translatable("linewright.msg." + k, n, EstucheData.MAX_LINKS), true);
+                boolean in = k.equals("cofre_dentro");
+                if (in || k.equals("cofre_fuera")) level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6f, in ? 1.3f : 0.8f);
+            }
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
@@ -25,6 +50,8 @@ public class EstucheItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tip, TooltipFlag flag) {
         EstucheData d = stack.getOrDefault(Linewright.ESTUCHE_DATA.get(), EstucheData.EMPTY);
         tip.add(Component.translatable("linewright.gui.de_planos", d.plans().size(), EstucheData.MAX_PLANS));
+        if (!d.links().isEmpty()) tip.add(Component.translatable("linewright.tip.cofres", d.links().size()));
         tip.add(Component.translatable("linewright.tip.estuche"));
+        tip.add(Component.translatable("linewright.tip.marcar").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 }

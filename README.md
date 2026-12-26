@@ -28,6 +28,22 @@ Install it on the client **and** on the server.
 3. **Save** keeps the line in the tube (up to 20). **Print** draws it on a Workshop Sheet, which uses one paper from the tube.
 4. Use the sheet on a wall to mount it. Right-click it to resize it and to mark the steps you have already built.
 
+### Know what is missing
+
+![The materials list](docs/materials.png)
+
+The **missing** button opens the materials list: it compares the line with what you carry and says what is left to gather. To count a chest, barrel, vault or tank too, sneak and right-click it with the tube (up to 32). Parts you already made lower the raw materials you need, and when a recipe takes any plank or any leaves, all of them count.
+
+### Open a line from JEI
+
+![The button next to a JEI recipe](docs/jei.png)
+
+With JEI, every recipe has a button that opens the line of its item. The **L** key does the same for the item under the cursor, and you can change it in the controls.
+
+### Share a line
+
+The copy button turns the line into a short text code. Send it to a friend; they press Ctrl+V on their drawing board and get the same line, even on another server. If a recipe is different there, Linewright says so.
+
 Linewright reads the recipes loaded in your game, so it also plans with the ones added by other mods and datapacks. The "how to get it" notes cover vanilla, Create and some addons.
 
 ## Building
@@ -48,5 +64,11 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 2. Escribe qué quieres producir. Pasa el ratón por una ficha para ver cómo se hace; haz clic para elegir otra receta.
 3. **Guardar** deja la línea en el portaplanos (caben 20). **Imprimir** la dibuja en una lámina y gasta un papel.
 4. Usa la lámina en una pared para montarla. Clic derecho para cambiar su tamaño y marcar los pasos que ya construiste.
+
+**Lo que falta:** el botón de faltantes compara la línea con lo que traes. Para contar también un cofre, barril, bóveda o tanque, agáchate y haz clic derecho en él con el portaplanos (caben 32).
+
+**Desde JEI:** cada receta tiene un botón que abre la línea de su objeto. La tecla L hace lo mismo con el objeto bajo el ratón.
+
+**Compartir:** el botón de copiar convierte la línea en un código de texto. Tu amigo lo pega con Ctrl+V en su mesa y abre la misma línea, aunque juegue en otro servidor.
 
 Va en el cliente y en el servidor. JEI es opcional.

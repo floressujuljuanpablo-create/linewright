@@ -1,6 +1,7 @@
 package mx.linewright;
 
 import mx.linewright.net.EstuchePayload;
+import mx.linewright.net.ExistenciasPayload;
 import mx.linewright.net.SavePlanPayload;
 import mx.linewright.net.UpdateWallPayload;
 import net.minecraft.core.component.DataComponentType;
@@ -66,5 +67,9 @@ public class Linewright {
         r.playToServer(SavePlanPayload.TYPE, SavePlanPayload.STREAM_CODEC, SavePlanPayload::handle);
         r.playToServer(EstuchePayload.TYPE, EstuchePayload.STREAM_CODEC, EstuchePayload::handle);
         r.playToServer(UpdateWallPayload.TYPE, UpdateWallPayload.STREAM_CODEC, UpdateWallPayload::handle);
+        // Opcional: asi un juego con la 1.1 y otro con la 1.0 pueden seguir conectandose
+        PayloadRegistrar o = e.registrar("1").optional();
+        o.playToServer(ExistenciasPayload.TYPE, ExistenciasPayload.STREAM_CODEC, ExistenciasPayload::handle);
+        o.playToClient(ExistenciasPayload.Respuesta.TYPE, ExistenciasPayload.Respuesta.STREAM_CODEC, ExistenciasPayload.Respuesta::handle);
     }
 }

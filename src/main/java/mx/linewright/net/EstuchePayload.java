@@ -20,7 +20,7 @@ import java.util.Optional;
 
 /** Cliente -> servidor: guardar, borrar, meter papel o compartir una linea del portaplanos que se tiene en la mano. */
 public record EstuchePayload(boolean offhand, int action, int index, Optional<PlanData> plan) implements CustomPacketPayload {
-    public static final int SAVE = 0, DELETE = 1, PAPER = 2, SHARE = 3;
+    public static final int SAVE = 0, DELETE = 1, PAPER = 2, SHARE = 3, FORGET = 4;
     public static final Type<EstuchePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Linewright.MODID, "estuche"));
     public static final StreamCodec<RegistryFriendlyByteBuf, EstuchePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL, EstuchePayload::offhand, ByteBufCodecs.VAR_INT, EstuchePayload::action, ByteBufCodecs.VAR_INT, EstuchePayload::index,
@@ -48,6 +48,7 @@ public record EstuchePayload(boolean offhand, int action, int index, Optional<Pl
                     sheet.set(Linewright.PLAN.get(), plan);
                     if (!player.getInventory().add(sheet)) player.drop(sheet, false);
                 }
+                case FORGET -> d = d.withLinks(java.util.List.of());
                 default -> { return; }
             }
             book.set(Linewright.ESTUCHE_DATA.get(), d);

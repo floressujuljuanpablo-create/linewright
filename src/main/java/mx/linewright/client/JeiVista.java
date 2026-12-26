@@ -4,12 +4,19 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
+import mezz.jei.api.gui.builder.ITooltipBuilder;
+import mezz.jei.api.gui.buttons.IButtonState;
+import mezz.jei.api.gui.buttons.IIconButtonController;
+import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.inputs.IJeiUserInput;
 import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IFocusFactory;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.advanced.IRecipeButtonControllerFactory;
 import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import mx.linewright.Linewright;
 import mx.linewright.Solver;
@@ -17,6 +24,7 @@ import mx.linewright.Thing;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -32,8 +40,47 @@ final class JeiVista implements Vista {
     @JeiPlugin
     public static final class Plugin implements IModPlugin {
         @Override public ResourceLocation getPluginUid() { return ResourceLocation.fromNamespaceAndPath(Linewright.MODID, "vistas"); }
+        @Override public void registerAdvanced(IAdvancedRegistration r) {
+            // Los JEI viejos no tienen botones propios en las recetas: ahi queda la tecla
+            try { r.addRecipeButtonFactory(new Botones()); } catch (LinkageError ignored) {}
+        }
         @Override public void onRuntimeAvailable(IJeiRuntime r) { runtime = r; index = null; CACHE.clear(); VERSION[0]++; }
         @Override public void onRuntimeUnavailable() { runtime = null; index = null; CACHE.clear(); VERSION[0]++; }
+    }
+
+    /** Boton junto a cada receta: abre la linea de produccion de lo que sale. */
+    private static final class Botones implements IRecipeButtonControllerFactory {
+        @Override public <T> IIconButtonController createButtonController(IRecipeLayoutDrawable<T> layout) {
+            return new IIconButtonController() {
+                private ItemStack out() {
+                    for (var s : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.OUTPUT)) { ItemStack i = s.getDisplayedItemStack().orElse(ItemStack.EMPTY); if (!i.isEmpty()) return i; }
+                    return ItemStack.EMPTY;
+                }
+                @Override public void initState(IButtonState s) { s.setIcon(ICONO); s.setVisible(!out().isEmpty()); }
+                @Override public void getTooltips(ITooltipBuilder t) { t.add(Component.translatable("linewright.jei.plano", out().getHoverName())); }
+                @Override public boolean onPress(IJeiUserInput in) {
+                    ItemStack i = out();
+                    if (i.isEmpty()) return false;
+                    if (!in.isSimulate()) ClientHooks.openItem(i.getItem());
+                    return true;
+                }
+            };
+        }
+    }
+    private static final IDrawable ICONO = new IDrawable() {
+        @Override public int getWidth() { return 9; }
+        @Override public int getHeight() { return 9; }
+        @Override public void draw(GuiGraphics g, int x, int y) { Ui.icon(g, Ui.PLAN, x, y, 9, 0xFFFFFFFF); }
+    };
+
+    static boolean writing() { return runtime != null && runtime.getIngredientListOverlay().hasKeyboardFocus(); }
+    /** El objeto de JEI que esta bajo el raton: en su lista, en los marcadores o dentro de una receta. */
+    static ItemStack hovered() {
+        if (runtime == null) return ItemStack.EMPTY;
+        ItemStack s = runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
+        if (s == null) s = runtime.getBookmarkOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
+        if (s == null) s = runtime.getRecipesGui().getIngredientUnderMouse(VanillaTypes.ITEM_STACK).orElse(ItemStack.EMPTY);
+        return s;
     }
 
     private final IRecipeLayoutDrawable<?> d;

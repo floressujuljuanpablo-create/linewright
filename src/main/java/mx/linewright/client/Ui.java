@@ -22,7 +22,7 @@ final class Ui {
     static final ResourceLocation ICONS = rl("textures/gui/iconos.png"), COMPASS = rl("textures/gui/compas.png");
     /** Lugar de cada icono en iconos.png (8 por renglon). */
     static final int SEARCH = 0, CLOCK = 1, GAUGE = 2, SAVE = 3, SHARE = 4, TRASH = 5, LOAD = 6, PLUS = 7, SHEET = 8, BOLT = 9, PENCIL = 10, CENTER = 11,
-            EXPAND = 12, COMPACT = 13, TOOLS = 14, MOUNTAIN = 15, SPARE = 16, CHECK = 17, CLOSE = 18, BOOK = 19, RESET = 20, MINUS = 21, HAND = 22;
+            EXPAND = 12, COMPACT = 13, TOOLS = 14, MOUNTAIN = 15, SPARE = 16, CHECK = 17, CLOSE = 18, BOOK = 19, RESET = 20, MINUS = 21, HAND = 22, LIST = 23, COPY = 24, PASTE = 25, CHEST = 26, PLAN = 27;
 
     static ResourceLocation rl(String p) { return ResourceLocation.fromNamespaceAndPath(Linewright.MODID, p); }
 
