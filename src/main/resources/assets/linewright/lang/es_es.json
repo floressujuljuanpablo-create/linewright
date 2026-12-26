@@ -254,7 +254,7 @@
  "linewright.gui.clase_base": "Por conseguir",
  "linewright.gui.clase_hecho": "Ya hecho",
  "linewright.gui.clase_maquina": "Máquinas",
- "linewright.gui.tambien": "Tambi\u00e9n cuenta: %s",
+ "linewright.gui.tambien_cuenta": "Tambi\u00e9n cuenta: %s",
  "linewright.gui.contigo": "Contigo: %s",
  "linewright.gui.en_cofres": "En cofres marcados: %s",
  "linewright.gui.te_falta": "Te falta: %s",

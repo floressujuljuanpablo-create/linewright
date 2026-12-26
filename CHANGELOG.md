@@ -7,6 +7,7 @@
 - **Ghost factory.** Shows the machines of a line in the world, each one in its place, until you build them.
 - **Factory watch.** Mark a running factory with the tube to see which machine is the slowest and which ones stopped, and why.
 - **Alerts.** A chat message when a machine of a marked factory stops, with the reason. It can be turned off in the mod settings.
+- Fixed a stray "%s" in the panel of an item that can also be found in the world.
 - Works with 1.0.0 and 1.1.0 on the other side; the factory watch needs 1.2.0 on both.
 
 ## 1.1.0
