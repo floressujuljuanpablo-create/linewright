@@ -91,11 +91,11 @@ final class Esquema {
     static String slug(String name, String fallback) {
         String s = plain(name);
         if (s.isEmpty()) s = plain(fallback);
-        return "linewright_" + (s.isEmpty() ? "plan" : s);
+        return "lw_" + (s.isEmpty() ? "plan" : s);
     }
     private static String plain(String v) {
         String s = Normalizer.normalize(v, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
-        s = s.substring(0, Math.min(48, s.length()));
+        s = s.substring(0, Math.min(24, s.length()));
         return s.replaceAll("^_|_$", "");
     }
 
