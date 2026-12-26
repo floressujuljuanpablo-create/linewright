@@ -150,8 +150,10 @@ public class Solver {
     private final Map<Thing, List<Rec>> byOutput = new HashMap<>();
     private final Map<Thing, Double> gather = new HashMap<>();
     private final Map<Thing, Double> cost = new HashMap<>();
-    /** Recetas que no se supieron leer, por tipo (para la revision de desarrollo). */
-    final Map<String, Integer> skipped = new TreeMap<>();
+    /** Recetas que no se supieron leer, por tipo. Las especiales del juego (tenir, copiar mapas...) no cuentan. */
+    public final Map<String, Integer> skipped = new TreeMap<>();
+    /** De que objeto eran, cuando la receta lo dice: tipo de cada receta que no se entendio. */
+    public final Map<Thing, List<String>> missed = new HashMap<>();
     /** Receta elegida a mano por objeto; "" = tomarlo como material base. */
     public final Map<Thing, String> choices = new HashMap<>();
     /** En modo manual solo se desglosa lo que se elige. */
@@ -162,7 +164,9 @@ public class Solver {
         this.access = access;
         DynamicOps<JsonElement> ops = access.createSerializationContext(JsonOps.INSTANCE);
         for (RecipeHolder<?> h : manager.getRecipes()) {
-            try { read(h, ops); } catch (Exception e) { skip(typeId(h)); /* receta rara de algun mod: se ignora */ }
+            bad = false;
+            try { read(h, ops); } catch (Exception e) { skip(typeId(h)); /* receta rara de algun mod: se ignora, pero se avisa */ }
+            if (bad) miss(h, ops);
         }
         List<Thing> all = new ArrayList<>();
         for (Item it : BuiltInRegistries.ITEM) if (it != Items.AIR) all.add(Thing.of(it));
@@ -228,7 +232,35 @@ public class Solver {
         add(new Rec("linewright:a_mano/" + o.getPath(), t, o2, yield, 1, 1, List.of(t), in, ""));
     }
 
-    private void skip(ResourceLocation type) { skipped.merge(type.toString(), 1, Integer::sum); }
+    private boolean bad;
+    private void skip(ResourceLocation type) {
+        if (type.getNamespace().equals("minecraft")) return;
+        bad = true;
+        skipped.merge(type.toString(), 1, Integer::sum);
+    }
+    /** Apunta que hacia una receta que no se entendio, si se alcanza a ver. */
+    private void miss(RecipeHolder<?> h, DynamicOps<JsonElement> ops) {
+        Set<Thing> made = new LinkedHashSet<>();
+        try { ItemStack o = h.value().getResultItem(access); if (o != null && !o.isEmpty()) made.add(Thing.of(o.getItem())); } catch (Exception e) { /* hay mods que aqui truenan */ }
+        try {
+            JsonObject json = made.isEmpty() ? encode(h.value(), ops) : null;
+            if (json != null) for (var e : json.entrySet()) if (e.getKey().startsWith("result") || e.getKey().contains("output")) products(e.getValue(), made, 0);
+        } catch (Exception e) { /* no dice que hace: solo cuenta en skipped */ }
+        String type = typeId(h).toString();
+        for (Thing t : made) missed.computeIfAbsent(t, k -> new ArrayList<>()).add(type);
+    }
+    private static void products(JsonElement e, Set<Thing> made, int deep) {
+        if (deep > 6 || made.size() >= 16) return;
+        if (e instanceof JsonArray a) for (JsonElement x : a) products(x, made, deep + 1);
+        else if (e instanceof JsonObject o) for (var x : o.entrySet()) {
+            if (x.getValue().isJsonObject() || x.getValue().isJsonArray() || List.of("id", "item", "fluid").contains(x.getKey())) products(x.getValue(), made, deep + 1);
+        } else if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString()) {
+            ResourceLocation id = ResourceLocation.tryParse(e.getAsString());
+            if (id == null) return;
+            if (BuiltInRegistries.ITEM.containsKey(id) && BuiltInRegistries.ITEM.get(id) != Items.AIR) made.add(Thing.of(BuiltInRegistries.ITEM.get(id)));
+            else if (BuiltInRegistries.FLUID.containsKey(id) && BuiltInRegistries.FLUID.get(id) != Fluids.EMPTY) made.add(Thing.of(BuiltInRegistries.FLUID.get(id)));
+        }
+    }
 
     private static Double fluidGather(Thing t) {
         return switch (t.id().toString()) { case "minecraft:water" -> 0.001; case "minecraft:lava", "minecraft:milk" -> 0.01; default -> null; };

@@ -506,8 +506,38 @@ public class PlannerScreen extends Screen {
         }, ghost ? "fantasma_quitar" : "fantasma_ayuda");
         tool(g, x, y + 112, Ui.SHEET, false, () -> { if (target == null) say("elige"); else schematic(spec()); }, "esquema_ayuda");
         Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 133, 0.85f, Theme.MUTED);
+        missed(g);
         g.pose().popPose();
         g.disableScissor();
+    }
+    /** Avisa abajo del plano que hay recetas que no se entendieron: las de esta linea, o cuantas hay en total si aun no se elige nada. */
+    private void missed(GuiGraphics g) {
+        Solver sv = solver();
+        if (sv.skipped.isEmpty()) return;
+        List<Component> lines = new ArrayList<>();
+        Runnable go = () -> {};
+        String text;
+        if (diagram == null) {
+            int all = sv.skipped.values().stream().mapToInt(i -> i).sum();
+            text = all == 1 ? s("raras_total_una") : s("raras_total", String.format("%,d", all));
+            sv.skipped.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(8).forEach(e -> lines.add(Component.literal(e.getKey() + "  ×" + e.getValue())));
+            if (sv.skipped.size() > 8) lines.add(t("raras_mas", sv.skipped.size() - 8));
+        } else {
+            List<Solver.Node> odd = diagram.nodes.stream().filter(n -> sv.missed.containsKey(n.thing)).toList();
+            if (odd.isEmpty()) return;
+            int all = odd.stream().mapToInt(n -> sv.missed.get(n.thing).size()).sum();
+            text = all == 1 ? s("raras_linea_una") : s("raras_linea", all);
+            for (Solver.Node n : odd.subList(0, Math.min(8, odd.size()))) lines.add(n.thing.name().copy().append(": " + String.join(", ", new TreeSet<>(sv.missed.get(n.thing)))));
+            if (odd.size() > 8) lines.add(t("raras_mas", odd.size() - 8));
+            go = () -> { detail = odd.get(0).thing; detailScroll = 0; };
+        }
+        lines.add(t(diagram == null ? "raras_total_ayuda" : "raras_linea_ayuda"));
+        float w = Math.min(cx1 - cx0 - 10, f.width(text) + 24), x = cx0 + 5, y = cy1 - 20;
+        boolean o = zone(x, y, w, 15, go);
+        Ui.box(g, x, y, w, 15, 1, 1, o ? Theme.COPPER : Theme.NODE_EDGE, Theme.FIELD);
+        Ui.icon(g, Ui.BOOK, x + 4, y + 3, 9, Theme.ACCENT);
+        Ui.fit(g, f, text, x + 17, y + 4, (int) w - 20, Theme.TEXT);
+        if (o) tip = lines;
     }
     private void tool(GuiGraphics g, float x, float y, int icon, boolean on, Runnable r, String help) {
         boolean o = zone(x, y, 16, 16, r);
@@ -693,6 +723,12 @@ public class PlannerScreen extends Screen {
         for (Component c : o) for (FormattedCharSequence q : f.split(c, w - 34)) {
             if (yy > limit) break out;
             g.drawString(f, q, x + 22, yy, Theme.TEXT, false);
+            yy += 10;
+        }
+        List<String> odd = solver().missed.get(n.thing);
+        if (odd != null) for (FormattedCharSequence q : f.split(odd.size() == 1 ? t("raras_objeto_una", odd.get(0)) : t("raras_objeto", odd.size(), String.join(", ", new TreeSet<>(odd))), w - 34)) {
+            if (yy > bottom - 10) break;
+            g.drawString(f, q, x + 22, yy, Theme.ACCENT, false);
             yy += 10;
         }
         if (n.options.isEmpty()) return;
