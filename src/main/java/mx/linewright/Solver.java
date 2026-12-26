@@ -167,7 +167,7 @@ public class Solver {
             bad = false;
             // Las especiales no dicen que hacen ni en el juego (tenir, copiar mapas...); las de otros mods si cuentan, aunque usen el tipo de la mesa de crafteo
             var made = BuiltInRegistries.RECIPE_SERIALIZER.getKey(h.value().getSerializer());
-            quiet = h.value().isSpecial() || made == null || made.getNamespace().equals("minecraft");
+            quiet = h.value() instanceof net.minecraft.world.item.crafting.CustomRecipe || made == null || made.getNamespace().equals("minecraft");
             try { read(h, ops); } catch (Exception e) { skip(typeId(h)); /* receta rara de algun mod: se ignora, pero se avisa */ }
             if (bad) miss(h, ops);
         }
