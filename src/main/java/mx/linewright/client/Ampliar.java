@@ -1,5 +1,6 @@
 package mx.linewright.client;
 
+import mx.linewright.Solver;
 import mx.linewright.Cuentas;
 import mx.linewright.PlanData;
 import mx.linewright.PlanSpec;
@@ -31,7 +32,9 @@ final class Ampliar extends Cajon {
         // Si ya se escribio arriba una cantidad mayor, esa es la que se quiere
         set(z.minutes() == base.minutes() && z.qty() > base.qty() ? z.qty() : base.qty() * 2);
     }
+    private Solver solver;
     private void set(int n) {
+        solver = PlannerScreen.solver();
         goal = Math.max(1, Math.min(MAX, n));
         plan = Cuentas.ampliar(PlannerScreen.compute(base), PlannerScreen.compute(new PlanSpec(base.target(), goal, "", base.minutes(), base.rpm(), base.manual(), base.choices())), base.rpm());
     }
@@ -42,6 +45,7 @@ final class Ampliar extends Cajon {
     @Override Component note() { return t("ampliar_nota"); }
 
     @Override float body(GuiGraphics g, float y, float pt) {
+        if (solver != PlannerScreen.solver()) set(goal);      // cambiaron las recetas
         if (changed) y = text(g, t("ampliar_guardada"), y, Theme.INFO) + 3;
         // Cuanto se quiere: por 2, 3 o 4, o escrito
         String want = s("ampliar_quiero");

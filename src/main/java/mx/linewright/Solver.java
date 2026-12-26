@@ -165,6 +165,9 @@ public class Solver {
         DynamicOps<JsonElement> ops = access.createSerializationContext(JsonOps.INSTANCE);
         for (RecipeHolder<?> h : manager.getRecipes()) {
             bad = false;
+            // Las especiales no dicen que hacen ni en el juego (tenir, copiar mapas...); las de otros mods si cuentan, aunque usen el tipo de la mesa de crafteo
+            var made = BuiltInRegistries.RECIPE_SERIALIZER.getKey(h.value().getSerializer());
+            quiet = h.value().isSpecial() || made == null || made.getNamespace().equals("minecraft");
             try { read(h, ops); } catch (Exception e) { skip(typeId(h)); /* receta rara de algun mod: se ignora, pero se avisa */ }
             if (bad) miss(h, ops);
         }
@@ -232,9 +235,9 @@ public class Solver {
         add(new Rec("linewright:a_mano/" + o.getPath(), t, o2, yield, 1, 1, List.of(t), in, ""));
     }
 
-    private boolean bad;
+    private boolean bad, quiet;
     private void skip(ResourceLocation type) {
-        if (type.getNamespace().equals("minecraft")) return;
+        if (quiet) return;
         bad = true;
         skipped.merge(type.toString(), 1, Integer::sum);
     }
@@ -291,7 +294,7 @@ public class Solver {
         // AE2: unas transformaciones son en agua y otras con explosion
         if (tipo.toString().equals("ae2:transform") && json != null && String.valueOf(json.get("circumstance")).contains("explosion")) tipo = ResourceLocation.parse("ae2:transform_explosion");
         type = tipo;
-        if (type.toString().equals("create:sequenced_assembly")) { if (json != null) readSequenced(id, type, json, ops); return; }
+        if (type.toString().equals("create:sequenced_assembly")) { if (json != null) readSequenced(id, type, json, ops); else skip(type); return; }
 
         List<In> inputs = new ArrayList<>(group(ing));
         String heat = "";
@@ -372,7 +375,7 @@ public class Solver {
 
     /** Ensamblaje secuencial de Create: pieza inicial + lo que agrega cada proceso, repetido "loops" vueltas. */
     private void readSequenced(String id, ResourceLocation type, JsonObject json, DynamicOps<JsonElement> ops) {
-        if (!(json.get("results") instanceof JsonArray results) || results.isEmpty()) return;
+        if (!(json.get("results") instanceof JsonArray results) || results.isEmpty()) { skip(type); return; }
         int loops = json.has("loops") ? Math.max(1, json.get("loops").getAsInt()) : 1;
         Item transitional = json.get("transitional_item") instanceof JsonObject t ? resultItem(t) : null;
         List<Ingredient> first = new ArrayList<>(), perLoop = new ArrayList<>();
@@ -389,7 +392,7 @@ public class Solver {
                 parseIngredient(i, ops).filter(x -> options(x).stream().noneMatch(o -> o.item() == transitional)).ifPresent(x -> held.add(new In(options(x), 1, true)));
             readFluids(step.get("ingredients"), fluids);
         }
-        if (first.isEmpty() || stages.isEmpty()) return;
+        if (first.isEmpty() || stages.isEmpty()) { skip(type); return; }
         List<In> inputs = new ArrayList<>(group(first));
         for (In i : group(perLoop)) inputs.add(new In(i.options(), i.count() * loops, false));
         for (In i : fluids) inputs.add(new In(i.options(), i.count() * loops, false));
@@ -399,7 +402,7 @@ public class Solver {
         // Solo cuenta la salida principal; las demas son sobras de un ensamblaje fallido
         JsonObject main = results.get(0).getAsJsonObject();
         Item item = resultItem(main);
-        if (item == null || total <= 0) return;
+        if (item == null || total <= 0) { skip(type); return; }
         double chance = weight(main) / total;
         Map<Thing, Double> scrap = new LinkedHashMap<>();
         for (JsonElement e : results) if (e != results.get(0) && resultThing(e.getAsJsonObject()) != null) scrap.merge(resultThing(e.getAsJsonObject()), weight(e.getAsJsonObject()) / total * resultCount(e.getAsJsonObject()), Double::sum);

@@ -477,7 +477,7 @@ public class PlannerScreen extends Screen {
         Ui.grid(g, cx0, cy0, cx1, cy1, step, panX, panY);
         if (diagram == null) blank(g);
         else {
-            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && cajon == null && !list && !power && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 122);
+            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && cajon == null && !list && !power && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 135);
             double lx = live ? (mx - cx0 - panX) / zoom : -9999, ly = live ? (my - cy0 - panY) / zoom : -9999;
             g.pose().pushPose();
             g.pose().translate(cx0 + panX, cy0 + panY, 0);
@@ -537,7 +537,7 @@ public class PlannerScreen extends Screen {
         Ui.box(g, x, y, w, 15, 1, 1, o ? Theme.COPPER : Theme.NODE_EDGE, Theme.FIELD);
         Ui.icon(g, Ui.BOOK, x + 4, y + 3, 9, Theme.ACCENT);
         Ui.fit(g, f, text, x + 17, y + 4, (int) w - 20, Theme.TEXT);
-        if (o) tip = lines;
+        if (o) { tip = lines; tipStack = ItemStack.EMPTY; }
     }
     private void tool(GuiGraphics g, float x, float y, int icon, boolean on, Runnable r, String help) {
         boolean o = zone(x, y, 16, 16, r);
@@ -998,7 +998,7 @@ public class PlannerScreen extends Screen {
         if (key == 256 && (detail != null || menu != 0)) { detail = null; menu = 0; return true; }
         if (key == 256 && (list || power)) { list = power = false; return true; }
         // Pegar un codigo funciona en cualquier parte de la mesa, tambien con el buscador activo
-        if (isPaste(key) && Codigo.looksLike(minecraft.keyboardHandler.getClipboard())) { detail = null; list = power = false; cajon = null; menu = 0; paste(); return true; }
+        if (isPaste(key) && Codigo.looksLike(minecraft.keyboardHandler.getClipboard())) { detail = null; list = power = false; if (cajon != null) shut(); menu = 0; paste(); return true; }
         if ((key == 257 || key == 335) && search.isFocused() && !suggestions.isEmpty()) { pick(suggestions.get(0)); return true; }
         if (super.keyPressed(key, scan, mods)) return true;
         if (!(getFocused() instanceof EditBox) && minecraft.options.keyInventory.matches(key, scan)) { onClose(); return true; }
