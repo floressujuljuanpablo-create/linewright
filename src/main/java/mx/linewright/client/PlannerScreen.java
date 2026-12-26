@@ -219,6 +219,16 @@ public class PlannerScreen extends Screen {
         minecraft.keyboardHandler.setClipboard(c);
         say(c.length() > 1900 ? "codigo_largo" : "codigo_copiado");
     }
+    private void schematic(PlanSpec p) {
+        try {
+            String file = Esquema.save(p);
+            status = file == null ? s("fantasma_nada") : s("esquema_listo", file);
+        } catch (java.io.IOException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("Linewright: could not save the schematic", e);
+            status = s("esquema_error");
+        }
+        statusUntil = Util.getMillis() + 7000;
+    }
     /** Lo pegado abre una linea nueva, sin guardar: nada de lo que ya estaba se pierde. */
     private void paste() {
         try {
@@ -494,7 +504,8 @@ public class PlannerScreen extends Screen {
             else if (Fantasma.start(spec())) onClose();
             else say("fantasma_nada");
         }, ghost ? "fantasma_quitar" : "fantasma_ayuda");
-        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 115, 0.85f, Theme.MUTED);
+        tool(g, x, y + 112, Ui.SHEET, false, () -> { if (target == null) say("elige"); else schematic(spec()); }, "esquema_ayuda");
+        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 133, 0.85f, Theme.MUTED);
         g.pose().popPose();
         g.disableScissor();
     }
