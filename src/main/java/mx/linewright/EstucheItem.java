@@ -21,13 +21,22 @@ import java.util.List;
 public class EstucheItem extends Item {
     public EstucheItem(Properties p) { super(p); }
 
-    /** Agachado y con clic derecho en un cofre, boveda o tanque: lo marca para contar lo que tiene. */
+    /** Agachado y con clic derecho en un cofre, boveda o tanque: lo marca para contar lo que tiene. En una pieza que gira, marca toda su fabrica para vigilarla. */
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
         Player player = ctx.getPlayer();
         Level level = ctx.getLevel();
         BlockPos pos = ctx.getClickedPos();
         if (player == null || !player.isSecondaryUseActive() || level.getBlockEntity(pos) == null) return InteractionResult.PASS;
+        if (Vigia.kinetic(level, pos)) {
+            if (level instanceof ServerLevel server) {
+                String k = Vigia.toggle(server, player, ctx.getItemInHand(), pos);
+                boolean in = k.equals("fabrica_dentro");
+                player.displayClientMessage(Component.translatable("linewright.msg." + k, in ? Vigia.size(server, pos) : EstucheData.MAX_FACTORIES), true);
+                if (in || k.equals("fabrica_fuera")) level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6f, in ? 1.3f : 0.8f);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (level instanceof ServerLevel server) {
             String k = Cofres.toggle(server, player, ctx.getItemInHand(), pos);
             if (k != null) {
@@ -51,7 +60,9 @@ public class EstucheItem extends Item {
         EstucheData d = stack.getOrDefault(Linewright.ESTUCHE_DATA.get(), EstucheData.EMPTY);
         tip.add(Component.translatable("linewright.gui.de_planos", d.plans().size(), EstucheData.MAX_PLANS));
         if (!d.links().isEmpty()) tip.add(Component.translatable("linewright.tip.cofres", d.links().size()));
+        if (!d.factories().isEmpty()) tip.add(Component.translatable("linewright.tip.fabricas", d.factories().size()));
         tip.add(Component.translatable("linewright.tip.estuche"));
         tip.add(Component.translatable("linewright.tip.marcar").withStyle(net.minecraft.ChatFormatting.GRAY));
+        tip.add(Component.translatable("linewright.tip.vigilar").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 }

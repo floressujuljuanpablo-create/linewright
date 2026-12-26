@@ -52,7 +52,11 @@ def copy(p): p.re(8,8,42,44,4,5); p.re(22,20,56,58,4,f=0); p.re(22,20,56,58,4,5)
 def paste(p): p.re(10,10,54,59,5,5); p.re(20,4,44,17,3); p.ln([(32,26),(32,48)],5); p.ln([(23,40),(32,49),(41,40)],5)
 def chest(p): p.re(6,12,58,54,4,5); p.ln([(8,30),(56,30)],5); p.re(26,24,38,40,2)
 def plan(p): p.re(4,8,26,26,2); p.re(38,22,60,40,2); p.re(4,38,26,56,2); p.ln([(26,17),(33,17),(33,47),(26,47)],4); p.ln([(33,31),(38,31)],4)
-L=[search,clock,gauge,save,share,trash,load,plus,sheet,bolt,pencil,center,expand,compact,tools,mountain,spare,check,close,book,reset,minus,hand,lista,copy,paste,chest,plan]
+def ghost(p):
+    for a,b in [((32,6),(56,18)),((56,18),(56,46)),((56,46),(32,58)),((32,58),(8,46)),((8,46),(8,18)),((8,18),(32,6)),((8,18),(32,30)),((32,30),(56,18)),((32,30),(32,58))]:
+        for k in (0,.4,.8):
+            q=min(1,k+.24); p.ln([(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k),(a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q)],5)
+L=[search,clock,gauge,save,share,trash,load,plus,sheet,bolt,pencil,center,expand,compact,tools,mountain,spare,check,close,book,reset,minus,hand,lista,copy,paste,chest,plan,ghost]
 out=Image.new("RGBA",(512,256),(255,255,255,0))
 for i,f in enumerate(L):
     a=cell(f); c=Image.new("RGBA",(64,64),(255,255,255,255)); c.putalpha(a); out.paste(c,((i%8)*64,(i//8)*64))

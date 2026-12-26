@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- **Machine costs.** A switch in the materials list also asks for the materials of the machines you do not have yet.
+- **Power.** Click the SU figure to see how many water wheels, windmills or steam engines move the line.
+- **Ghost factory.** Shows the machines of a line in the world, each one in its place, until you build them.
+- **Factory watch.** Mark a running factory with the tube to see which machine is the slowest and which ones stopped, and why.
+- **Alerts.** A chat message when a machine of a marked factory stops, with the reason. It can be turned off in the mod settings.
+- Works with 1.0.0 and 1.1.0 on the other side; the factory watch needs 1.2.0 on both.
+
 ## 1.1.0
 
 - **Materials list.** Compares the line with what you carry and with the chests, vaults and tanks you mark, and says what is missing.

@@ -1,6 +1,8 @@
 package mx.linewright;
 
+import mx.linewright.net.AvisoPayload;
 import mx.linewright.net.EstuchePayload;
+import mx.linewright.net.FabricaPayload;
 import mx.linewright.net.ExistenciasPayload;
 import mx.linewright.net.SavePlanPayload;
 import mx.linewright.net.UpdateWallPayload;
@@ -51,6 +53,7 @@ public class Linewright {
 
     public Linewright(IEventBus bus, net.neoforged.fml.ModContainer mod) {
         mod.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, Ajustes.SPEC);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) mx.linewright.client.ClientSetup.config(mod);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
@@ -72,5 +75,7 @@ public class Linewright {
         PayloadRegistrar o = e.registrar("1").optional();
         o.playToServer(ExistenciasPayload.TYPE, ExistenciasPayload.STREAM_CODEC, ExistenciasPayload::handle);
         o.playToClient(ExistenciasPayload.Respuesta.TYPE, ExistenciasPayload.Respuesta.STREAM_CODEC, ExistenciasPayload.Respuesta::handle);
+        o.playToClient(FabricaPayload.TYPE, FabricaPayload.STREAM_CODEC, FabricaPayload::handle);
+        o.playToClient(AvisoPayload.TYPE, AvisoPayload.STREAM_CODEC, AvisoPayload::handle);
     }
 }

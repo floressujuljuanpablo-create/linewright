@@ -34,6 +34,30 @@ Install it on the client **and** on the server.
 
 The **missing** button opens the materials list: it compares the line with what you carry and says what is left to gather. To count a chest, barrel, vault or tank too, sneak and right-click it with the tube (up to 32). Parts you already made lower the raw materials you need, and when a recipe takes any plank or any leaves, all of them count.
 
+Turn on **Add what the machines need** and the list also asks for the materials of the machines you do not have yet, counted once.
+
+### Power the line
+
+![The power options](docs/power.png)
+
+Click the SU figure to see what can move the line: how many water wheels, large water wheels, windmills with their sails, or steam engines with their boiler.
+
+### See where each machine goes
+
+![A ghost factory](docs/ghost.png)
+
+The cube button shows the machines of the line in the world, see-through, each one in its place. Right-click to fix them there. Each ghost goes away when you place the right block, and it is still there the next time you join. It places the machines; power, belts and pipes are up to you.
+
+### Find what slows a factory down
+
+![A marked factory](docs/factory.png)
+
+Sneak and right-click any spinning part of a factory with the tube to mark it (up to 8). With the tube in your hand, every machine gets an outline: green when it works, yellow when it waits, red when it stopped, thick orange when it is the slowest one. The corner says which one holds the rest back, and compares it with your saved lines.
+
+While you carry the tube, Linewright also tells you in chat when a machine stops and why, for example "Mechanical Press 3 stopped: no Iron Ingot arrives". It gives one message per stop, and only for the factories you marked. You can turn it off in the mod settings.
+
+It knows Create's presses, mixers, millstones, crushing wheels, saws, deployers, spouts and mechanical crafters. It does not watch fans or machines from other mods.
+
 ### Open a line from JEI
 
 ![The button next to a JEI recipe](docs/jei.png)
@@ -65,7 +89,13 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 3. **Guardar** deja la línea en el portaplanos (caben 20). **Imprimir** la dibuja en una lámina y gasta un papel.
 4. Usa la lámina en una pared para montarla. Clic derecho para cambiar su tamaño y marcar los pasos que ya construiste.
 
-**Lo que falta:** el botón de faltantes compara la línea con lo que traes. Para contar también un cofre, barril, bóveda o tanque, agáchate y haz clic derecho en él con el portaplanos (caben 32).
+**Lo que falta:** el botón de faltantes compara la línea con lo que traes. Para contar también un cofre, barril, bóveda o tanque, agáchate y haz clic derecho en él con el portaplanos (caben 32). Si activas **Sumar lo que piden las máquinas**, la lista pide también los materiales de las máquinas que aún no tienes.
+
+**Energía:** haz clic en los SU para ver cuántas ruedas hidráulicas, molinos o motores de vapor mueven la línea.
+
+**Fábrica fantasma:** el botón del cubo muestra las máquinas en el mundo, transparentes, cada una en su lugar. Clic derecho para fijarlas. Cada una desaparece cuando pones el bloque correcto. El giro, las bandas y las tuberías van por tu cuenta.
+
+**Qué frena tu fábrica:** agáchate y haz clic derecho en cualquier pieza que gire con el portaplanos para marcar su fábrica (caben 8). Con el portaplanos en la mano verás en verde la máquina que trabaja, en amarillo la que espera, en rojo la parada y con contorno grueso naranja la más lenta. Mientras lo traigas contigo, te avisa en el chat cuando una máquina se para y por qué. Se puede apagar en la configuración del mod. No vigila ventiladores ni máquinas de otros mods.
 
 **Desde JEI:** cada receta tiene un botón que abre la línea de su objeto. La tecla L hace lo mismo con el objeto bajo el ratón.
 

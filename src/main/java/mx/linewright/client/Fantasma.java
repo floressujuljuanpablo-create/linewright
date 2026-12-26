@@ -1,0 +1,255 @@
+package mx.linewright.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import mx.linewright.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.model.data.ModelData;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+
+/** La fabrica fantasma: el plano dibujado en el mundo, transparente, en donde va cada maquina. Vive solo en el juego de quien la puso. */
+final class Fantasma {
+    private Fantasma() {}
+    private static final double FAR = 64;
+    private static PlanSpec spec;
+    private static GlobalPos at;
+    private static Direction look = Direction.SOUTH;
+    /** true mientras sigue a la mirada, antes de fijarla. */
+    private static boolean placing;
+    private static Traza.Dibujo base, shown;
+    private static boolean loaded;
+
+    static boolean active(PlanSpec p) { load(); return spec != null && at != null && spec.equals(p); }
+    static boolean placing() { return placing; }
+
+    /** Empieza a colocar el plano; devuelve false si no tiene ninguna maquina que poner. */
+    static boolean start(PlanSpec p) {
+        load();
+        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p));
+        if (d.parts().isEmpty()) return false;
+        spec = p;
+        base = d;
+        at = null;
+        shown = null;
+        placing = true;
+        return true;
+    }
+    static void stop() { spec = null; at = null; base = shown = null; placing = false; save(); }
+    /** Al salir del mundo: se olvida de la pantalla, pero queda guardada. */
+    static void leave() { spec = null; at = null; base = shown = null; placing = false; loaded = false; }
+    /** Cambiaron las recetas: se vuelve a trazar. */
+    static void redraw() { base = shown = null; }
+
+    /** Clic mientras se coloca. */
+    static void click(boolean fix) {
+        Minecraft mc = Minecraft.getInstance();
+        if (fix && shown != null && aim() != null) {
+            at = GlobalPos.of(mc.level.dimension(), aim());
+            look = mc.player.getDirection();
+            shown = null;
+            placing = false;
+            save();
+            mc.gui.setOverlayMessage(Component.translatable("linewright.fantasma.fija"), false);
+        } else if (!fix) stop();
+    }
+    private static BlockPos aim() {
+        Minecraft mc = Minecraft.getInstance();
+        HitResult h = mc.player.pick(24, 1, false);
+        return h instanceof BlockHitResult b && h.getType() == HitResult.Type.BLOCK ? mc.level.getBlockState(b.getBlockPos()).canBeReplaced() ? b.getBlockPos() : b.getBlockPos().relative(b.getDirection()) : null;
+    }
+
+    private static Traza.Dibujo current() {
+        Minecraft mc = Minecraft.getInstance();
+        load();
+        if (spec == null || mc.level == null) return null;
+        if (base == null) base = Traza.draw(PlannerScreen.nodes(spec));
+        if (placing) {
+            BlockPos p = aim();
+            return shown = p == null ? null : Traza.turn(base, p, mc.player.getDirection());
+        }
+        if (at == null || at.dimension() != mc.level.dimension()) return null;
+        if (shown == null) shown = Traza.turn(base, at.pos(), look);
+        return shown;
+    }
+
+    // ---------- dibujo ----------
+
+    static void render(PoseStack ps, Vec3 c) {
+        Minecraft mc = Minecraft.getInstance();
+        Traza.Dibujo d = current();
+        if (d == null) return;
+        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        RenderType glass = RenderType.entityTranslucentCull(TextureAtlas.LOCATION_BLOCKS);
+        List<Traza.Pieza> bad = new ArrayList<>();
+        int[] left = new int[d.steps().size()], all = new int[left.length];
+        for (Traza.Pieza p : d.parts()) {
+            all[p.step()]++;
+            BlockState now = mc.level.getBlockState(p.pos());
+            if (p.is(now)) continue;
+            left[p.step()]++;
+            if (p.pos().distToCenterSqr(c) > FAR * FAR) continue;
+            if (!now.canBeReplaced()) bad.add(p);
+            ps.pushPose();
+            ps.translate(p.pos().getX() - c.x, p.pos().getY() - c.y, p.pos().getZ() - c.z);
+            // Un poco mas chica: no parpadea contra los bloques de al lado
+            ps.translate(0.5, 0.5, 0.5);
+            ps.scale(0.98f, 0.98f, 0.98f);
+            if (!p.icon().isEmpty() || p.state().getRenderShape() == RenderShape.INVISIBLE) {
+                if (p.icon().isEmpty()) { ps.popPose(); continue; }
+                if (p.state().getValues().values().stream().anyMatch(v -> v == Direction.Axis.X)) ps.mulPose(Axis.YP.rotationDegrees(90));
+                if (p.state().getFluidState().isEmpty()) ps.mulPose(Axis.XP.rotationDegrees(90));
+                else ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+                mc.getItemRenderer().renderStatic(p.icon(), ItemDisplayContext.NONE, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ps, t -> new Glass(buf.getBuffer(glass)), mc.level, 0);
+            } else {
+                ps.translate(-0.5, -0.5, -0.5);
+                var model = mc.getBlockRenderer().getBlockModel(p.state());
+                mc.getBlockRenderer().getModelRenderer().renderModel(ps.last(), new Glass(buf.getBuffer(glass)), p.state(), model, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+            }
+            ps.popPose();
+        }
+        buf.endBatch(glass);
+        var lines = buf.getBuffer(RenderType.lines());
+        for (Traza.Pieza p : bad) LevelRenderer.renderLineBox(ps, lines, new AABB(p.pos()).inflate(0.02).move(-c.x, -c.y, -c.z), 0.88f, 0.3f, 0.2f, 1);
+        Traza.Pieza t = target(d);
+        if (t != null) LevelRenderer.renderLineBox(ps, lines, new AABB(t.pos()).move(-c.x, -c.y, -c.z), 0.94f, 0.54f, 0.3f, 1);
+        buf.endBatch(RenderType.lines());
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < left.length; i++) if (left[i] > 0) order.add(i);
+        order.sort(Comparator.comparingDouble(i -> -d.steps().get(i).sign().distToCenterSqr(c)));     // de lejos a cerca
+        for (int i : order) sign(ps, buf, d.steps().get(i), c, (i + 1) + ". ", all[i] - left[i], all[i]);
+    }
+    /** Letrero que siempre mira a la camara: el objeto que sale de ese renglon y cuantas piezas van puestas. */
+    private static void sign(PoseStack ps, MultiBufferSource.BufferSource buf, Traza.Paso s, Vec3 c, String n, int done, int all) {
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 p = s.sign().getCenter();
+        if (p.distanceToSqr(c) > FAR * FAR) return;
+        Component text = Component.literal(n).append(s.thing().name()).append("  " + done + "/" + all);
+        ps.pushPose();
+        ps.translate(p.x - c.x, p.y - c.y, p.z - c.z);
+        ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+        float k = (float) Mth(p.distanceTo(c) / 9, 1, 2.6) * 0.025f;
+        ps.scale(k, -k, k);
+        float w = mc.font.width(text);
+        // Primero el fondo y las letras tenues, que se ven detras de las paredes; encima, las letras claras
+        mc.font.drawInBatch(text, -w / 2, 0, 0x50FFFFFF, false, ps.last().pose(), buf, Font.DisplayMode.SEE_THROUGH, 0x90402010, LightTexture.FULL_BRIGHT);
+        buf.endBatch();
+        mc.font.drawInBatch(text, -w / 2, 0, 0xFFFFFFFF, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+        buf.endBatch();
+        ps.popPose();
+    }
+    private static double Mth(double v, double a, double b) { return Math.max(a, Math.min(b, v)); }
+
+    /** La pieza fantasma que se esta mirando. */
+    private static Traza.Pieza target(Traza.Dibujo d) {
+        Minecraft mc = Minecraft.getInstance();
+        if (placing || mc.player == null) return null;
+        Vec3 a = mc.player.getEyePosition(), b = a.add(mc.player.getViewVector(1).scale(8));
+        double best = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK ? mc.hitResult.getLocation().distanceToSqr(a) + 0.01 : 64;
+        Traza.Pieza r = null;
+        for (Traza.Pieza p : d.parts()) {
+            if (p.pos().distToCenterSqr(a) > 81 || p.is(mc.level.getBlockState(p.pos()))) continue;
+            Vec3 h = new AABB(p.pos()).clip(a, b).orElse(null);
+            if (h != null && h.distanceToSqr(a) < best) { best = h.distanceToSqr(a); r = p; }
+        }
+        return r;
+    }
+
+    /** Renglones para el cuadro de la esquina, o vacio si no hay nada que decir. */
+    static List<Map.Entry<Component, Integer>> lines(boolean tube) {
+        Minecraft mc = Minecraft.getInstance();
+        Traza.Dibujo d = placing && shown == null ? base : shown;
+        if (spec == null || d == null || mc.level == null) return List.of();
+        List<Map.Entry<Component, Integer>> l = new ArrayList<>();
+        Component name = spec.name().isBlank() ? PlanData.stackOf(spec.target()).getHoverName() : Component.literal(spec.name());
+        if (placing) {
+            l.add(Map.entry(Component.translatable("linewright.fantasma.titulo", name, d.parts().size()), Theme.ACCENT));
+            l.add(Map.entry(Component.translatable("linewright.fantasma.coloca"), Theme.TEXT));
+            if (d.cut()) l.add(Map.entry(Component.translatable("linewright.fantasma.corta", Traza.MAX), Theme.WARN));
+            return l;
+        }
+        Traza.Pieza t = target(d);
+        if (!tube && t == null || at == null || at.pos().distToCenterSqr(mc.player.position()) > FAR * FAR) return List.of();
+        long done = d.parts().stream().filter(p -> p.is(mc.level.getBlockState(p.pos()))).count();
+        l.add(Map.entry(Component.translatable("linewright.fantasma.van", name, done, d.parts().size()), Theme.ACCENT));
+        if (t != null) l.add(Map.entry(Component.translatable("linewright.fantasma.aqui", t.icon().isEmpty() ? t.state().getBlock().getName() : t.icon().getHoverName(), d.steps().get(t.step()).thing().name()), Theme.TEXT));
+        else if (done == d.parts().size()) l.add(Map.entry(Component.translatable("linewright.fantasma.lista"), Theme.OK));
+        return l;
+    }
+
+    /** Vuelve transparente lo que se dibuje. */
+    private record Glass(VertexConsumer to) implements VertexConsumer {
+        @Override public VertexConsumer addVertex(float x, float y, float z) { to.addVertex(x, y, z); return this; }
+        @Override public VertexConsumer setColor(int r, int g, int b, int a) { to.setColor(r * 9 / 10, g, Math.min(255, b + 20), a * 7 / 10); return this; }
+        @Override public VertexConsumer setUv(float u, float v) { to.setUv(u, v); return this; }
+        @Override public VertexConsumer setUv1(int u, int v) { to.setUv1(u, v); return this; }
+        @Override public VertexConsumer setUv2(int u, int v) { to.setUv2(u, v); return this; }
+        @Override public VertexConsumer setNormal(float x, float y, float z) { to.setNormal(x, y, z); return this; }
+    }
+
+    // ---------- guardado: una por mundo o servidor, en la carpeta del juego ----------
+
+    private static Path file() { return Minecraft.getInstance().gameDirectory.toPath().resolve("linewright").resolve("ghosts.nbt"); }
+    private static String world() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getSingleplayerServer() != null) return "w:" + mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName();
+        return mc.getCurrentServer() == null ? "" : "s:" + mc.getCurrentServer().ip;
+    }
+    private static CompoundTag read() {
+        try { return Files.exists(file()) ? NbtIo.readCompressed(file(), NbtAccounter.create(4 << 20)) : new CompoundTag(); }
+        catch (IOException | RuntimeException e) { return new CompoundTag(); }
+    }
+    private static void load() {
+        if (loaded || Minecraft.getInstance().level == null) return;
+        loaded = true;
+        CompoundTag t = read().getCompound(world());
+        if (t.isEmpty()) return;
+        PlanSpec p = PlanSpec.CODEC.parse(NbtOps.INSTANCE, t.get("plan")).result().orElse(null);
+        GlobalPos g = GlobalPos.CODEC.parse(NbtOps.INSTANCE, t.get("at")).result().orElse(null);
+        if (p == null || g == null) return;
+        spec = p.sanitized();
+        at = g;
+        look = Direction.from2DDataValue(t.getInt("look"));
+    }
+    private static void save() {
+        if (world().isEmpty()) return;
+        CompoundTag all = read();
+        all.remove(world());
+        if (spec != null && at != null) {
+            CompoundTag t = new CompoundTag();
+            PlanSpec.CODEC.encodeStart(NbtOps.INSTANCE, spec).result().ifPresent(x -> t.put("plan", x));
+            GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, at).result().ifPresent(x -> t.put("at", x));
+            t.putInt("look", look.get2DDataValue());
+            all.put(world(), t);
+        }
+        try { Files.createDirectories(file().getParent()); NbtIo.writeCompressed(all, file()); }
+        catch (IOException e) { com.mojang.logging.LogUtils.getLogger().warn("Linewright: could not save {}", file(), e); }
+    }
+}

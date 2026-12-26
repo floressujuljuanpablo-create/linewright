@@ -35,6 +35,10 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 @EventBusSubscriber(modid = Linewright.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientSetup {
     private ClientSetup() {}
+    /** Boton de configuracion en la lista de mods. */
+    public static void config(net.neoforged.fml.ModContainer mod) {
+        mod.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class, net.neoforged.neoforge.client.gui.ConfigurationScreen::new);
+    }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
         e.registerBlockEntityRenderer(Linewright.LAMINA_PARED_BE.get(), WallRenderer::new);
@@ -48,8 +52,9 @@ public final class ClientSetup {
     public static final class Game {
         private Game() {}
         @SubscribeEvent public static void frame(RenderFrameEvent.Pre e) { WallPicture.renderAll(); }
-        @SubscribeEvent public static void recipes(RecipesUpdatedEvent e) { PlannerScreen.forget(); }
-        @SubscribeEvent public static void out(ClientPlayerNetworkEvent.LoggingOut e) { PlannerScreen.forget(); WallPicture.clear(); Existencias.forget(); }
+        @SubscribeEvent public static void recipes(RecipesUpdatedEvent e) { PlannerScreen.forget(); Fabricas.forget(); Fantasma.redraw(); }
+        @SubscribeEvent public static void hud(net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) { Fabricas.hud(e.getGuiGraphics()); }
+        @SubscribeEvent public static void out(ClientPlayerNetworkEvent.LoggingOut e) { PlannerScreen.forget(); WallPicture.clear(); Existencias.forget(); Fabricas.forget(); Fantasma.leave(); }
         @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre e) {
             Screen s = e.getScreen();
             if (s instanceof PlannerScreen || !PLAN.isActiveAndMatches(InputConstants.getKey(e.getKeyCode(), e.getScanCode())) || writing(s)) return;
@@ -65,14 +70,16 @@ public final class ClientSetup {
             for (GuiEventListener g : c.children()) if (g instanceof EditBox b && b.canConsumeInput() || g instanceof ContainerEventHandler h && writing(h)) return true;
             return false;
         }
-        /** Con el portaplanos en la mano se ven los cofres marcados. */
+        /** Con el portaplanos en la mano se ven los cofres y las fabricas marcadas. */
         @SubscribeEvent public static void marks(RenderLevelStageEvent e) {
             if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || mc.level == null || mc.options.hideGui) return;
+            if (mc.player == null || mc.level == null) return;
+            Fantasma.render(e.getPoseStack(), e.getCamera().getPosition());
+            if (mc.options.hideGui) return;
             ItemStack st = mc.player.getMainHandItem().is(Linewright.ESTUCHE.get()) ? mc.player.getMainHandItem() : mc.player.getOffhandItem();
             EstucheData d = st.is(Linewright.ESTUCHE.get()) ? st.get(Linewright.ESTUCHE_DATA.get()) : null;
-            if (d == null || d.links().isEmpty()) return;
+            if (d == null || d.links().isEmpty() && d.factories().isEmpty()) return;
             Vec3 c = e.getCamera().getPosition();
             var buf = mc.renderBuffers().bufferSource();
             var vc = buf.getBuffer(RenderType.lines());
@@ -81,10 +88,17 @@ public final class ClientSetup {
                 AABB box = new AABB(p.pos()).minmax(new AABB(Cofres.pair(mc.level, p.pos()))).inflate(0.01).move(-c.x, -c.y, -c.z);
                 LevelRenderer.renderLineBox(e.getPoseStack(), vc, box, 0.85f, 0.42f, 0.2f, 1);
             }
+            Fabricas.outlines(e.getPoseStack(), vc, c);
             buf.endBatch(RenderType.lines());
         }
         /** Clic derecho en cualquier parte del plano colgado, no solo en el bloque de la esquina. */
         @SubscribeEvent public static void use(InputEvent.InteractionKeyMappingTriggered e) {
+            if (Fantasma.placing() && (e.isUseItem() || e.isAttack())) {
+                e.setCanceled(true);
+                e.setSwingHand(false);
+                if (e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) Fantasma.click(e.isUseItem());
+                return;
+            }
             if (!e.isUseItem()) return;
             BlockPos p = WallPicture.lookedAt();
             if (p == null) return;

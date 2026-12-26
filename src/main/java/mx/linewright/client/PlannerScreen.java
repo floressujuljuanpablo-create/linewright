@@ -98,6 +98,21 @@ public class PlannerScreen extends Screen {
         if (solver == null || solverFor != level.getRecipeManager()) { solverFor = level.getRecipeManager(); solver = new Solver(level.getRecipeManager(), level.registryAccess()); }
         return solver;
     }
+    /** Los pasos de un plano guardado, con sus maquinas ya contadas. */
+    static List<Solver.Node> nodes(PlanSpec p) {
+        Solver s = solver();
+        Map<Thing, String> keep = new HashMap<>(s.choices);
+        boolean man = s.manual;
+        s.choices.clear();
+        p.choices().forEach((k, v) -> { Thing t = Solver.thing(k); if (t != null) s.choices.put(t, v); });
+        s.manual = p.manual();
+        List<Solver.Node> l = Solver.order(s.solve(BuiltInRegistries.ITEM.get(p.target()), p.qty()));
+        Solver.pace(l, p.minutes(), p.rpm());
+        s.choices.clear();
+        s.choices.putAll(keep);
+        s.manual = man;
+        return l;
+    }
     /** Si el servidor vuelve a mandar las recetas (reload), hay que leerlas otra vez. */
     static void forget() { solver = null; allItems = null; }
 
@@ -453,7 +468,14 @@ public class PlannerScreen extends Screen {
         tool(g, x, y + 36, Ui.RESET, false, () -> { choices.clear(); recompute(); fit(false); }, "restablecer");
         tool(g, x, y + 58, Ui.COPY, false, () -> { if (target == null) say("elige"); else copy(spec()); }, "codigo_ayuda");
         tool(g, x, y + 76, Ui.PASTE, false, this::paste, "pegar_ayuda");
-        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 97, 0.85f, Theme.MUTED);
+        boolean ghost = target != null && Fantasma.active(spec());
+        tool(g, x, y + 94, Ui.GHOST, ghost, () -> {
+            if (target == null) say("elige");
+            else if (ghost) Fantasma.stop();
+            else if (Fantasma.start(spec())) onClose();
+            else say("fantasma_nada");
+        }, ghost ? "fantasma_quitar" : "fantasma_ayuda");
+        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 115, 0.85f, Theme.MUTED);
         g.pose().popPose();
         g.disableScissor();
     }
@@ -716,32 +738,33 @@ public class PlannerScreen extends Screen {
         Ui.box(g, x + 9, y + 36, 12, 12, 1, 1, on ? Theme.COPPER_DARK : Theme.EDGE, on ? Theme.COPPER : Theme.FIELD);
         if (on) Ui.icon(g, Ui.CHECK, x + 10.5f, y + 37.5f, 9, Theme.ON_COPPER);
         Ui.fit(g, f, s("costo"), x + 26, y + 38, w - 40, Theme.TEXT);
-        int top = y + 53, fits = Math.max(1, (end - top - 2) / 20);
+        int top = y + 53, rh = on ? 26 : 20, fits = Math.max(1, (end - top - 2) / rh);
         listScroll = Mth.clamp(listScroll, 0, Math.max(0, all.size() - fits));
         for (int i = 0; i < fits && i + listScroll < all.size(); i++) {
-            float ry = top + i * 20;
+            float ry = top + i * rh;
             if (all.get(i + listScroll) instanceof Existencias.Clase c) {
-                Ui.text(g, f, t("clase_" + c.name().toLowerCase(Locale.ROOT)), x + 9, ry + 8, c == Existencias.Clase.MAQUINA ? Theme.ACCENT : c == Existencias.Clase.BASE ? Theme.OK : Theme.INFO);
+                Ui.text(g, f, t("clase_" + c.name().toLowerCase(Locale.ROOT)), x + 9, ry + rh - 12, c == Existencias.Clase.MAQUINA ? Theme.ACCENT : c == Existencias.Clase.BASE ? Theme.OK : Theme.INFO);
                 continue;
             }
             var r = (Existencias.Renglon) all.get(i + listScroll);
             boolean ok = r.missing() <= 0, node = r.clase() != Existencias.Clase.MAQUINA && find(r.thing()) != null;
-            boolean o = node ? zone(x + 8, ry, w - 20, 18, () -> { detail = r.thing(); detailScroll = 0; }) : over(x + 8, ry, w - 20, 18);
-            Ui.box(g, x + 8, ry, w - 20, 18, 1, 1, o ? Theme.COPPER : Theme.EDGE, ok ? Theme.NODE_BASE : Theme.FIELD);
-            if (!ok && r.use() > 0) Ui.rect(g, x + 9, ry + 15.5f, x + 9 + (w - 22) * (float) ((double) r.use() / r.need()), ry + 17, Theme.COPPER_LIGHT);
-            g.renderItem(new ItemStack(r.thing().icon()), x + 11, (int) ry + 1);
+            boolean o = node ? zone(x + 8, ry, w - 20, rh - 2, () -> { detail = r.thing(); detailScroll = 0; }) : over(x + 8, ry, w - 20, rh - 2);
+            Ui.box(g, x + 8, ry, w - 20, rh - 2, 1, 1, o ? Theme.COPPER : Theme.EDGE, ok ? Theme.NODE_BASE : Theme.FIELD);
+            if (!ok && r.use() > 0) Ui.rect(g, x + 9, ry + rh - 4.5f, x + 9 + (w - 22) * (float) ((double) r.use() / r.need()), ry + rh - 3, Theme.COPPER_LIGHT);
+            g.renderItem(new ItemStack(r.thing().icon()), x + 11, (int) ry + rh / 2 - 9);
             String have = String.format(Locale.ROOT, "%,d / %,d", r.use(), r.need()) + (r.thing().isFluid() ? " mB" : "");
             float hw = f.width(have);
-            Ui.text(g, f, have, x + w - 30 - hw, ry + 5, ok ? Theme.OK : r.clase() == Existencias.Clase.HECHO ? Theme.INFO : r.use() > 0 ? Theme.WARN : Theme.MUTED);
-            if (ok) Ui.icon(g, Ui.CHECK, x + w - 25, ry + 4, 10, Theme.OK);
-            Ui.fit(g, f, r.thing().name().getString(), x + 31, ry + 5, (int) (w - 66 - hw), Theme.TEXT);
+            Ui.text(g, f, have, x + w - 30 - hw, ry + rh / 2 - 5, ok ? Theme.OK : r.clase() == Existencias.Clase.HECHO ? Theme.INFO : r.use() > 0 ? Theme.WARN : Theme.MUTED);
+            if (ok) Ui.icon(g, Ui.CHECK, x + w - 25, ry + rh / 2 - 6, 10, Theme.OK);
+            boolean note = r.machines() > 0;
+            Ui.fit(g, f, r.thing().name().getString(), x + 31, ry + (note ? 3 : rh / 2 - 5), (int) (w - 66 - hw), Theme.TEXT);
+            if (note) Ui.small(g, f, r.machines() >= r.need() ? s("solo_maquinas") : s("para_maquinas", r.thing().amount(r.machines()).replace("×", "")), x + 31, ry + 13, 0.8f, Theme.INFO);
             if (o) {
                 tip = new ArrayList<>(List.of(r.thing().name()));
                 if (!r.also().isEmpty()) tip.add(t("tambien", r.also().stream().limit(3).map(z -> z.name().getString()).collect(java.util.stream.Collectors.joining(", ")) + (r.also().size() > 3 ? "…" : "")).copy().withColor(Theme.INFO));
                 tip.add(t("contigo", r.thing().amount(r.mine())).copy().withColor(Theme.MUTED));
                 if (n > 0) tip.add(t("en_cofres", r.thing().amount(r.chest())).copy().withColor(Theme.MUTED));
                 if (r.clase() == Existencias.Clase.HECHO) tip.add(t("hecho_ayuda").copy().withColor(Theme.INFO));
-                else if (r.machines() > 0) tip.add(t("para_maquinas", r.thing().amount(r.machines())).copy().withColor(Theme.INFO));
                 if (r.clase() != Existencias.Clase.HECHO) tip.add(ok ? t("completo").copy().withColor(Theme.OK) : t("te_falta", r.thing().amount(r.missing())).copy().withColor(Theme.WARN));
                 if (!node && r.clase() == Existencias.Clase.BASE) for (Component c : Origenes.lines(r.thing()).stream().limit(4).toList()) tip.add(Component.literal("  ").append(c).withColor(Theme.OK));
             }
