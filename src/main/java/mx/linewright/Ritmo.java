@@ -71,5 +71,7 @@ public final class Ritmo {
         });
     }
     private static final Map<ResourceLocation, Double> IMPACT = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Cada servidor puede traer sus propios valores. */
+    public static void forget() { IMPACT.clear(); }
     private static void add(Solver.Node n, String id, int c) { n.need.merge(ResourceLocation.parse(id), c, Integer::sum); }
 }

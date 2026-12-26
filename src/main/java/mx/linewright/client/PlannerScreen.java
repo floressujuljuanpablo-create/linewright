@@ -126,7 +126,7 @@ public class PlannerScreen extends Screen {
         return l;
     }
     /** Si el servidor vuelve a mandar las recetas (reload), hay que leerlas otra vez. */
-    static void forget() { solver = null; allItems = null; BaseScreen.forget(); }
+    static void forget() { solver = null; allItems = null; Ritmo.forget(); BaseScreen.forget(); }
 
     // ---------- plano actual ----------
 
