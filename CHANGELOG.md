@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- **Upgrade a line.** Says which machines to add to get more out of a line you already built.
+- **Compare recipes.** Materials, machines and SU of the whole line with each recipe.
+- **Whole base.** Adds up several lines of the tube: materials, machines and power.
+- **Schematics.** Saves a line as a Create schematic, with its machines joined by shafts, for the Schematicannon.
+- Says on screen when a recipe of another mod cannot be read.
+
 ## 1.2.0
 
 - **Machine costs.** A switch in the materials list also asks for the materials of the machines you do not have yet.

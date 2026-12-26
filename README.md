@@ -58,6 +58,28 @@ While you carry the tube, Linewright also tells you in chat when a machine stops
 
 It knows Create's presses, mixers, millstones, crushing wheels, saws, deployers, spouts and mechanical crafters. It does not watch fans or machines from other mods.
 
+### Make a line bigger
+
+![Upgrading a line](docs/upgrade.png)
+
+**Upgrade** says which machines to add to get more out of a line you already built. Machines are counted whole, so twice the output often takes less than twice the machines.
+
+### Compare recipes
+
+Click a card with several recipes and press **Compare recipes**: you see the materials, machines and SU of the whole line with each one, and the lowest of each in green. Click one to use it.
+
+### Plan the whole base
+
+![Several lines together](docs/base.png)
+
+With two or more lines in the tube, **Whole base** adds them up: materials, machines and power. Pick which lines count. What you already have is counted only once.
+
+### Build it with the Schematicannon
+
+![A line placed by the Schematicannon](docs/schematic.png)
+
+The sheet button under the cube saves the line as a Create schematic. Load it at a Schematic Table and let the Schematicannon place the machines, already joined by shafts: connect your power source to the loose shaft of each group. Lava, water, belts, pipes and the arrows of the mechanical crafters are up to you.
+
 ### Open a line from JEI
 
 ![The button next to a JEI recipe](docs/jei.png)
@@ -69,6 +91,8 @@ With JEI, every recipe has a button that opens the line of its item. The **L** k
 The copy button turns the line into a short text code. Send it to a friend; they press Ctrl+V on their drawing board and get the same line, even on another server. If a recipe is different there, Linewright says so.
 
 Linewright reads the recipes loaded in your game, so it also plans with the ones added by other mods and datapacks. The "how to get it" notes cover vanilla, Create and some addons.
+
+If another mod has a recipe Linewright cannot read, the board says so at the bottom, and the panel of that item tells you a way to make it is missing.
 
 ## Building
 
@@ -96,6 +120,16 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 **Fábrica fantasma:** el botón del cubo muestra las máquinas en el mundo, transparentes, cada una en su lugar. Clic derecho para fijarlas. Cada una desaparece cuando pones el bloque correcto. El giro, las bandas y las tuberías van por tu cuenta.
 
 **Qué frena tu fábrica:** agáchate y haz clic derecho en cualquier pieza que gire con el portaplanos para marcar su fábrica (caben 8). Con el portaplanos en la mano verás en verde la máquina que trabaja, en amarillo la que espera, en rojo la parada y con contorno grueso naranja la más lenta. Mientras lo traigas contigo, te avisa en el chat cuando una máquina se para y por qué. Se puede apagar en la configuración del mod. No vigila ventiladores ni máquinas de otros mods.
+
+**Ampliar una línea:** te dice qué máquinas agregar para sacar más de una línea que ya construiste. Muchas veces el doble de producción pide menos del doble de máquinas.
+
+**Comparar recetas:** haz clic en una ficha con varias recetas y verás los materiales, las máquinas y los SU de toda la línea con cada una. En verde sale lo más bajo.
+
+**Toda la base:** con dos o más líneas en el portaplanos, suma los materiales, las máquinas y la energía de las que elijas. Lo que ya tienes se cuenta una sola vez.
+
+**Construir con el esquematicañón:** el botón de la hoja, abajo del cubo, guarda la línea como esquema de Create. Cárgalo en una tabla de esquemas y el esquematicañón pone las máquinas, ya unidas con ejes. Conecta tu fuente de giro al eje suelto de cada grupo. La lava, el agua, las bandas, las tuberías y las flechas de los ensambladores van por tu cuenta.
+
+**Recetas que no entiende:** si otro mod trae una receta que Linewright no sabe leer, la mesa te avisa abajo y el panel de ese objeto te dice que falta una forma de hacerlo.
 
 **Desde JEI:** cada receta tiene un botón que abre la línea de su objeto. La tecla L hace lo mismo con el objeto bajo el ratón.
 
