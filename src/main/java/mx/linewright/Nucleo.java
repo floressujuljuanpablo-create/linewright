@@ -127,7 +127,7 @@ final class Nucleo {
             pause(f, 1, z, u.s);
         }
     }
-    /** Un deposito con lo de una sola pieza, y como lo ve el brazo. */
+    /** Un deposito con lo que el brazo se lleva de un viaje, y como lo ve el. */
     private CompoundTag depot(int f, Unidad u, int[] d, Thing t, int many, BlockPos arm) {
         int z = u.slot(d[0]);
         set(f, 1, d[1], z, "create:depot");
@@ -196,7 +196,7 @@ final class Nucleo {
         int turn = armed(u);
         BlockPos arm = at(f, 2, 1, u.slot(turn + 1));
         ListTag points = new ListTag();
-        for (int i = 0; i < hold.size(); i++) points.add(depot(f, u, new int[]{i + 1, 0}, hold.get(i), 1, arm));
+        for (int i = 0; i < hold.size(); i++) points.add(depot(f, u, new int[]{i + 1, 0}, hold.get(i), 16, arm));
         for (int i = 0; i < l.size(); i++) {
             int z = u.slot(a + 1 + i);
             switch (l.get(i).stage().getPath()) {
