@@ -39,7 +39,7 @@ public class Solver {
     /** Sin forma conocida de conseguirlo todavia. */
     private static final double NONE = 1e9;
 
-    /** Entrada de una receta: alternativas posibles y cuantas se gastan por operacion. keep = herramienta o molde: no se gasta. */
+    /** Entrada de una receta: alternativas posibles y cuantas se gastan por operacion; negativo si una alcanza para varias, como la lija. keep = herramienta o molde: no se gasta. */
     private record In(List<Thing> options, int count, boolean keep) {}
 
     /** Receta normalizada. yield = piezas promedio por operacion (cuenta la probabilidad). */
@@ -368,6 +368,11 @@ public class Solver {
             for (String k : List.of("processing_time", "processingTime", "cookingtime", "energy")) if (json.has(k) && json.get(k).isJsonPrimitive() && !k.equals("energy")) duration = json.get(k).getAsInt();
             for (String k : List.of("heat_requirement", "heatRequirement")) if (json.has(k)) heat = json.get(k).getAsString();
         }
+        if (type.toString().equals("create:sandpaper_polishing") && inputs.size() == 1) {
+            // El desplegador lija con el papel en la mano; cada papel aguanta ocho piezas
+            Item paper = BuiltInRegistries.ITEM.get(ResourceLocation.parse("create:sand_paper"));
+            inputs.add(new In(List.of(Thing.of(paper)), -Math.max(1, new ItemStack(paper).getMaxDamage()), false));
+        }
         if (inputs.isEmpty()) { skip(type); return; }
 
         // Recetas con varias salidas o con probabilidad (triturar, lavar, cortar...)
@@ -582,7 +587,7 @@ public class Solver {
         double sum = 0;
         for (In i : r.inputs()) {
             double c = cost.getOrDefault(cheapest(i, Set.of()), NONE);
-            sum += c >= NONE ? NONE : i.keep() ? c * 0.01 : i.count() * c;
+            sum += c >= NONE ? NONE : i.keep() ? c * 0.01 : i.count() < 0 ? c / -i.count() : i.count() * c;
         }
         if (r.heat().equals("superheated")) sum += 5;
         if (r.inputs().size() == 1 && is(r.inputs().get(0).options().get(0), STORAGE)) sum += 5 * r.yield();   // compactar para descompactar
@@ -672,12 +677,14 @@ public class Solver {
         n.crafts = crafts(count, r.yield());
         LinkedHashMap<Thing, Long> occ = new LinkedHashMap<>();
         Set<Thing> tools = new HashSet<>();
+        Map<Thing, Long> lasts = new HashMap<>();
         Map<Thing, Set<Thing>> any = new HashMap<>();
         for (In i : r.inputs()) {
             Thing t = cheapest(i, p2);
             any.merge(t, new LinkedHashSet<>(i.options()), (a, b) -> { a.retainAll(b); return a; });
             if (i.keep()) { if (occ.putIfAbsent(t, 1L) == null) tools.add(t); }
-            else { if (tools.remove(t)) occ.remove(t); occ.merge(t, n.crafts * i.count(), Long::sum); }
+            else if (i.count() < 0) { if (occ.putIfAbsent(t, Math.ceilDiv(n.crafts, (long) -i.count())) == null) lasts.put(t, (long) i.count()); }
+            else { if (tools.remove(t) | lasts.remove(t) != null) occ.remove(t); occ.merge(t, n.crafts * i.count(), Long::sum); }
         }
         for (Map.Entry<Thing, Long> e : occ.entrySet()) {
             Node c = build(e.getKey(), e.getValue(), p2, depth + 1);
@@ -685,7 +692,7 @@ public class Solver {
             c.any = any.get(e.getKey());
             c.any.remove(c.thing);
             n.children.add(c);
-            n.per.add(c.keep ? 0L : e.getValue() / n.crafts);
+            n.per.add(c.keep ? 0L : lasts.containsKey(e.getKey()) ? lasts.get(e.getKey()) : (Long) (e.getValue() / n.crafts));
         }
         return n;
     }
@@ -731,7 +738,7 @@ public class Solver {
             n.crafts = crafts(n.count, n.yield);
             for (int i = 0; i < n.children.size(); i++) {
                 Node c = n.children.get(i);
-                long per = n.per.get(i), a = per == 0 ? 1 : n.crafts * per;
+                long per = n.per.get(i), a = per == 0 ? 1 : per < 0 ? Math.ceilDiv(n.crafts, -per) : n.crafts * per;
                 n.amounts.add(a);
                 c.count = per == 0 ? Math.max(1, c.count) : c.count + a;
                 c.depth = Math.max(c.depth, n.depth + 1);
@@ -775,7 +782,7 @@ public class Solver {
             case "create:milling" -> "create:millstone";
             case "create:cutting" -> "create:mechanical_saw";
             case "create:splashing", "create:haunting" -> "create:encased_fan";
-            case "create:deploying", "create:item_application", "create:sequenced_assembly" -> "create:deployer";
+            case "create:deploying", "create:item_application", "create:sequenced_assembly", "create:sandpaper_polishing" -> "create:deployer";
             case "create:filling" -> "create:spout";
             case "create:emptying" -> "create:item_drain";
             case "create:mechanical_crafting" -> "create:mechanical_crafter";
@@ -783,7 +790,6 @@ public class Solver {
             case "linewright:sin_forma" -> "create:mechanical_mixer";
             case "linewright:compactar" -> "create:mechanical_press";
             case "linewright:ventilador_lava", "linewright:ventilador_fuego" -> "create:encased_fan";
-            case "create:sandpaper_polishing" -> "create:sand_paper";
             case "minecraft:smelting" -> "minecraft:furnace";
             case "minecraft:blasting" -> "minecraft:blast_furnace";
             case "minecraft:smoking" -> "minecraft:smoker";

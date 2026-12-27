@@ -19,7 +19,7 @@ import java.util.*;
 final class Medidas extends Cajon {
     /** Un color por paso; se repiten si hay muchos, y el numero dice cual es. */
     private static final int[] INKS = {0xFFC8643C, 0xFF2F7F8F, 0xFF7A9A3A, 0xFF8A5AA8, 0xFFD09A2C, 0xFF3F6FB0, 0xFFB0486A, 0xFF4E8F62};
-    private final EditBox[] boxes = new EditBox[3];
+    private final EditBox[] boxes = new EditBox[4];
     private Font boxFont;
     private PlanSpec spec;
     private Solver solver;
@@ -44,7 +44,7 @@ final class Medidas extends Cajon {
     @Override int icon() { return Ui.SPACE; }
     @Override Component title() { return t("espacio_titulo"); }
     @Override Component sub() { return t("espacio_sub"); }
-    @Override Component note() { return t(d != null && d.belts() ? "espacio_nota_bandas" : "espacio_nota"); }
+    @Override Component note() { return t(d != null && d.wheels() > 0 ? "espacio_nota_ruedas" : d != null && d.belts() ? "espacio_nota_bandas" : "espacio_nota"); }
 
     @Override float body(GuiGraphics g, float y, float pt) {
         refresh();
@@ -62,6 +62,19 @@ final class Medidas extends Cajon {
             Ui.fit(g, f, k, x + 8 + two * i + (two - kw) / 2, y + 5, (int) two - 8, now ? Theme.TEXT : Theme.MUTED);
         }
         y += 23;
+        if (p.style() > 0) {
+            // La fuente de giro y los pedidos: con esto la linea trabaja sola
+            float half = (w - 18) / 2f;
+            Ui.fit(g, f, s("fuente"), x + 8, y, (int) half - 5, Theme.MUTED);
+            boolean o = zone(x + 8, y + 11, half - 5, 18, () -> p.source = !p.source);
+            Ui.box(g, x + 8, y + 11, half - 5, 18, 1, 1, p.source || o ? Theme.COPPER : Theme.EDGE, p.source ? Theme.PICKED : Theme.FIELD);
+            Ui.icon(g, p.source ? Ui.CHECK : Ui.BOLT, x + 13, y + 15, 10, p.source ? Theme.OK : Theme.MUTED);
+            Ui.fit(g, f, s(p.source ? "fuente_ruedas" : "fuente_no"), x + 27, y + 16, (int) half - 27, p.source ? Theme.TEXT : Theme.MUTED);
+            if (o) p.tip = List.of(t("fuente_ayuda"));
+            input(g, 3, x + 8 + half, y, half, pt);
+            if (over(x + 8 + half, y + 11, half, 18)) p.tip = List.of(t("mantener_ayuda"));
+            y += 34;
+        }
         if (d.parts().isEmpty()) return text(g, t("fantasma_nada"), y, Theme.MUTED);
 
         Ui.box(g, x + 8, y, w - 18, 34, 1, 1, d.fits() ? Theme.EDGE : Theme.WARN, Theme.FIELD);
@@ -69,11 +82,13 @@ final class Medidas extends Cajon {
         Ui.icon(g, d.fits() ? Ui.CHECK : Ui.CLOSE, x + 13, y + 5, 10, d.fits() ? Theme.OK : Theme.WARN);
         String size = z.getX() + " × " + z.getZ() + " × " + z.getY();
         Ui.fit(g, f, d.fits() ? s("espacio_ocupa", size) : s("espacio_no_cabe", size), x + 28, y + 6, w - 48, d.fits() ? Theme.TEXT : Theme.WARN);
-        String more = s("espacio_puntas", d.gears().ends().size());
+        String more = d.wheels() > 0 && d.gears().ends().isEmpty() ? s("espacio_sin_puntas") : s("espacio_puntas", d.gears().ends().size());
         if (d.floors().size() > 1) more = s("espacio_pisos", d.floors().size()) + "  ·  " + more;
         Ui.fit(g, f, more, x + 28, y + 19, w - 48, Theme.MUTED);
         y += 39;
         if (spec.mini() && d.belts()) y = text(g, makes(spec, d), y, Theme.TEXT) + 3;
+        if (d.wheels() != 0) y = text(g, d.wheels() > 0 ? t("ruedas", d.wheels()) : t("ruedas_no"), y, d.wheels() > 0 ? Theme.TEXT : Theme.WARN) + 3;
+        if (spec.keep() > 0 && d.belts()) y = text(g, d.keep() > 0 ? t("mantiene", d.keep(), d.keep() - Math.max(1, d.keep() / 4)) : t("mantiene_no"), y, d.keep() > 0 ? Theme.TEXT : Theme.WARN) + 3;
         if (d.cut()) y = text(g, t("espacio_corta", Traza.MAX), y, Theme.WARN) + 3;
         if (spec.belts() && !d.belts()) y = text(g, t("espacio_sin_bandas"), y, Theme.WARN) + 3;
         if (!d.hand().isEmpty()) y = text(g, t("espacio_mano", Fantasma.names(d.hand())), y, Theme.WARN) + 3;
@@ -98,8 +113,8 @@ final class Medidas extends Cajon {
     /** 0 = maquina, 1 = lleva material, 2 = lleva giro. */
     private static int way(net.minecraft.world.level.block.state.BlockState s) {
         return switch (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()) {
-            case "shaft", "cogwheel", "gearbox" -> 2;
-            case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass", "brass_funnel", "item_vault", "stockpile_switch" -> 1;
+            case "shaft", "cogwheel", "large_cogwheel", "gearbox", "clutch" -> 2;
+            case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass", "brass_funnel", "item_vault", "stockpile_switch", "redstone_link", "stone_bricks" -> 1;
             default -> 0;
         };
     }
@@ -168,20 +183,21 @@ final class Medidas extends Cajon {
         Ui.fit(g, f, s(key), bx + 19, y + 6, (int) bw - 23, Theme.TEXT);
     }
 
-    private int side(int i) { Espacio e = p.space(); return i == 0 ? e.wide() : i == 1 ? e.deep() : e.high(); }
+    private int side(int i) { Espacio e = p.space(); return i == 0 ? e.wide() : i == 1 ? e.deep() : i == 2 ? e.high() : p.keep; }
     /** Cuadro de una medida; vacio es sin limite. Un clic lo selecciona completo. */
     private void input(GuiGraphics g, int i, float bx, float y, float bw, float pt) {
-        String name = s(i == 0 ? "espacio_ancho" : i == 1 ? "espacio_largo" : "espacio_alto");
+        String name = s(i == 0 ? "espacio_ancho" : i == 1 ? "espacio_largo" : i == 2 ? "espacio_alto" : "mantener");
         if (boxFont != f) { boxFont = f; Arrays.fill(boxes, null); }
         if (boxes[i] == null) {
             EditBox b = boxes[i] = new EditBox(f, 0, 0, (int) bw - 10, 10, Component.literal(name));
             b.setBordered(false);
-            b.setMaxLength(3);
+            b.setMaxLength(i == 3 ? 6 : 3);
             b.setTextColor(Theme.TEXT);
-            b.setFilter(v -> v.matches("[0-9]{0,3}") && (v.isEmpty() || Integer.parseInt(v) <= Espacio.MAX));
+            b.setFilter(v -> i == 3 ? v.matches("[0-9]{0,6}") : v.matches("[0-9]{0,3}") && (v.isEmpty() || Integer.parseInt(v) <= Espacio.MAX));
             b.setValue(side(i) == 0 ? "" : String.valueOf(side(i)));
             b.setResponder(v -> {
                 int n = v.isEmpty() ? 0 : Integer.parseInt(v);
+                if (i == 3) { p.keep = n; return; }
                 Espacio e = p.space();
                 p.space(new Espacio(i == 0 ? n : e.wide(), i == 1 ? n : e.deep(), i == 2 ? n : e.high()).sanitized());
             });
@@ -190,7 +206,7 @@ final class Medidas extends Cajon {
         Ui.fit(g, f, name, bx, y, (int) bw, Theme.MUTED);
         boolean o = zone(bx, y + 11, bw, 18, () -> { p.setFocused(b); b.moveCursorToEnd(false); b.setHighlightPos(0); });
         Ui.box(g, bx, y + 11, bw, 18, 1, 1, o || b.isFocused() ? Theme.COPPER : Theme.EDGE, Theme.FIELD);
-        if (b.getValue().isEmpty() && !b.isFocused()) Ui.fit(g, f, s("espacio_libre"), bx + 5, y + 16, (int) bw - 10, Theme.MUTED);
+        if (b.getValue().isEmpty() && !b.isFocused()) Ui.fit(g, f, s(i == 3 ? "mantener_no" : "espacio_libre"), bx + 5, y + 16, (int) bw - 10, Theme.MUTED);
         b.setX(Math.round(bx) + 5);
         b.setY(Math.round(y) + 16);
         b.render(g, 0, 0, pt);

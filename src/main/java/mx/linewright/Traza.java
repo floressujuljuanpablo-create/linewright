@@ -34,8 +34,12 @@ public final class Traza {
     /** Con bandas ademas: data = lo que llevan por dentro los bloques (filtros, largo de cada banda); hand = pasos que se conectan a mano; share = que parte de lo pedido alcanza a hacer (la version mini va mas lento).
      *  gears = ejes que lleva cada grupo; size = lo que ocupa todo, con sus ejes; floors = altura en que empieza cada piso; fits = false si no se pudo acomodar en el espacio pedido. */
     public record Dibujo(List<Pieza> parts, List<Paso> steps, boolean cut, Giro.Red gears, BlockPos size, List<Integer> floors, boolean fits,
-                         Map<BlockPos, CompoundTag> data, List<Barril> barrels, List<Thing> hand, double share) {
-        Dibujo(List<Pieza> parts, List<Paso> steps, boolean cut, Giro.Red gears, BlockPos size, List<Integer> floors, boolean fits) { this(parts, steps, cut, gears, size, floors, fits, Map.of(), List.of(), List.of(), 1); }
+                         Map<BlockPos, CompoundTag> data, List<Barril> barrels, List<Thing> hand, double share, Fuente.Puesto extra) {
+        Dibujo(List<Pieza> parts, List<Paso> steps, boolean cut, Giro.Red gears, BlockPos size, List<Integer> floors, boolean fits) { this(parts, steps, cut, gears, size, floors, fits, Map.of(), List.of(), List.of(), 1, Fuente.Puesto.NADA); }
+        /** Ruedas hidraulicas puestas; -1 si se pidieron y harian falta demasiadas. */
+        public int wheels() { return extra.wheels(); }
+        /** Piezas que se mantienen en el barril del resultado; 0 si nunca para. */
+        public int keep() { return extra.keep(); }
         /** Con las bandas puestas. */
         public boolean belts() { return !barrels.isEmpty(); }
         /** En torre, alrededor de un almacen por piso. */
@@ -98,13 +102,13 @@ public final class Traza {
         index.forEach((n, to) -> { for (Solver.Node c : n.children) { Integer from = index.get(c); if (from != null && !from.equals(to)) links.add(new int[]{from, to}); } });
         links.sort(Comparator.<int[]>comparingInt(l -> l[0]).thenComparingInt(l -> l[1]));
         Espacio space = spec.space().sanitized();
-        Dibujo d = spec.belts() && !steps.isEmpty() ? Bandas.de(steps, space, cut, spec.minutes(), spec.mini()) : null;
+        Dibujo d = spec.belts() && !steps.isEmpty() ? Bandas.de(steps, space, cut, spec) : null;
         if (d == null) return Acomodo.de(steps, links, space, cut);
         // Si lo ultimo se hace a mano sin maquina, lo que sale de la linea es para ese paso y no el resultado
         Thing goal = nodes.get(0).thing;
         if (d.barrels.stream().noneMatch(b -> b.use.equals("end") && !b.thing.equals(goal))) return d;
         return new Dibujo(d.parts, d.steps, d.cut, d.gears, d.size, d.floors, d.fits, d.data,
-                d.barrels.stream().map(b -> b.use.equals("end") && !b.thing.equals(goal) ? new Barril(b.pos, b.thing, "hand") : b).toList(), d.hand, d.share);
+                d.barrels.stream().map(b -> b.use.equals("end") && !b.thing.equals(goal) ? new Barril(b.pos, b.thing, "hand") : b).toList(), d.hand, d.share, d.extra);
     }
 
     /** many = cuantas veces se repite; wide = lo que ocupa cada una a lo ancho. */
@@ -172,6 +176,6 @@ public final class Traza {
         d.data.forEach((p, t) -> data.put(p.rotate(r).offset(at), t));
         return new Dibujo(d.parts.stream().map(p -> new Pieza(p.pos.rotate(r).offset(at), p.state.rotate(r), p.icon, p.step)).toList(),
                 d.steps.stream().map(s -> new Paso(s.thing, s.count, s.sign.rotate(r).offset(at))).toList(), d.cut, d.gears, d.size, d.floors, d.fits, data,
-                d.barrels.stream().map(b -> new Barril(b.pos.rotate(r).offset(at), b.thing, b.use)).toList(), d.hand, d.share);
+                d.barrels.stream().map(b -> new Barril(b.pos.rotate(r).offset(at), b.thing, b.use)).toList(), d.hand, d.share, d.extra);
     }
 }

@@ -85,7 +85,7 @@ final class Fantasma {
             placing = false;
             back = null;
             save();
-            mc.gui.setOverlayMessage(Component.translatable(base.belts() ? "linewright.fantasma.fija_bandas" : "linewright.fantasma.fija"), false);
+            mc.gui.setOverlayMessage(Component.translatable(base.wheels() > 0 ? "linewright.fantasma.fija_ruedas" : base.belts() ? "linewright.fantasma.fija_bandas" : "linewright.fantasma.fija"), false);
         } else if (!fix) { if (back == null) stop(); else { back.run(); back = null; } }
     }
     private static BlockPos aim() {
@@ -242,6 +242,7 @@ final class Fantasma {
     private static Component filter(CompoundTag t) {
         if (t != null && t.contains("InteractionPoints")) return Component.translatable("linewright.fantasma.brazo");
         if (t != null && t.getBoolean("Cover")) return Component.translatable("linewright.fantasma.tapa");
+        if (t != null && t.contains("FrequencyFirst")) return Component.translatable("linewright.fantasma.enlace", item(t.getCompound("FrequencyFirst")), item(t.getCompound("FrequencyLast")));
         if (t != null && t.contains("ConnectedInput")) return Component.translatable("linewright.fantasma.llave");
         if (t == null || !t.contains("Filter")) return null;
         CompoundTag f = t.getCompound("Filter");

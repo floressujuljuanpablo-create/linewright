@@ -140,17 +140,20 @@ public class PlannerScreen extends Screen {
         Item it = BuiltInRegistries.ITEM.get(p.target());
         target = it == Items.AIR ? null : it;
         qty = p.qty(); name = p.name(); minutes = p.minutes(); rpm = p.rpm(); manual = p.manual();
-        choices.clear(); choices.putAll(p.choices()); space = p.space(); belts = p.belts(); mini = p.mini();
+        choices.clear(); choices.putAll(p.choices()); space = p.space(); belts = p.belts(); mini = p.mini(); source = p.source(); keep = p.keep();
         fitted = false; detail = null; menu = 0;
         built = p;
     }
-    PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices), space, belts, mini); }
+    PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices), space, belts, mini, source, keep); }
     /** Lo mas que puede ocupar la linea construida. */
     private Espacio space = Espacio.FREE;
     Espacio space() { return space; }
     void space(Espacio e) { space = e; }
     /** Con bandas entre las maquinas, o solo las maquinas. */
     private boolean belts, mini;
+    /** Con sus ruedas hidraulicas, y cuantas piezas mantener (0 = no parar). */
+    boolean source;
+    int keep;
     /** 0 = solo las maquinas, 1 = con bandas, 2 = mini: con bandas y una sola maquina por paso. */
     int style() { return mini ? 2 : belts ? 1 : 0; }
     void style(int v) { boolean was = mini; belts = v > 0; mini = v == 2; if (was != mini) recompute(); }
@@ -197,7 +200,7 @@ public class PlannerScreen extends Screen {
         return null;
     }
 
-    private void fresh() { index = -1; target = null; name = ""; qty = 64; minutes = 10; rpm = 128; manual = false; space = Espacio.FREE; belts = mini = false; choices.clear(); detail = null; fill(); setFocused(search); }
+    private void fresh() { index = -1; target = null; name = ""; qty = 64; minutes = 10; rpm = 128; manual = false; space = Espacio.FREE; belts = mini = source = false; keep = 0; choices.clear(); detail = null; fill(); setFocused(search); }
     private void open(int i) { index = i; load(data().plans().get(i)); fill(); }
     private void fill() {
         search.setValue(target == null ? "" : new ItemStack(target).getHoverName().getString());

@@ -24,11 +24,10 @@ public final class Ritmo {
             case "create:crushing" -> (duration > 0 ? duration : 100) / Mth.clamp(rpm * 4 / 50f / 6f, 0.25, 20) / 64;     // de 64 en 64
             case "create:cutting" -> ((duration > 0 ? duration : 50) + 20) / (double) Mth.clamp(rpm / 24f, 1, 128) + 2;     // de una en una
             case "minecraft:stonecutting" -> Solver.sawsStone() ? ticks(ResourceLocation.parse("create:cutting"), rpm, 50, slots) : 0;
-            case "create:deploying", "create:item_application" -> 2500.0 / Mth.clamp(rpm * 2, 8, 512);
+            case "create:deploying", "create:item_application", "create:sandpaper_polishing" -> 2500.0 / Mth.clamp(rpm * 2, 8, 512);
             case "create:filling", "create:emptying" -> 26;
             case "linewright:ventilador_lava", "linewright:ventilador_fuego", "create:splashing", "create:haunting" -> 150 * 4 / 64.0;   // 64 a la vez
             case "linewright:crafter", "create:mechanical_crafting" -> (slots + 1) * 1000.0 / Mth.clamp(rpm, 4, 250);
-            case "create:sandpaper_polishing" -> 32;
             case "minecraft:crafting", "minecraft:smithing", "minecraft:smithing_transform", "farmersdelight:cutting",
                  "linewright:agua", "linewright:blaze", "linewright:calor", "linewright:servir", "ae2:transform", "ae2:transform_explosion" -> 0;
             default -> stage.getPath().endsWith("_blowing") || Solver.machineFor(stage).toString().equals("create:encased_fan") ? 150 * 4 / 64.0 : duration > 0 ? duration : 100;

@@ -50,6 +50,8 @@ final class Esquema {
         tell("guardado", name);
         BlockPos z = d.size();
         tell(d.fits() ? "ocupa" : "no_cabe", z.getX() + " × " + z.getZ() + " × " + z.getY(), p.space().text());
+        if (d.wheels() != 0) tell(d.wheels() > 0 ? "ruedas" : "ruedas_no", d.wheels());
+        if (p.keep() > 0 && d.belts()) tell(d.keep() > 0 ? "mantiene" : "mantiene_no", d.keep());
         if (!r.ends().isEmpty()) tell(d.belts() ? "puntas_bandas" : "puntas", r.ends().size());
         if (!r.idle().isEmpty()) {
             MutableComponent l = Component.empty();

@@ -168,7 +168,9 @@ final class Bandas {
 
     // ---------- que se conecta ----------
 
-    static Traza.Dibujo de(List<Acomodo.Etapas> l, Espacio e, boolean cut, int minutes, boolean mini) {
+    static Traza.Dibujo de(List<Acomodo.Etapas> l, Espacio e, boolean cut, PlanSpec spec) {
+        final int minutes = spec.minutes();
+        final boolean mini = spec.mini();
         List<Step> steps = new ArrayList<>();
         Map<Solver.Node, Step> of = new IdentityHashMap<>();
         for (Acomodo.Etapas x : l) { Step s = new Step(); s.node = x.node(); s.all = x.stages(); of.put(x.node(), s); steps.add(s); }
@@ -189,7 +191,7 @@ final class Bandas {
             final List<Step> all = steps;
             java.util.function.Supplier<Bandas> fresh = () -> { Bandas b = new Bandas(all, wet, true); b.hub = true; b.share = part; b.nets(of, minutes); return b; };
             if (Nucleo.knows(fresh.get())) best = Nucleo.best(fresh, e);
-            if (best != null) return best.draw(cut, best.fits);
+            if (best != null) return best.finish(cut, best.fits, spec, e);
         }
         for (int way = wet ? 0 : 1; way < 2 && best == null; way++) for (int edge : EDGES) {
             // La mini se queda con el primer ancho que se pueda
@@ -204,7 +206,7 @@ final class Bandas {
             double c = z.getX() * z.getZ() + 0.5 * Math.max(z.getX(), z.getZ()) * Math.max(z.getX(), z.getZ());
             if (best == null || ok && !fits || ok == fits && c < cost) { best = b; fits = ok; cost = c; }
         }
-        return best == null ? null : best.draw(cut, fits);
+        return best == null ? null : best.finish(cut, fits, spec, e);
     }
 
     /** Cada paso despues de los que le dan material. Si hay un ciclo, se rompe por el primero. */
@@ -815,6 +817,18 @@ final class Bandas {
     }
     BlockPos size() { int[] b = box(); return new BlockPos(b[3] - b[0] + 1, b[4] + 1, b[5] - b[2] + 1); }
 
+    private Fuente.Puesto extra = Fuente.Puesto.NADA;
+    /** Con la fuente de giro y los pedidos, si se quieren. Ya con ellos puede dejar de caber. */
+    private Traza.Dibujo finish(boolean cut, boolean fits, PlanSpec spec, Espacio e) {
+        extra = Fuente.de(this, spec);
+        if (clash != null) com.mojang.logging.LogUtils.getLogger().warn("Linewright: power source overlaps: {}", clash);
+        BlockPos z = size();
+        return draw(cut, fits && (e.wide() == 0 || z.getX() <= e.wide()) && (e.deep() == 0 || z.getZ() <= e.deep()) && (e.high() == 0 || z.getY() <= e.high()));
+    }
+    boolean tower() { return hub; }
+    Collection<Traza.Pieza> pieces() { return put.values(); }
+    void take(BlockPos p) { put.remove(p); data.remove(p); }
+
     private Traza.Dibujo draw(boolean cut, boolean fits) {
         int[] b = box();
         BlockPos z = size(), by = new BlockPos(z.getX() / 2 - b[3], 0, -b[2]);
@@ -835,6 +849,6 @@ final class Bandas {
         List<Thing> hand = new ArrayList<>();
         for (Step s : steps) if (s.kind == Kind.HAND) hand.add(s.node.thing);
         return new Traza.Dibujo(parts, List.of(signs), cut, new Giro.Red(Map.of(), e, idle), z, floors, fits, d,
-                barrels.stream().map(q -> new Traza.Barril(q.pos().offset(by), q.thing(), q.use())).toList(), hand, share);
+                barrels.stream().map(q -> new Traza.Barril(q.pos().offset(by), q.thing(), q.use())).toList(), hand, share, extra);
     }
 }

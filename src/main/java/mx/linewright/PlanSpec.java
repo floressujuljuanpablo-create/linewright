@@ -7,9 +7,9 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Lo que se eligio para armar un plano: con esto se vuelve a calcular igual. */
-public record PlanSpec(ResourceLocation target, int qty, String name, int minutes, int rpm, boolean manual, Map<String, String> choices, Espacio space, boolean belts, boolean mini) {
-    public PlanSpec(ResourceLocation target, int qty, String name, int minutes, int rpm, boolean manual, Map<String, String> choices) { this(target, qty, name, minutes, rpm, manual, choices, Espacio.FREE, false, false); }
+/** Lo que se eligio para armar un plano: con esto se vuelve a calcular igual. source = con su fuente de giro; keep = piezas a mantener en el barril del resultado, 0 para que nunca pare. */
+public record PlanSpec(ResourceLocation target, int qty, String name, int minutes, int rpm, boolean manual, Map<String, String> choices, Espacio space, boolean belts, boolean mini, boolean source, int keep) {
+    public PlanSpec(ResourceLocation target, int qty, String name, int minutes, int rpm, boolean manual, Map<String, String> choices) { this(target, qty, name, minutes, rpm, manual, choices, Espacio.FREE, false, false, false, 0); }
     public static final int MAX_NAME = 40, MAX_CHOICES = 200;
     public static final Codec<PlanSpec> CODEC = RecordCodecBuilder.create(i -> i.group(
             ResourceLocation.CODEC.fieldOf("target").forGetter(PlanSpec::target),
@@ -21,7 +21,9 @@ public record PlanSpec(ResourceLocation target, int qty, String name, int minute
             Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("choices", Map.of()).forGetter(PlanSpec::choices),
             Espacio.CODEC.optionalFieldOf("space", Espacio.FREE).forGetter(PlanSpec::space),
             Codec.BOOL.optionalFieldOf("belts", false).forGetter(PlanSpec::belts),
-            Codec.BOOL.optionalFieldOf("mini", false).forGetter(PlanSpec::mini)
+            Codec.BOOL.optionalFieldOf("mini", false).forGetter(PlanSpec::mini),
+            Codec.BOOL.optionalFieldOf("source", false).forGetter(PlanSpec::source),
+            Codec.INT.optionalFieldOf("keep", 0).forGetter(PlanSpec::keep)
     ).apply(i, PlanSpec::new));
 
     /** Letras que ocupa lo elegido. */
@@ -34,6 +36,6 @@ public record PlanSpec(ResourceLocation target, int qty, String name, int minute
             if (e.getKey().length() <= 200 && e.getValue().length() <= 200) c.put(e.getKey(), e.getValue());
         }
         return new PlanSpec(target, Math.max(1, Math.min(qty, 1_000_000)), name.length() > MAX_NAME ? name.substring(0, MAX_NAME) : name,
-                Math.max(1, Math.min(minutes, 1440)), Math.max(1, Math.min(rpm, 256)), manual, c, space.sanitized(), belts, belts && mini);
+                Math.max(1, Math.min(minutes, 1440)), Math.max(1, Math.min(rpm, 256)), manual, c, space.sanitized(), belts, belts && mini, belts && source, belts ? Math.max(0, Math.min(keep, 1_000_000)) : 0);
     }
 }
