@@ -9,6 +9,7 @@
 - **Expand an engine you have.** Mark it, write how much it must hold in total and get only what is missing.
 - **An engine room.** Engines can have a floor, walls and a roof, like the lines.
 - With the tube in your hand, the corner says how much stress a marked factory uses and how much it can hold.
+- Works with 1.8.0 on the other side. Engines are saved like any other line, but 1.8.0 shows them as a line that makes that part.
 
 ## 1.8.0
 

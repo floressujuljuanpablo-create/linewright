@@ -44,7 +44,7 @@ Click the SU figure to see what can move the line: how many water wheels, large 
 
 ### Build an engine
 
-![An engine made to order](docs/engine.png)
+![The four types of engine, built](docs/engine.png)
 
 Need more stress and not a line? Press **Build an engine**, write the SU it must hold and pick its speed and what drives it:
 
