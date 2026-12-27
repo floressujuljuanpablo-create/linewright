@@ -56,6 +56,17 @@ final class Fantasma {
     static boolean placing() { return placing; }
     /** El plano de la que esta puesta, tal como quedo acomodada; null si no hay. */
     static PlanSpec plan() { load(); return at == null ? null : spec; }
+    static GlobalPos where() { return at; }
+    static Direction look() { return look; }
+    /** Como va la que esta puesta; null si no hay o es de otra dimension. */
+    static Guia.Estado state() { Traza.Dibujo d = placing ? null : current(); return d == null ? null : Guia.look(d); }
+    /** La fabrica de todos pasa a ser la que se ve aqui. */
+    static void adopt(PlanSpec s, GlobalPos g, Direction k) {
+        load();
+        if (!placing && s.equals(spec) && g.equals(at) && k == look) return;
+        spec = s; at = g; look = k; base = shown = null; placing = false; back = null;
+        save();
+    }
 
     /** Empieza a colocar el plano; devuelve false si no tiene ninguna maquina que poner. */
     static boolean start(PlanSpec p) {
@@ -70,7 +81,7 @@ final class Fantasma {
         placing = true;
         return true;
     }
-    static void stop() { back = null; spec = null; at = null; base = shown = null; placing = false; save(); }
+    static void stop() { if (at != null || back != null) Equipo.left(); back = null; spec = null; at = null; base = shown = null; placing = false; save(); }
     /** Al salir del mundo: se olvida de la pantalla, pero queda guardada. */
     static void leave() { back = null; held = null; spec = null; at = null; base = shown = null; placing = false; loaded = false; }
     /** Cambiaron las recetas: se vuelve a trazar. */
@@ -102,10 +113,12 @@ final class Fantasma {
             placing = false;
             back = null;
             save();
+            Equipo.left();
             Motor m = Motor.de(spec);
             if (m == null && base.wheels() > 0 && base.engine() != Motor.Tipo.WHEELS) mc.gui.getChat().addMessage(Medidas.engine(base).copy().withStyle(net.minecraft.ChatFormatting.GRAY));
             if (m != null) mc.gui.getChat().addMessage(Component.translatable("linewright.motor.arranca_" + m.type().key()).withStyle(net.minecraft.ChatFormatting.GRAY));
             mc.gui.setOverlayMessage(Component.translatable(m != null ? "linewright.fantasma.fija_motor" : base.wheels() > 0 && base.engine() == Motor.Tipo.WHEELS ? "linewright.fantasma.fija_ruedas" : base.belts() ? "linewright.fantasma.fija_bandas" : "linewright.fantasma.fija"), false);
+            if (Equipo.company()) mc.gui.getChat().addMessage(Component.translatable("linewright.equipo.oferta").withStyle(net.minecraft.ChatFormatting.GRAY).append(" ").append(Component.translatable("linewright.equipo.oferta_si").withStyle(s -> s.withColor(net.minecraft.ChatFormatting.GOLD).withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/linewright obra")))));
         } else if (!fix) { if (back == null) stop(); else { back.run(); back = null; } }
     }
     private static BlockPos aim() {
@@ -177,6 +190,7 @@ final class Fantasma {
             if (p.step() >= 0) left[p.step()]++;
             if (steps && guide.stage()[i] != guide.now()) continue;
             if (p.pos().distToCenterSqr(c) > FAR * FAR || p.pos().getCenter().subtract(c).dot(ahead) < -1.5) continue;
+            tint = guide != null && guide.team().other(i) ? Equipo.color(guide.team().who()[i]) : 0;
             ps.pushPose();
             ps.translate(p.pos().getX() - c.x, p.pos().getY() - c.y, p.pos().getZ() - c.z);
             // Un poco mas chica: no parpadea contra los bloques de al lado
@@ -206,7 +220,9 @@ final class Fantasma {
             }
             ps.popPose();
         }
+        tint = 0;
         buf.endBatch(glass);
+        if (guide != null && guide.ready()) Equipo.ready();
         var lines = buf.getBuffer(RenderType.lines());
         if (guide != null) guide.bad().forEach((p, m) -> {
             if (p.distToCenterSqr(c) > FAR * FAR) return;
@@ -313,6 +329,7 @@ final class Fantasma {
             for (var e : guide.need().subList(0, Math.min(6, guide.need().size()))) need.append(need.getSiblings().isEmpty() ? "" : ", ").append(e.getValue() + " × ").append(e.getKey());
             if (guide.need().size() > 6) need.append(", …");
             if (!guide.need().isEmpty()) l.add(Map.entry(Component.translatable("linewright.guia.faltan", need), Theme.MUTED));
+            Equipo.lines(guide, l);
         }
         long set = guide.bad().values().stream().filter(m -> m == Guia.Mal.AJUSTE).count(), wrong = guide.bad().size() - set;
         if (wrong > 0) l.add(Map.entry(Component.translatable("linewright.guia.mal", wrong), Theme.WARN));
@@ -357,10 +374,14 @@ final class Fantasma {
     }
     private static Component item(CompoundTag t) { return PlanData.stackOf(net.minecraft.resources.ResourceLocation.parse(t.getString("id"))).getHoverName(); }
 
+    /** Color de quien construye esa pieza, cuando le toca a otro; 0 si no. */
+    private static int tint;
     /** Vuelve transparente lo que se dibuje. */
     private record Glass(VertexConsumer to) implements VertexConsumer {
         @Override public VertexConsumer addVertex(float x, float y, float z) { to.addVertex(x, y, z); return this; }
-        @Override public VertexConsumer setColor(int r, int g, int b, int a) { to.setColor(r * 9 / 10, g, Math.min(255, b + 20), a * 7 / 10); return this; }
+        @Override public VertexConsumer setColor(int r, int g, int b, int a) {
+            if (tint != 0) { to.setColor((r + (tint >> 16 & 255) * 2) / 3, (g + (tint >> 8 & 255) * 2) / 3, (b + (tint & 255) * 2) / 3, a * 3 / 10); return this; }
+            to.setColor(r * 9 / 10, g, Math.min(255, b + 20), a * 7 / 10); return this; }
         @Override public VertexConsumer setUv(float u, float v) { to.setUv(u, v); return this; }
         @Override public VertexConsumer setUv1(int u, int v) { to.setUv1(u, v); return this; }
         @Override public VertexConsumer setUv2(int u, int v) { to.setUv2(u, v); return this; }

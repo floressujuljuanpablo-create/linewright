@@ -60,7 +60,11 @@ def space(p):
     p.re(18,8,56,46,2,5)
     p.ln([(6,8),(6,46)],4); p.ln([(2,8),(10,8)],4); p.ln([(2,46),(10,46)],4)
     p.ln([(18,58),(56,58)],4); p.ln([(18,54),(18,62)],4); p.ln([(56,54),(56,62)],4)
-L=[search,clock,gauge,save,share,trash,load,plus,sheet,bolt,pencil,center,expand,compact,tools,mountain,spare,check,close,book,reset,minus,hand,lista,copy,paste,chest,plan,ghost,space]
+def team(p):
+    p.ci(22,20,10); p.po([(4,54),(6,40),(14,33),(30,33),(38,40),(40,54)])
+    p.ci(45,24,8); p.po([(45,54),(44,38),(40,35),(51,35),(58,41),(60,54)])
+def tree(p): p.po([(32,3),(52,28),(43,28),(56,46),(8,46),(21,28),(12,28)]); p.re(27,46,37,61,1)
+L=[search,clock,gauge,save,share,trash,load,plus,sheet,bolt,pencil,center,expand,compact,tools,mountain,spare,check,close,book,reset,minus,hand,lista,copy,paste,chest,plan,ghost,space,team,tree]
 out=Image.new("RGBA",(512,256),(255,255,255,0))
 for i,f in enumerate(L):
     a=cell(f); c=Image.new("RGBA",(64,64),(255,255,255,255)); c.putalpha(a); out.paste(c,((i%8)*64,(i//8)*64))

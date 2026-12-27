@@ -80,6 +80,8 @@ public class Linewright {
         o.playToClient(LecturaPayload.Respuesta.TYPE, LecturaPayload.Respuesta.STREAM_CODEC, LecturaPayload.Respuesta::handle);
         o.playToClient(FabricaPayload.TYPE, FabricaPayload.STREAM_CODEC, FabricaPayload::handle);
         o.playToClient(mx.linewright.net.FuerzaPayload.TYPE, mx.linewright.net.FuerzaPayload.STREAM_CODEC, mx.linewright.net.FuerzaPayload::handle);
+        o.playToServer(mx.linewright.net.ObraPayload.TYPE, mx.linewright.net.ObraPayload.STREAM_CODEC, mx.linewright.net.ObraPayload::handle);
+        o.playToClient(mx.linewright.net.ObraPayload.Lista.TYPE, mx.linewright.net.ObraPayload.Lista.STREAM_CODEC, mx.linewright.net.ObraPayload.Lista::handle);
         o.playToClient(AvisoPayload.TYPE, AvisoPayload.STREAM_CODEC, AvisoPayload::handle);
     }
 }

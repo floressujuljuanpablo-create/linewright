@@ -585,7 +585,8 @@ public class PlannerScreen extends Screen {
         tool(g, x, y + 94, Ui.GHOST, ghost, this::ghost, ghost ? "fantasma_quitar" : "fantasma_ayuda");
         tool(g, x, y + 112, Ui.SHEET, false, this::schematic, "esquema_ayuda");
         tool(g, x, y + 130, Ui.SPACE, !space.free(), () -> { if (target == null) say("elige"); else show(Motor.de(spec()) != null ? new Motores(this) : new Medidas(this)); }, "espacio_ayuda");
-        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 151, 0.85f, Theme.MUTED);
+        tool(g, x, y + 148, Ui.TEAM, Equipo.mine() != null, () -> show(new Equipo(this)), "equipo_ayuda");
+        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 169, 0.85f, Theme.MUTED);
         missed(g);
         g.pose().popPose();
         g.disableScissor();

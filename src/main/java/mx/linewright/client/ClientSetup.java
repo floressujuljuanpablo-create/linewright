@@ -60,9 +60,10 @@ public final class ClientSetup {
                 // El chat se cierra despues de correr la orden
                 Minecraft.getInstance().tell(ClientHooks::openGhost);
                 return 1;
-            })));
+            })).then(net.minecraft.commands.Commands.literal("obra").executes(c -> { Equipo.share(); return 1; })
+                    .then(net.minecraft.commands.Commands.argument("cual", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> { Equipo.join(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "cual")); return 1; }))));
         }
-        @SubscribeEvent public static void out(ClientPlayerNetworkEvent.LoggingOut e) { PlannerScreen.forget(); WallPicture.clear(); Existencias.forget(); Fabricas.forget(); Fantasma.leave(); }
+        @SubscribeEvent public static void out(ClientPlayerNetworkEvent.LoggingOut e) { PlannerScreen.forget(); WallPicture.clear(); Existencias.forget(); Fabricas.forget(); Fantasma.leave(); Equipo.forget(); }
         @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre e) {
             Screen s = e.getScreen();
             if (s instanceof PlannerScreen || !PLAN.isActiveAndMatches(InputConstants.getKey(e.getKeyCode(), e.getScanCode())) || writing(s)) return;

@@ -24,7 +24,7 @@ final class Guia {
     /** OTRO = hay otro bloque; GIRADO = es el bloque pero mira a otro lado; AJUSTE = le falta el filtro, la cantidad o la tapa. */
     enum Mal { OTRO, GIRADO, AJUSTE }
     /** stage = capa de cada pieza, en el orden de parts; now = la que toca, o stages si ya no falta nada; need = lo que falta de esa capa. */
-    record Estado(int[] stage, int stages, int now, int done, int all, boolean fluid, Map<BlockPos, Mal> bad, List<Map.Entry<Component, Integer>> need) {
+    record Estado(int[] stage, int stages, int now, int done, int all, boolean fluid, Map<BlockPos, Mal> bad, List<Map.Entry<Component, Integer>> need, Equipo.Reparto team) {
         boolean ready() { return now >= stages && bad.isEmpty(); }
     }
 
@@ -69,8 +69,9 @@ final class Guia {
         }
         int now = 0;
         while (now < stages && left[now] == 0) now++;
+        Equipo.Reparto team = Equipo.split(d, stage, miss, now);
         Map<String, Map.Entry<Component, Integer>> need = new LinkedHashMap<>();
-        for (int i = 0; i < n; i++) if (miss[i] && stage[i] == now) {
+        for (int i = 0; i < n; i++) if (miss[i] && stage[i] == now && !team.other(i)) {
             Traza.Pieza p = d.parts().get(i);
             if ("upper".equals(value(p.state(), "half"))) continue;       // la puerta es un solo objeto
             // De una banda se pide el conector, no cada bloque
@@ -80,7 +81,7 @@ final class Guia {
         }
         List<Map.Entry<Component, Integer>> l = new ArrayList<>(need.values());
         l.sort(Comparator.comparingInt((Map.Entry<Component, Integer> e) -> e.getValue()).reversed());
-        return new Estado(stage, stages, now, now < stages ? all[now] - left[now] : 0, now < stages ? all[now] : 0, wet && now == stages - 1, bad, l);
+        return new Estado(stage, stages, now, now < stages ? all[now] - left[now] : 0, now < stages ? all[now] : 0, wet && now == stages - 1, bad, l, team);
     }
 
     static Component name(Traza.Pieza p) {
