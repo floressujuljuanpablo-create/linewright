@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- **Belts and pipes.** A switch in the space drawer joins the machines of a line: belts, funnels, chutes, filters, pipes and pumps, in the ghost factory and in the schematic. Each material travels on its own belt, from the barrels in front to the barrel with the result, and a single shaft moves everything.
+- Steps it cannot join yet keep their own barrels, to connect by hand: sequenced assembly, crafting recipes with more than one material or with gaps in their shape, and mixtures of more than two ingredients. It says which ones.
+- The ghost factory says what goes in each barrel and which filter each part needs.
+- Off by default: the machines-only layout is the same as in 1.4.0.
+
 ## 1.4.0
 
 - **Largest size.** Set the width, length and height a line can take. The machines are laid out to fit, on more than one floor if needed, and it says so when they do not.

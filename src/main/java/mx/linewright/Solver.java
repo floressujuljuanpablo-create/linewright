@@ -73,6 +73,7 @@ public class Solver {
         public final Map<ResourceLocation, Integer> need = new LinkedHashMap<>();
         /** Lo que sale de mas, por operacion. */
         private Map<Thing, Double> others = Map.of();
+        public boolean extra() { return !others.isEmpty(); }
         public List<Opcion> options = List.of();
         /** Id de la receta elegida. */
         public String recipe = "";

@@ -38,13 +38,13 @@ final class Medidas extends Cajon {
         if (d != null && t - since < 300) return;
         spec = now;
         solver = PlannerScreen.solver();
-        d = Traza.draw(PlannerScreen.nodes(now), now.space());
+        d = Traza.draw(PlannerScreen.nodes(now), now);
     }
 
     @Override int icon() { return Ui.SPACE; }
     @Override Component title() { return t("espacio_titulo"); }
     @Override Component sub() { return t("espacio_sub"); }
-    @Override Component note() { return t("espacio_nota"); }
+    @Override Component note() { return t(d != null && d.belts() ? "espacio_nota_bandas" : "espacio_nota"); }
 
     @Override float body(GuiGraphics g, float y, float pt) {
         refresh();
@@ -52,6 +52,15 @@ final class Medidas extends Cajon {
         float each = (w - 18) / 3f;
         for (int i = 0; i < 3; i++) input(g, i, x + 8 + each * i, y, each - 5, pt);
         y += 34;
+        float two = (w - 18) / 2f;
+        for (int i = 0; i < 2; i++) {
+            boolean on = i == 1, now = p.belts() == on, o = zone(x + 8 + two * i, y, two, 17, () -> p.belts(on));
+            Ui.box(g, x + 8 + two * i, y, two, 17, 1, 1, now || o ? Theme.COPPER : Theme.EDGE, now ? Theme.PICKED : Theme.FIELD);
+            String k = s(on ? "espacio_bandas" : "espacio_solas");
+            int kw = Math.min(f.width(k), (int) two - 8);
+            Ui.fit(g, f, k, x + 8 + two * i + (two - kw) / 2, y + 5, (int) two - 8, now ? Theme.TEXT : Theme.MUTED);
+        }
+        y += 23;
         if (d.parts().isEmpty()) return text(g, t("fantasma_nada"), y, Theme.MUTED);
 
         Ui.box(g, x + 8, y, w - 18, 34, 1, 1, d.fits() ? Theme.EDGE : Theme.WARN, Theme.FIELD);
@@ -64,6 +73,8 @@ final class Medidas extends Cajon {
         Ui.fit(g, f, more, x + 28, y + 19, w - 48, Theme.MUTED);
         y += 39;
         if (d.cut()) y = text(g, t("espacio_corta", Traza.MAX), y, Theme.WARN) + 3;
+        if (spec.belts() && !d.belts()) y = text(g, t("espacio_sin_bandas"), y, Theme.WARN) + 3;
+        if (!d.hand().isEmpty()) y = text(g, t("espacio_mano", Fantasma.names(d.hand())), y, Theme.WARN) + 3;
 
         float half = (w - 22) / 2f;
         button(g, x + 8, y, half, Ui.GHOST, "espacio_fantasma", p::ghost);
@@ -77,6 +88,14 @@ final class Medidas extends Cajon {
         return y;
     }
 
+    /** 0 = maquina, 1 = lleva material, 2 = lleva giro. */
+    private static int way(net.minecraft.world.level.block.state.BlockState s) {
+        return switch (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()) {
+            case "shaft", "cogwheel", "gearbox" -> 2;
+            case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass" -> 1;
+            default -> 0;
+        };
+    }
     /** El piso visto desde arriba; quien la coloca esta parado abajo del dibujo. */
     private float map(GuiGraphics g, int floor, float y) {
         int low = d.floors().get(floor), top = floor + 1 < d.floors().size() ? d.floors().get(floor + 1) : Integer.MAX_VALUE;
@@ -97,13 +116,29 @@ final class Medidas extends Cajon {
         for (Traza.Pieza q : d.parts()) if (q.pos().getY() >= low && q.pos().getY() < top) seen.merge(new Cell(q.pos().getX(), q.pos().getZ()), q, (a, b) -> a.pos().getY() > b.pos().getY() ? a : b);
         int right = z.getX() / 2;
         for (Cell c : shafts) { float cx = left + (right - c.x) * u, cy = y + h - (c.z + 1) * u; Ui.rect(g, cx + u * 0.3f, cy + u * 0.3f, cx + u * 0.7f, cy + u * 0.7f, Theme.MUTED); }
+        Map<Cell, Traza.Barril> barrels = new HashMap<>();
+        for (Traza.Barril q : d.barrels()) barrels.put(new Cell(q.pos().getX(), q.pos().getZ()), q);
         float[][] mid = new float[d.steps().size()][3];
         for (var e : seen.entrySet()) {
             float cx = left + (right - e.getKey().x) * u, cy = y + h - (e.getKey().z + 1) * u;
             Traza.Pieza q = e.getValue();
             boolean o = over(cx, cy, u, u);
-            int ink = INKS[q.step() % INKS.length];
+            int ink = INKS[q.step() % INKS.length], way = d.belts() ? way(q.state()) : 0;
+            Traza.Barril box = barrels.get(e.getKey());
+            if (way > 0 && box == null) {
+                // Lo que solo lleva giro o material se dibuja tenue: lo que se busca son las maquinas
+                float in = way == 2 ? u * 0.3f : gap;
+                Ui.rect(g, cx + in, cy + in, cx + u - in, cy + u - in, o ? Theme.COPPER : way == 2 ? Theme.MUTED : FastColor.ARGB32.lerp(0.6f, ink, Theme.FIELD));
+                if (o) p.tip = List.of(q.icon().isEmpty() ? q.state().getBlock().getName() : q.icon().getHoverName().copy());
+                continue;
+            }
             Ui.rect(g, cx + gap, cy + gap, cx + u - gap, cy + u - gap, o ? FastColor.ARGB32.lerp(0.4f, ink, 0xFFFFFFFF) : ink);
+            if (box != null) {
+                Ui.rect(g, cx, cy, cx + u, cy + u, Theme.GRAPHITE);
+                Ui.rect(g, cx + u * 0.2f, cy + u * 0.2f, cx + u * 0.8f, cy + u * 0.8f, o ? Theme.COPPER : box.use().equals("end") ? 0xFF58C06A : 0xFFFFFFFF);
+                if (o) p.tip = List.of(Fantasma.barrel(box));
+                continue;
+            }
             float[] m = mid[q.step()];
             if (m[2]++ == 0) { m[0] = cx + u / 2; m[1] = cy + u / 2; }
             if (o) p.tip = List.of(Component.literal((q.step() + 1) + ". ").append(d.steps().get(q.step()).thing().name()), (q.icon().isEmpty() ? q.state().getBlock().getName() : q.icon().getHoverName().copy()).withColor(Theme.ACCENT));

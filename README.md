@@ -46,7 +46,7 @@ Click the SU figure to see what can move the line: how many water wheels, large 
 
 ![A ghost factory](docs/ghost.png)
 
-The cube button shows the machines of the line in the world, see-through, each one in its place. Right-click to fix them there. Each ghost goes away when you place the right block, and it is still there the next time you join. It places the machines; power, belts and pipes are up to you.
+The cube button shows the machines of the line in the world, see-through, each one in its place. Right-click to fix them there. Each ghost goes away when you place the right block, and it is still there the next time you join. It places the machines; the power source is up to you, and so are belts and pipes unless you turn them on in the space of the line.
 
 ### Find what slows a factory down
 
@@ -80,11 +80,23 @@ With two or more lines in the tube, **Whole base** adds them up: materials, mach
 
 The last button on the left opens the space of the line. Write the most it can take, in blocks: width, length and height. Leave a box empty for no limit. The machines are laid out as close as they can go with room to walk, on a second floor if they need it, and the map shows where each step goes. If they do not fit, it tells you how much room they need. The size counts machines and shafts; leave extra room for belts, pipes, spilled lava or water, and the power source. Save the line to keep its size.
 
+### Belts and pipes
+
+Choose **With belts** in the space of the line and the machines come already joined, both in the ghost factory and in the schematic. Each material has its own belt, so one that is left over never blocks another. Fill the barrels in front, light the blaze burners, turn the shaft in front, and the result comes out in the barrel at the back. It takes a while to start: the belts fill up first.
+
+![A line with its belts](docs/belts.png)
+
+- It needs a lot more ground than the machines alone. The map shows it before you build, and the size you set still counts.
+- What a step makes besides its product goes to a barrel of its own. Empty it now and then: if it fills up, that step stops.
+- A liquid you bring goes in the tank at the end of its pipe. A liquid made by a step goes by pipe to the next one when it is close enough.
+- Sequenced assembly, crafting recipes with more than one material or with gaps in their shape, and mixtures of more than two ingredients are not joined yet. Their ingredients wait in barrels, next to the machines, and there is another barrel to put back what they make.
+- Placing it by hand, look at each ghost to see its filter or what goes in its barrel. The Schematicannon sets the filters itself.
+
 ### Build it with the Schematicannon
 
 ![A line placed by the Schematicannon](docs/schematic.png)
 
-The sheet button under the cube saves the line as a Create schematic. Load it at a Schematic Table and let the Schematicannon place the machines, already joined by shafts: connect your power source to the loose shaft of each group (the purple motors in the picture). Lava, water, belts, pipes and the arrows of the mechanical crafters are up to you.
+The sheet button under the cube saves the line as a Create schematic. Load it at a Schematic Table and let the Schematicannon place the machines, already joined by shafts: connect your power source to the loose shaft of each group (the purple motors in the picture). Lava, water and the arrows of the mechanical crafters are up to you, and so are belts and pipes unless the line has them on.
 
 ### Open a line from JEI
 
@@ -123,7 +135,7 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 
 **Energía:** haz clic en los SU para ver cuántas ruedas hidráulicas, molinos o motores de vapor mueven la línea.
 
-**Fábrica fantasma:** el botón del cubo muestra las máquinas en el mundo, transparentes, cada una en su lugar. Clic derecho para fijarlas. Cada una desaparece cuando pones el bloque correcto. El giro, las bandas y las tuberías van por tu cuenta.
+**Fábrica fantasma:** el botón del cubo muestra las máquinas en el mundo, transparentes, cada una en su lugar. Clic derecho para fijarlas. Cada una desaparece cuando pones el bloque correcto. El giro va por tu cuenta, y también las bandas y los tubos si no los prendes en el espacio de la línea.
 
 **Qué frena tu fábrica:** agáchate y haz clic derecho en cualquier pieza que gire con el portaplanos para marcar su fábrica (caben 8). Con el portaplanos en la mano verás en verde la máquina que trabaja, en amarillo la que espera, en rojo la parada y con contorno grueso naranja la más lenta. Mientras lo traigas contigo, te avisa en el chat cuando una máquina se para y por qué. Se puede apagar en la configuración del mod. No vigila ventiladores ni máquinas de otros mods.
 
@@ -133,9 +145,11 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 
 **Toda la base:** con dos o más líneas en el portaplanos, suma los materiales, las máquinas y la energía de las que elijas. Lo que ya tienes se cuenta una sola vez.
 
-**Construir con el esquematicañón:** el botón de la hoja, abajo del cubo, guarda la línea como esquema de Create. Cárgalo en una tabla de esquemas y el esquematicañón pone las máquinas, ya unidas con ejes. Conecta tu fuente de giro al eje suelto de cada grupo. La lava, el agua, las bandas, las tuberías y las flechas de los ensambladores van por tu cuenta.
+**Construir con el esquematicañón:** el botón de la hoja, abajo del cubo, guarda la línea como esquema de Create. Cárgalo en una tabla de esquemas y el esquematicañón pone las máquinas, ya unidas con ejes. Conecta tu fuente de giro al eje suelto de cada grupo. La lava, el agua y las flechas de los ensambladores van por tu cuenta, y también las bandas y los tubos si no los prendes.
 
 **Que quepa en tu base:** el último botón de la izquierda abre el espacio de la línea. Escribe lo más que puede ocupar, en bloques: ancho, largo y alto. Lo que dejes vacío no tiene límite. Las máquinas quedan lo más juntas que se pueda, con lugar para pasar, y si hace falta en un segundo piso; el mapa enseña dónde va cada paso. Si no caben, te dice cuánto lugar necesitan. Cuenta máquinas y ejes: deja lugar aparte para las bandas, las tuberías, la lava o el agua que se derrame y la fuente de giro. Guarda la línea para conservar el tamaño.
+
+**Bandas y tubos:** elige **Con bandas** en el espacio de la línea y las máquinas salen ya unidas, en la fábrica fantasma y en el esquema. Cada material va en su propia banda. Llena los barriles del frente, prende los quemadores, gira el eje del frente y el resultado sale en el barril del fondo. Tarda en arrancar porque primero se llenan las bandas, y ocupa bastante más que las máquinas solas. Vacía de vez en cuando los barriles de lo que sale de más: si se llenan, ese paso se detiene. El ensamblaje secuencial, las recetas de mesa de crafteo con varios materiales o con huecos y las mezclas de más de dos ingredientes todavía se conectan a mano, con sus barriles al lado.
 
 **Recetas que no entiende:** si otro mod trae una receta que Linewright no sabe leer, la mesa te avisa abajo y el panel de ese objeto te dice que falta una forma de hacerlo.
 

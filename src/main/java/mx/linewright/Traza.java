@@ -3,6 +3,7 @@ package mx.linewright;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -15,7 +16,7 @@ import java.util.*;
 
 /**
  * Las maquinas de un plano como bloques: que piezas lleva cada paso y como van unas junto a otras. En que lugar va cada grupo lo decide Acomodo.
- * No traza bandas ni tuberias: eso lo decide quien construye. El dibujo mira al sur; turn() lo gira.
+ * Con bandas lo arma Bandas. El dibujo mira al sur; turn() lo gira.
  */
 public final class Traza {
     private Traza() {}
@@ -30,8 +31,16 @@ public final class Traza {
     }
     /** Un paso: lo que hace y donde poner su letrero. */
     public record Paso(Thing thing, long count, BlockPos sign) {}
-    /** gears = ejes que lleva cada grupo; size = lo que ocupa todo, con sus ejes; floors = altura en que empieza cada piso; fits = false si no se pudo acomodar en el espacio pedido. */
-    public record Dibujo(List<Pieza> parts, List<Paso> steps, boolean cut, Giro.Red gears, BlockPos size, List<Integer> floors, boolean fits) {}
+    /** Con bandas ademas: data = lo que llevan por dentro los bloques (filtros, largo de cada banda); hand = pasos que se conectan a mano.
+     *  gears = ejes que lleva cada grupo; size = lo que ocupa todo, con sus ejes; floors = altura en que empieza cada piso; fits = false si no se pudo acomodar en el espacio pedido. */
+    public record Dibujo(List<Pieza> parts, List<Paso> steps, boolean cut, Giro.Red gears, BlockPos size, List<Integer> floors, boolean fits,
+                         Map<BlockPos, CompoundTag> data, List<Barril> barrels, List<Thing> hand) {
+        Dibujo(List<Pieza> parts, List<Paso> steps, boolean cut, Giro.Red gears, BlockPos size, List<Integer> floors, boolean fits) { this(parts, steps, cut, gears, size, floors, fits, Map.of(), List.of(), List.of()); }
+        /** Con las bandas puestas. */
+        public boolean belts() { return !barrels.isEmpty(); }
+    }
+    /** Un barril de la linea con bandas; use = raw, end, extra, hand o back (ver Bandas.Uso). */
+    public record Barril(BlockPos pos, Thing thing, String use) {}
 
     static final class Hoja {
         final Map<BlockPos, Pieza> parts = new LinkedHashMap<>();
@@ -56,7 +65,7 @@ public final class Traza {
     }
     private static <T extends Comparable<T>> BlockState set(BlockState s, Property<T> p, String v) { return p.getValue(v).map(x -> s.setValue(p, x)).orElse(s); }
 
-    public static Dibujo draw(List<Solver.Node> nodes, Espacio space) {
+    public static Dibujo draw(List<Solver.Node> nodes, PlanSpec spec) {
         List<Acomodo.Etapas> steps = new ArrayList<>();
         Map<Solver.Node, Integer> index = new IdentityHashMap<>();
         int room = MAX;
@@ -86,7 +95,9 @@ public final class Traza {
         List<int[]> links = new ArrayList<>();
         index.forEach((n, to) -> { for (Solver.Node c : n.children) { Integer from = index.get(c); if (from != null && !from.equals(to)) links.add(new int[]{from, to}); } });
         links.sort(Comparator.<int[]>comparingInt(l -> l[0]).thenComparingInt(l -> l[1]));
-        return Acomodo.de(steps, links, space.sanitized(), cut);
+        Espacio space = spec.space().sanitized();
+        Dibujo d = spec.belts() && !steps.isEmpty() ? Bandas.de(steps, space, cut, spec.minutes()) : null;
+        return d != null ? d : Acomodo.de(steps, links, space, cut);
     }
 
     /** many = cuantas veces se repite; wide = lo que ocupa cada una a lo ancho. */
@@ -149,7 +160,11 @@ public final class Traza {
     /** Lo gira para que se aleje de quien mira hacia ese lado, y lo pone en su lugar. */
     public static Dibujo turn(Dibujo d, BlockPos at, Direction look) {
         Rotation r = rotation(look);
+        // Lo de adentro no se gira: aqui solo sirve para decir que filtro va
+        Map<BlockPos, CompoundTag> data = new HashMap<>();
+        d.data.forEach((p, t) -> data.put(p.rotate(r).offset(at), t));
         return new Dibujo(d.parts.stream().map(p -> new Pieza(p.pos.rotate(r).offset(at), p.state.rotate(r), p.icon, p.step)).toList(),
-                d.steps.stream().map(s -> new Paso(s.thing, s.count, s.sign.rotate(r).offset(at))).toList(), d.cut, d.gears, d.size, d.floors, d.fits);
+                d.steps.stream().map(s -> new Paso(s.thing, s.count, s.sign.rotate(r).offset(at))).toList(), d.cut, d.gears, d.size, d.floors, d.fits, data,
+                d.barrels.stream().map(b -> new Barril(b.pos.rotate(r).offset(at), b.thing, b.use)).toList(), d.hand);
     }
 }

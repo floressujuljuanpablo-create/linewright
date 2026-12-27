@@ -8,8 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** Lo que se eligio para armar un plano: con esto se vuelve a calcular igual. */
-public record PlanSpec(ResourceLocation target, int qty, String name, int minutes, int rpm, boolean manual, Map<String, String> choices, Espacio space) {
-    public PlanSpec(ResourceLocation target, int qty, String name, int minutes, int rpm, boolean manual, Map<String, String> choices) { this(target, qty, name, minutes, rpm, manual, choices, Espacio.FREE); }
+public record PlanSpec(ResourceLocation target, int qty, String name, int minutes, int rpm, boolean manual, Map<String, String> choices, Espacio space, boolean belts) {
+    public PlanSpec(ResourceLocation target, int qty, String name, int minutes, int rpm, boolean manual, Map<String, String> choices) { this(target, qty, name, minutes, rpm, manual, choices, Espacio.FREE, false); }
     public static final int MAX_NAME = 40, MAX_CHOICES = 200;
     public static final Codec<PlanSpec> CODEC = RecordCodecBuilder.create(i -> i.group(
             ResourceLocation.CODEC.fieldOf("target").forGetter(PlanSpec::target),
@@ -19,7 +19,8 @@ public record PlanSpec(ResourceLocation target, int qty, String name, int minute
             Codec.INT.optionalFieldOf("rpm", 128).forGetter(PlanSpec::rpm),
             Codec.BOOL.optionalFieldOf("manual", false).forGetter(PlanSpec::manual),
             Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("choices", Map.of()).forGetter(PlanSpec::choices),
-            Espacio.CODEC.optionalFieldOf("space", Espacio.FREE).forGetter(PlanSpec::space)
+            Espacio.CODEC.optionalFieldOf("space", Espacio.FREE).forGetter(PlanSpec::space),
+            Codec.BOOL.optionalFieldOf("belts", false).forGetter(PlanSpec::belts)
     ).apply(i, PlanSpec::new));
 
     /** Letras que ocupa lo elegido. */
@@ -32,6 +33,6 @@ public record PlanSpec(ResourceLocation target, int qty, String name, int minute
             if (e.getKey().length() <= 200 && e.getValue().length() <= 200) c.put(e.getKey(), e.getValue());
         }
         return new PlanSpec(target, Math.max(1, Math.min(qty, 1_000_000)), name.length() > MAX_NAME ? name.substring(0, MAX_NAME) : name,
-                Math.max(1, Math.min(minutes, 1440)), Math.max(1, Math.min(rpm, 256)), manual, c, space.sanitized());
+                Math.max(1, Math.min(minutes, 1440)), Math.max(1, Math.min(rpm, 256)), manual, c, space.sanitized(), belts);
     }
 }

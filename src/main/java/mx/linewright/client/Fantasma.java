@@ -58,7 +58,7 @@ final class Fantasma {
     /** Empieza a colocar el plano; devuelve false si no tiene ninguna maquina que poner. */
     static boolean start(PlanSpec p) {
         load();
-        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p), p.space());
+        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p), p);
         if (d.parts().isEmpty()) return false;
         if (at != null) { PlanSpec s = spec; GlobalPos g = at; Direction k = look; back = () -> { spec = s; at = g; look = k; base = shown = null; placing = false; }; }
         spec = p;
@@ -85,7 +85,7 @@ final class Fantasma {
             placing = false;
             back = null;
             save();
-            mc.gui.setOverlayMessage(Component.translatable("linewright.fantasma.fija"), false);
+            mc.gui.setOverlayMessage(Component.translatable(base.belts() ? "linewright.fantasma.fija_bandas" : "linewright.fantasma.fija"), false);
         } else if (!fix) { if (back == null) stop(); else { back.run(); back = null; } }
     }
     private static BlockPos aim() {
@@ -98,7 +98,7 @@ final class Fantasma {
         Minecraft mc = Minecraft.getInstance();
         load();
         if (spec == null || mc.level == null) return null;
-        if (base == null) base = Traza.draw(PlannerScreen.nodes(spec), spec.space());
+        if (base == null) base = Traza.draw(PlannerScreen.nodes(spec), spec);
         if (placing) {
             BlockPos p = aim();
             return shown = p == null ? null : Traza.turn(base, p, mc.player.getDirection());
@@ -134,8 +134,8 @@ final class Fantasma {
             if (!p.icon().isEmpty() || p.state().getRenderShape() == RenderShape.INVISIBLE) {
                 if (p.icon().isEmpty()) { ps.popPose(); continue; }
                 if (p.state().getValues().values().stream().anyMatch(v -> v == Direction.Axis.X)) ps.mulPose(Axis.YP.rotationDegrees(90));
-                if (p.state().getFluidState().isEmpty()) ps.mulPose(Axis.XP.rotationDegrees(90));
-                else ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+                if (p.state().getValues().values().stream().noneMatch(v -> v == Direction.Axis.Y) && p.state().getFluidState().isEmpty()) ps.mulPose(Axis.XP.rotationDegrees(90));
+                else if (!p.state().getFluidState().isEmpty()) ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
                 mc.getItemRenderer().renderStatic(p.icon(), ItemDisplayContext.NONE, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ps, t -> new Glass(buf.getBuffer(glass)), mc.level, 0);
             } else {
                 ps.translate(-0.5, -0.5, -0.5);
@@ -217,9 +217,37 @@ final class Fantasma {
         long done = d.parts().stream().filter(p -> p.is(mc.level.getBlockState(p.pos()))).count();
         l.add(Map.entry(Component.translatable("linewright.fantasma.van", name, done, d.parts().size()), Theme.ACCENT));
         if (t != null) l.add(Map.entry(Component.translatable("linewright.fantasma.aqui", t.icon().isEmpty() ? t.state().getBlock().getName() : t.icon().getHoverName(), d.steps().get(t.step()).thing().name()), Theme.TEXT));
-        else if (done == d.parts().size()) l.add(Map.entry(Component.translatable("linewright.fantasma.lista"), Theme.OK));
+        if (t != null) {
+            Traza.Barril b = d.barrels().stream().filter(q -> q.pos().equals(t.pos())).findFirst().orElse(null);
+            if (b != null) l.add(Map.entry(barrel(b), Theme.MUTED));
+            Component filter = filter(d.data().get(t.pos()));
+            if (filter != null) l.add(Map.entry(filter, Theme.MUTED));
+        } else if (done == d.parts().size()) l.add(Map.entry(Component.translatable("linewright.fantasma.lista"), Theme.OK));
         return l;
     }
+
+    /** Que lleva un barril de la linea con bandas. */
+    static Component barrel(Traza.Barril b) { return Component.translatable("linewright.barril." + b.use(), b.thing().name()); }
+    static Component names(List<Thing> l) {
+        var r = Component.empty();
+        for (Thing t : new LinkedHashSet<>(l)) r.append(r.getSiblings().isEmpty() ? "" : ", ").append(t.name());
+        return r;
+    }
+    /** El filtro que hay que ponerle a mano a un embudo, una tolva o una sierra. */
+    private static Component filter(CompoundTag t) {
+        if (t != null && t.contains("ConnectedInput")) return Component.translatable("linewright.fantasma.llave");
+        if (t == null || !t.contains("Filter")) return null;
+        CompoundTag f = t.getCompound("Filter");
+        var parts = f.getCompound("components");
+        if (!parts.contains("create:filter_items")) {
+            Component n = item(f);
+            return t.contains("FilterAmount") ? Component.translatable("linewright.fantasma.filtro_cuantos", n, t.getInt("FilterAmount")) : Component.translatable("linewright.fantasma.filtro", n);
+        }
+        var r = Component.empty();
+        for (var x : parts.getList("create:filter_items", net.minecraft.nbt.Tag.TAG_COMPOUND)) r.append(r.getSiblings().isEmpty() ? "" : ", ").append(item(((CompoundTag) x).getCompound("item")));
+        return Component.translatable("linewright.fantasma.filtro_menos", r);
+    }
+    private static Component item(CompoundTag t) { return PlanData.stackOf(net.minecraft.resources.ResourceLocation.parse(t.getString("id"))).getHoverName(); }
 
     /** Vuelve transparente lo que se dibuje. */
     private record Glass(VertexConsumer to) implements VertexConsumer {

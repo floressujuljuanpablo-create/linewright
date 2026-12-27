@@ -29,7 +29,7 @@ final class Esquema {
 
     /** Devuelve el nombre del archivo, o null si el plano no tiene ninguna maquina que poner. Los detalles van al chat. */
     static String save(PlanSpec p) throws IOException {
-        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p), p.space());
+        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p), p);
         Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
         int fluids = 0;
         for (Traza.Pieza x : d.parts()) {
@@ -44,13 +44,13 @@ final class Esquema {
         Giro.Red r = d.gears();
         blocks.putAll(r.parts());
         String title = p.name().isBlank() ? PlanData.stackOf(p.target()).getHoverName().getString() : p.name();
-        Path f = write(CreatePaths.SCHEMATICS_DIR, slug(title, p.target().getPath()), structure(blocks));
+        Path f = write(CreatePaths.SCHEMATICS_DIR, slug(title, p.target().getPath()), structure(blocks, d.data()));
 
         MutableComponent name = Component.literal("schematics/" + f.getFileName()).withStyle(s -> s.withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, f.getParent().toAbsolutePath().toString())));
         tell("guardado", name);
         BlockPos z = d.size();
         tell(d.fits() ? "ocupa" : "no_cabe", z.getX() + " × " + z.getZ() + " × " + z.getY(), p.space().text());
-        if (!r.ends().isEmpty()) tell("puntas", r.ends().size());
+        if (!r.ends().isEmpty()) tell(d.belts() ? "puntas_bandas" : "puntas", r.ends().size());
         if (!r.idle().isEmpty()) {
             MutableComponent l = Component.empty();
             for (Block b : r.idle()) l.append(l.getSiblings().isEmpty() ? "" : ", ").append(b.getName());
@@ -58,13 +58,15 @@ final class Esquema {
         }
         if (fluids > 0) tell("liquidos", fluids);
         if (d.cut()) tell("corta", Traza.MAX);
-        tell("resto");
+        if (p.belts() && !d.belts()) tell("sin_bandas");
+        if (!d.hand().isEmpty()) tell("mano", Fantasma.names(d.hand()));
+        tell(d.belts() ? "resto_bandas" : "resto");
         return f.getFileName().toString();
     }
     private static void tell(String k, Object... a) { Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.esquema." + k, a).withStyle(k.equals("guardado") ? ChatFormatting.GOLD : ChatFormatting.GRAY)); }
 
     /** El mismo formato que guarda StructureTemplate, desde la esquina 0 0 0. */
-    static CompoundTag structure(Map<BlockPos, BlockState> blocks) {
+    static CompoundTag structure(Map<BlockPos, BlockState> blocks, Map<BlockPos, CompoundTag> data) {
         int[] min = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, max = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         for (BlockPos p : blocks.keySet()) {
             int[] c = {p.getX(), p.getY(), p.getZ()};
@@ -78,6 +80,7 @@ final class Esquema {
             CompoundTag b = new CompoundTag();
             b.put("pos", ints(p.getX() - min[0], p.getY() - min[1], p.getZ() - min[2]));
             b.putInt("state", id);
+            if (data.containsKey(p)) b.put("nbt", data.get(p));
             list.add(b);
         });
         CompoundTag t = new CompoundTag();

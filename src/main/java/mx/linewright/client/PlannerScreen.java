@@ -134,15 +134,19 @@ public class PlannerScreen extends Screen {
         Item it = BuiltInRegistries.ITEM.get(p.target());
         target = it == Items.AIR ? null : it;
         qty = p.qty(); name = p.name(); minutes = p.minutes(); rpm = p.rpm(); manual = p.manual();
-        choices.clear(); choices.putAll(p.choices()); space = p.space();
+        choices.clear(); choices.putAll(p.choices()); space = p.space(); belts = p.belts();
         fitted = false; detail = null; menu = 0;
         built = p;
     }
-    PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices), space); }
+    PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices), space, belts); }
     /** Lo mas que puede ocupar la linea construida. */
     private Espacio space = Espacio.FREE;
     Espacio space() { return space; }
     void space(Espacio e) { space = e; }
+    /** Con bandas entre las maquinas, o solo las maquinas. */
+    private boolean belts;
+    boolean belts() { return belts; }
+    void belts(boolean v) { belts = v; }
 
     /** Calcula el diagrama de un plano; tambien sirve para compartir uno de la lista sin abrirlo. */
     static List<Solver.Node> compute(PlanSpec p) {
