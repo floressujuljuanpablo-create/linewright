@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "mx.linewright.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["EnsambladorEntrada", "EnsambladorMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
