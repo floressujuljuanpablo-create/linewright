@@ -1,0 +1,16 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "linewright:block/tablero"
+  },
+  "facing=south": {
+   "model": "linewright:block/tablero"
+  },
+  "facing=east": {
+   "model": "linewright:block/tablero"
+  },
+  "facing=west": {
+   "model": "linewright:block/tablero"
+  }
+ }
+}

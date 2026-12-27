@@ -27,6 +27,7 @@ import mx.linewright.net.AvisoPayload;
 import mx.linewright.net.FabricaPayload;
 import mx.linewright.net.FuerzaPayload;
 import mx.linewright.net.LecturaPayload;
+import mx.linewright.net.TableroPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -39,6 +40,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -88,6 +90,14 @@ public final class Vigia {
         final Set<String> gave = new LinkedHashSet<>(), used = new LinkedHashSet<>();
         int size = 1;
         final Map<BlockPos, Thing> slots = new HashMap<>();
+        /** Ticks de una operacion (0 = no se sabe), cuantas piezas da, y que parte del trabajo se va en cada cosa. */
+        double op;
+        int count = 1;
+        final Map<Thing, double[]> made = new HashMap<>();
+        void make() {
+            for (double[] v : made.values()) v[0] *= 0.99;
+            if (out != null && (made.containsKey(out) || made.size() < 8)) { double[] v = made.computeIfAbsent(out, k -> new double[2]); v[0] += 0.01; v[1] = Math.max(1, count); }
+        }
         Maq(BlockPos pos, Block block) { this.pos = pos; this.block = block; }
 
         void stop(Causa c, Thing w) { causa = c; what = w; }
@@ -105,6 +115,8 @@ public final class Vigia {
         int age = REFRESH, seen, down;
         boolean told;
         final Set<ServerPlayer> watchers = new LinkedHashSet<>();
+        /** Quienes tienen enfrente un tablero con esta fabrica. */
+        final Set<ServerPlayer> near = new LinkedHashSet<>();
     }
     private static final Map<GlobalPos, Fabrica> ALL = new HashMap<>();
 
@@ -221,7 +233,7 @@ public final class Vigia {
         MinecraftServer server = e.getServer();
         int now = server.getTickCount();
         if (now % EVERY != 0) return;
-        for (Fabrica f : ALL.values()) f.watchers.clear();
+        for (Fabrica f : ALL.values()) { f.watchers.clear(); f.near.clear(); }
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             var inv = p.getInventory();
             Set<GlobalPos> mine = new HashSet<>();      // con muchos portaplanos encima no se puede poner al servidor a vigilar de mas
@@ -230,17 +242,26 @@ public final class Vigia {
                 if (d != null) for (GlobalPos g : d.factories()) if (mine.contains(g) || mine.size() < MAX_WATCH && mine.add(g)) ALL.computeIfAbsent(g, k -> new Fabrica()).watchers.add(p);
             }
         }
+        for (TableroBlockEntity b : TableroBlockEntity.LOADED) {
+            if (b.getLevel() == null || b.factories().isEmpty()) continue;
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) if (p.level() == b.getLevel() && b.getBlockPos().distToCenterSqr(p.position()) < 64 * 64)
+                for (GlobalPos g : b.factories()) ALL.computeIfAbsent(g, k -> new Fabrica()).near.add(p);
+        }
         for (Iterator<Map.Entry<GlobalPos, Fabrica>> it = ALL.entrySet().iterator(); it.hasNext(); ) {
             var en = it.next();
             Fabrica f = en.getValue();
-            if (!f.watchers.isEmpty()) f.seen = now;
+            if (!f.watchers.isEmpty() || !f.near.isEmpty()) f.seen = now;
             else { if (now - f.seen > 1200) it.remove(); continue; }
             ServerLevel l = server.getLevel(en.getKey().dimension());
-            if (l == null || !l.isLoaded(en.getKey().pos())) continue;
+            if (l == null || !l.isLoaded(en.getKey().pos())) {
+                if (now % (EVERY * 3) == 0) show(f, new TableroPayload(en.getKey(), new TableroPayload.Cuenta(3, 0, f.machines.size()), List.of(), Component.empty(), new TableroPayload.Giro(0, 0, 0)));
+                continue;
+            }
             check(l, en.getKey(), f);
             if (now % (EVERY * 3) == 0) {
                 FabricaPayload pay = null;
                 FuerzaPayload force = force(en.getKey(), f, l);
+                if (!f.near.isEmpty()) show(f, sum(en.getKey(), f, l, force));
                 if (force != null) for (ServerPlayer p : f.watchers) if (p.level() == l && holds(p, en.getKey()) && p.connection.hasChannel(FuerzaPayload.TYPE)) PacketDistributor.sendToPlayer(p, force);
                 for (ServerPlayer p : f.watchers) {
                     if (p.level() != l || !holds(p, en.getKey()) || !p.connection.hasChannel(FabricaPayload.TYPE)) continue;
@@ -249,6 +270,76 @@ public final class Vigia {
                 }
             }
         }
+    }
+    private static void show(Fabrica f, TableroPayload p) { for (ServerPlayer x : f.near) if (x.connection.hasChannel(TableroPayload.TYPE)) PacketDistributor.sendToPlayer(x, p); }
+
+    private static RecipeManager halfOf;
+    private static Map<String, String> half = Map.of();
+    /** Lo que va a medias en un armado en secuencia, y lo que sale al final. */
+    private static Map<String, String> half(ServerLevel l) {
+        if (halfOf == l.getRecipeManager()) return half;
+        Map<String, String> m = new HashMap<>();
+        for (var h : l.getRecipeManager().getRecipes()) if (h.value() instanceof SequencedAssemblyRecipe r && !r.getTransitionalItem().isEmpty())
+            m.put(Solver.key(Thing.of(r.getTransitionalItem().getItem())), Solver.key(Thing.of(r.getResultItem(l.registryAccess()).getItem())));
+        halfOf = l.getRecipeManager();
+        FROM.clear();
+        return half = m;
+    }
+    private static final Map<String, Set<String>> FROM = new HashMap<>();
+    /** De que se puede hacer una cosa, juntando todas sus recetas. */
+    private static Set<String> from(ServerLevel l, String key) {
+        return FROM.computeIfAbsent(key, k -> {
+            Thing t = Solver.thing(k);
+            Set<String> r = new HashSet<>();
+            if (t == null || t.isFluid()) return r;
+            for (var h : l.getRecipeManager().getRecipes()) {
+                try {
+                    if (!h.value().getResultItem(l.registryAccess()).is(t.item())) continue;
+                    List<Ingredient> in = new ArrayList<>(h.value().getIngredients());
+                    if (h.value() instanceof SequencedAssemblyRecipe s) { in.add(s.getIngredient()); s.getSequence().forEach(q -> in.addAll(q.getRecipe().getIngredients())); }
+                    for (Ingredient g : in) for (ItemStack st : g.getItems()) if (r.size() < 400) r.add(Solver.key(Thing.of(st.getItem())));
+                } catch (RuntimeException e) { /* una receta rara de otro mod: no cuenta */ }
+            }
+            r.remove(k);
+            return r;
+        });
+    }
+    /** El resumen para los tableros: que sale de la fabrica y a que ritmo, cuantas trabajan, y que la tiene parada. */
+    private static TableroPayload sum(GlobalPos at, Fabrica f, ServerLevel l, FuerzaPayload force) {
+        Map<String, String> half = half(l);
+        Map<String, double[]> made = new LinkedHashMap<>();      // [por minuto, 1 si de alguna no se sabe]
+        Set<String> used = new HashSet<>();
+        int busy = 0, all = 0, samples = 0;
+        for (Maq m : f.machines.values()) {
+            if (m.gone) continue;
+            all++;
+            samples = Math.max(samples, m.samples);
+            if (!m.still(WAIT / 2) && (m.busy || m.idle < 60)) busy++;
+            used.addAll(m.used);
+            double sum = m.made.values().stream().mapToDouble(v -> v[0]).sum();
+            m.made.forEach((t, v) -> {
+                String k = Solver.key(t);
+                if (half.containsKey(k) || sum <= 0) return;
+                double[] r = made.computeIfAbsent(k, x -> new double[2]);
+                if (m.op > 0) r[0] += m.load * 1200 / m.op * v[1] * v[0] / sum; else r[1] = 1;
+            });
+        }
+        // Lo que otra maquina usa no sale de la fabrica; si todo se usa, se dice todo
+        Map<String, double[]> last = new LinkedHashMap<>(made);
+        last.keySet().removeAll(used);
+        // Recien prendida todavia no se ve quien usa que: lo que sirve para hacer otra cosa de aqui tampoco es lo ultimo
+        for (String k : List.copyOf(last.keySet())) if (last.size() > 1 && made.keySet().stream().anyMatch(o -> !o.equals(k) && from(l, o).contains(k) && !from(l, k).contains(o))) last.remove(k);
+        if (last.isEmpty()) last = made;
+        List<TableroPayload.Sale> out = new ArrayList<>();
+        last.entrySet().stream().sorted((a, b) -> Double.compare(b.getValue()[0], a.getValue()[0])).limit(6)
+                .forEach(e -> out.add(new TableroPayload.Sale(e.getKey(), e.getValue()[1] > 0 ? -1 : (int) Math.min(1e8, Math.round(e.getValue()[0] * 10)))));
+        // Una que ya lleno su salida mientras las demas trabajan no es un problema
+        Maq root = root(f);
+        if (root != null && busy > 0 && (root.causa == Causa.LLENO || !root.worked)) root = null;
+        Component line = f.down > 0 || f.machines.isEmpty() && force == null ? Component.translatable(force != null && force.stress() > force.capacity() ? "linewright.causa.sobrecarga" : "linewright.fabrica.parada")
+                : root != null ? Component.translatable("linewright.tablero.frena", name(f, root), why(root)) : Component.empty();
+        int state = f.machines.isEmpty() ? force == null ? 2 : 0 : f.down > 0 ? 2 : samples < 20 ? 4 : busy == 0 && root != null && root.worked ? 2 : busy > 0 && root == null ? 0 : 1;
+        return new TableroPayload(at, new TableroPayload.Cuenta(state, busy, all), out, line, force == null ? new TableroPayload.Giro(0, 0, 0) : new TableroPayload.Giro(force.rpm(), force.stress(), force.capacity()));
     }
     /** Cuanto da y cuanto pide la red de esa pieza; null si nada la mueve. */
     private static FuerzaPayload force(GlobalPos at, Fabrica f, ServerLevel l) {
@@ -279,6 +370,7 @@ public final class Vigia {
             m.busy = false;
             m.stop(Causa.NADA, null);
             look(l, m, be);
+            if (m.busy) m.make();
             if (m.out != null && m.gave.size() < MAX_KINDS) m.gave.add(Solver.key(m.out));
             for (Thing t : m.ins) if (m.used.size() < MAX_KINDS) m.used.add(Solver.key(t));
             m.samples++;
@@ -351,6 +443,11 @@ public final class Vigia {
         return m.what == null ? Component.translatable(k) : Component.translatable(k + "_de", m.what.name());
     }
 
+    /** La que esta parada sin culpa de otra; null si no hay. */
+    private static Maq root(Fabrica f) {
+        return f.machines.values().stream().filter(m -> !m.gone && m.still(WAIT / 2) && cause(f, m) == null && !(m.causa == Causa.FALTA && m.what != null && f.machines.values().stream().anyMatch(o -> m.what.equals(o.out))))
+                .min(Comparator.comparing((Maq m) -> !m.worked)).orElse(null);
+    }
     private static FabricaPayload report(GlobalPos at, Fabrica f) {
         Map<String, List<Maq>> kinds = new LinkedHashMap<>();
         int samples = 0;
@@ -368,8 +465,7 @@ public final class Vigia {
             return new FabricaPayload(at.pos(), List.of(), say, "", "", 0);
         }
         // Primero lo que esta parado sin culpa de otra; luego la que nunca descansa mientras las demas esperan
-        Maq root = f.machines.values().stream().filter(m -> !m.gone && m.still(WAIT / 2) && cause(f, m) == null && !(m.causa == Causa.FALTA && m.what != null && f.machines.values().stream().anyMatch(o -> m.what.equals(o.out))))
-                .min(Comparator.comparing((Maq m) -> !m.worked)).orElse(null);
+        Maq root = root(f);
         boolean found = !slow.isEmpty() && samples >= 85 && top >= 0.6 && (kinds.size() == 1 || low < top - 0.15);
         if (f.down > 0) { say.add(Component.translatable("linewright.fabrica.parada")); slow = List.of(); }
         else if (root != null) say.add(Component.translatable("linewright.fabrica.frena", name(f, root), why(root)));
@@ -398,9 +494,7 @@ public final class Vigia {
         List<LecturaPayload.Respuesta> l = new ArrayList<>();
         ServerLevel level = player.serverLevel();
         // Lo que va a medias en un armado en secuencia cuenta como el resultado
-        Map<String, String> half = new HashMap<>();
-        for (var h : level.getRecipeManager().getRecipes()) if (h.value() instanceof SequencedAssemblyRecipe r && !r.getTransitionalItem().isEmpty())
-            half.put(Solver.key(Thing.of(r.getTransitionalItem().getItem())), Solver.key(Thing.of(r.getResultItem(level.registryAccess()).getItem())));
+        Map<String, String> half = half(level);
         for (var e : ALL.entrySet()) {
             if (e.getKey().dimension() != level.dimension() || !holds(player, e.getKey()) || !level.isLoaded(e.getKey().pos())) continue;
             Map<String, LecturaPayload.Grupo> groups = new LinkedHashMap<>();
@@ -461,7 +555,10 @@ public final class Vigia {
                 ItemStack st = under(l, m, m.pos.below(2));
                 if (!ItemStack.isSameItemSameComponents(st, m.asked) || st.isEmpty()) {
                     m.asked = st.copy();
-                    m.answer = st.isEmpty() ? null : press.getRecipe(st).map(r -> Thing.of(r.value().getResultItem(l.registryAccess()).getItem())).orElse(null);
+                    ItemStack o = st.isEmpty() ? ItemStack.EMPTY : press.getRecipe(st).map(r -> r.value().getResultItem(l.registryAccess())).orElse(ItemStack.EMPTY);
+                    m.answer = o.isEmpty() ? null : Thing.of(o.getItem());
+                    m.count = Math.max(1, o.getCount());
+                    m.op = op("create:pressing", m.rpm, 0, 0);
                 }
                 belt(m, st);
             }
@@ -472,11 +569,12 @@ public final class Vigia {
                 ItemStack o = mill.outputInv.getStackInSlot(i);
                 if (o.isEmpty()) continue;
                 m.out = Thing.of(o.getItem());
+                m.op = op("create:milling", m.rpm, field(MillstoneBlockEntity.class, "lastRecipe", mill) instanceof ProcessingRecipe<?, ?> r ? r.getProcessingDuration() : 0, 0);
                 if (o.getCount() >= Math.min(o.getMaxStackSize(), mill.outputInv.getSlotLimit(i))) { m.stop(Causa.LLENO, m.out); return; }
             }
             if (in.isEmpty()) m.stop(Causa.FALTA, m.in);
             else { m.busy = true; m.took(in); }
-        } else if (be instanceof SawBlockEntity saw) inside(m, saw.inventory);
+        } else if (be instanceof SawBlockEntity saw) { inside(m, saw.inventory); m.op = op("create:cutting", m.rpm, 0, 0); }
         else if (be instanceof CrushingWheelControllerBlockEntity c) {
             m.rpm = 0;
             if (c.crushingspeed == 0) m.stop(Causa.GIRO, null); else inside(m, c.inventory);
@@ -484,11 +582,15 @@ public final class Vigia {
         else if (be instanceof MechanicalCrafterBlockEntity c && l.isAreaLoaded(m.pos, 16)) crafter(m, c);
     }
 
+    private static double op(String stage, int rpm, int duration, int slots) { return rpm <= 0 ? 0 : Ritmo.ticks(net.minecraft.resources.ResourceLocation.parse(stage), rpm, duration, slots); }
     private static void basin(ServerLevel l, Maq m, BasinOperatingBlockEntity b, BasinBlockEntity basin) {
         if (field(BasinOperatingBlockEntity.class, "currentRecipe", b) instanceof Recipe<?> r && r != m.recipe) {
             m.recipe = r;
             m.ins.clear();
             ItemStack o = r.getResultItem(l.registryAccess());
+            m.count = Math.max(1, o.getCount());
+            m.op = op(b instanceof MechanicalPressBlockEntity ? "create:compacting" : "create:mixing", m.rpm, r instanceof ProcessingRecipe<?, ?> p ? p.getProcessingDuration() : 0, 0);
+            if (o.isEmpty()) m.op = 0;
             m.out = !o.isEmpty() ? Thing.of(o.getItem()) : r instanceof ProcessingRecipe<?, ?> p && !p.getFluidResults().isEmpty() ? Thing.of(p.getFluidResults().get(0).getFluid()) : null;
         }
         if (m.busy) {
@@ -557,6 +659,8 @@ public final class Vigia {
             m.asked = st.copy();
             var r = st.isEmpty() || hand.isEmpty() ? null : d.getRecipe(st);
             m.answer = r == null ? null : Thing.of(r.value().getResultItem(l.registryAccess()).getItem());
+            m.count = r == null ? 1 : Math.max(1, r.value().getResultItem(l.registryAccess()).getCount());
+            m.op = op("create:deploying", m.rpm, 0, 0);
         }
         m.busy &= m.answer != null;      // sin receta solo golpea al aire
         belt(m, st);
@@ -565,7 +669,7 @@ public final class Vigia {
         if (inv.isEmpty()) { m.stop(Causa.FALTA, m.in); return; }
         ItemStack first = ItemStack.EMPTY;
         for (int i = 0; i < inv.getSlots() && first.isEmpty(); i++) first = inv.getStackInSlot(i);
-        if (inv.appliedRecipe) m.out = Thing.of(first.getItem()); else m.took(first);
+        if (inv.appliedRecipe) { m.out = Thing.of(first.getItem()); m.count = first.getCount(); } else m.took(first);
         if (inv.appliedRecipe && inv.remainingTime <= 0) m.stop(Causa.LLENO, m.out); else m.busy = true;
     }
     private static void spout(ServerLevel l, Maq m, SpoutBlockEntity s) {
@@ -579,7 +683,7 @@ public final class Vigia {
                 m.asked = st.copy();
                 int need = FillingBySpout.getRequiredAmountForItem(l, st, fl);
                 ItemStack full = need > 0 ? FillingBySpout.fillItem(l, need, st.copyWithCount(1), fl.copy()) : ItemStack.EMPTY;
-                if (!full.isEmpty()) m.out = Thing.of(full.getItem());
+                if (!full.isEmpty()) { m.out = Thing.of(full.getItem()); m.op = 26; }
             }
             return;
         }
@@ -598,7 +702,7 @@ public final class Vigia {
             // Lo que ya junto: antes de armar son los ingredientes, al entregar es el resultado
             String ph = String.valueOf(field(MechanicalCrafterBlockEntity.class, "phase", c));
             if (ph.equals("IDLE") || ph.equals("CRAFTING") || !(field(RecipeGridHandler.GroupedItems.class, "grid", field(MechanicalCrafterBlockEntity.class, "groupedItems", c)) instanceof Map<?, ?> g)) continue;
-            for (Object o : g.values()) if (o instanceof ItemStack st && !st.isEmpty()) if (ph.equals("INSERTING")) m.out = Thing.of(st.getItem()); else m.took(st);
+            for (Object o : g.values()) if (o instanceof ItemStack st && !st.isEmpty()) if (ph.equals("INSERTING")) { m.out = Thing.of(st.getItem()); m.count = st.getCount(); m.op = op("linewright:crafter", m.rpm, 0, m.size); } else m.took(st);
         }
         if (phase.equals("INSERTING")) { m.stop(Causa.LLENO, m.out); return; }
         for (var c : chain) m.busy |= !"IDLE".equals(String.valueOf(field(MechanicalCrafterBlockEntity.class, "phase", c)));

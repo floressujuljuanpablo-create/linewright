@@ -48,6 +48,13 @@ public class Linewright {
 
     public static final DeferredItem<EstucheItem> ESTUCHE = ITEMS.register("estuche", () -> new EstucheItem(new Item.Properties().stacksTo(1)));
 
+    public static final DeferredBlock<TableroBlock> TABLERO = BLOCKS.register("tablero",
+            () -> new TableroBlock(BlockBehaviour.Properties.of().noOcclusion().strength(0.8f).sound(SoundType.COPPER).lightLevel(s -> 5).pushReaction(PushReaction.DESTROY)));
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TABLERO_ITEM = ITEMS.registerSimpleBlockItem(TABLERO);
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TableroBlockEntity>> TABLERO_BE = BLOCK_ENTITIES.register("tablero",
+            () -> BlockEntityType.Builder.of(TableroBlockEntity::new, TABLERO.get()).build(null));
+
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LaminaBlockEntity>> LAMINA_PARED_BE = BLOCK_ENTITIES.register("lamina_pared",
             () -> BlockEntityType.Builder.of(LaminaBlockEntity::new, LAMINA_PARED.get()).build(null));
@@ -64,7 +71,7 @@ public class Linewright {
     }
 
     private void creativeTab(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(ESTUCHE.get()); e.accept(LAMINA.get()); }
+        if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(ESTUCHE.get()); e.accept(LAMINA.get()); e.accept(TABLERO_ITEM.get()); }
     }
 
     private void payloads(RegisterPayloadHandlersEvent e) {
@@ -82,6 +89,7 @@ public class Linewright {
         o.playToClient(mx.linewright.net.FuerzaPayload.TYPE, mx.linewright.net.FuerzaPayload.STREAM_CODEC, mx.linewright.net.FuerzaPayload::handle);
         o.playToServer(mx.linewright.net.ObraPayload.TYPE, mx.linewright.net.ObraPayload.STREAM_CODEC, mx.linewright.net.ObraPayload::handle);
         o.playToClient(mx.linewright.net.ObraPayload.Lista.TYPE, mx.linewright.net.ObraPayload.Lista.STREAM_CODEC, mx.linewright.net.ObraPayload.Lista::handle);
+        o.playToClient(mx.linewright.net.TableroPayload.TYPE, mx.linewright.net.TableroPayload.STREAM_CODEC, mx.linewright.net.TableroPayload::handle);
         o.playToClient(AvisoPayload.TYPE, AvisoPayload.STREAM_CODEC, AvisoPayload::handle);
     }
 }

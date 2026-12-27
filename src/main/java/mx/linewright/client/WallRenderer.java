@@ -17,20 +17,19 @@ import net.minecraft.world.phys.AABB;
 /** Pega en la pared la imagen del plano, de 1x1 a 8x8 bloques, hacia la derecha y hacia arriba del bloque. */
 public class WallRenderer implements BlockEntityRenderer<LaminaBlockEntity> {
     private static final ResourceLocation WHITE = Ui.rl("textures/block/blanco.png");
-    private static final float THICK = 0.06f;
     public WallRenderer(BlockEntityRendererProvider.Context ctx) {}
 
     @Override
     public void render(LaminaBlockEntity be, float pt, PoseStack ps, MultiBufferSource buf, int light, int overlay) {
-        WallPicture pic = WallPicture.want(be);
-        float w = be.getWidth(), h = be.getHeight();
+        // Se lee aunque este oscuro: al menos la luz de una antorcha cercana
+        panel(ps, buf, WallPicture.want(be), be.getBlockState().getValue(LaminaBlock.FACING), be.getWidth(), be.getHeight(), 0.06f, light, LightTexture.pack(Math.max(11, LightTexture.block(light)), LightTexture.sky(light)));
+    }
+    static void panel(PoseStack ps, MultiBufferSource buf, WallPicture pic, net.minecraft.core.Direction facing, float w, float h, float THICK, int light, int lit) {
         ps.pushPose();
         ps.translate(0.5, 0.5, 0.5);
-        ps.mulPose(Axis.YP.rotationDegrees(-be.getBlockState().getValue(LaminaBlock.FACING).toYRot()));
+        ps.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
         ps.translate(-0.5, -0.5, -0.499);                           // esquina de abajo a la izquierda, pegada a la pared
         PoseStack.Pose p = ps.last();
-        // Se lee aunque este oscuro: al menos la luz de una antorcha cercana
-        int lit = LightTexture.pack(Math.max(11, LightTexture.block(light)), LightTexture.sky(light));
         VertexConsumer side = buf.getBuffer(RenderType.entitySolid(WHITE));
         int c = Theme.GRAPHITE;
         quad(side, p, light, c, 0, 0, 0, 0, 0, THICK, 0, h, THICK, 0, h, 0, -1, 0);

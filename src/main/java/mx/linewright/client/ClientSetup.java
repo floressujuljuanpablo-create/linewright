@@ -42,6 +42,7 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
         e.registerBlockEntityRenderer(Linewright.LAMINA_PARED_BE.get(), WallRenderer::new);
+        e.registerBlockEntityRenderer(Linewright.TABLERO_BE.get(), TableroRenderer::new);
     }
 
     /** Con el raton sobre un objeto de JEI o de un inventario, abre su plano. */
@@ -63,7 +64,7 @@ public final class ClientSetup {
             })).then(net.minecraft.commands.Commands.literal("obra").executes(c -> { Equipo.share(); return 1; })
                     .then(net.minecraft.commands.Commands.argument("cual", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> { Equipo.join(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "cual")); return 1; }))));
         }
-        @SubscribeEvent public static void out(ClientPlayerNetworkEvent.LoggingOut e) { PlannerScreen.forget(); WallPicture.clear(); Existencias.forget(); Fabricas.forget(); Fantasma.leave(); Equipo.forget(); }
+        @SubscribeEvent public static void out(ClientPlayerNetworkEvent.LoggingOut e) { PlannerScreen.forget(); WallPicture.clear(); Existencias.forget(); Fabricas.forget(); Fantasma.leave(); Equipo.forget(); Tablero.forget(); }
         @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre e) {
             Screen s = e.getScreen();
             if (s instanceof PlannerScreen || !PLAN.isActiveAndMatches(InputConstants.getKey(e.getKeyCode(), e.getScanCode())) || writing(s)) return;
@@ -114,6 +115,11 @@ public final class ClientSetup {
             if (p == null) return;
             e.setCanceled(true);
             e.setSwingHand(false);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level.getBlockState(p).is(Linewright.TABLERO.get())) {
+                if (e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) mc.gameMode.useItemOn(mc.player, e.getHand(), new net.minecraft.world.phys.BlockHitResult(p.getCenter(), mc.level.getBlockState(p).getValue(mx.linewright.TableroBlock.FACING), p, false));
+                return;
+            }
             ClientHooks.openWall(p);
         }
     }

@@ -96,6 +96,14 @@ C=(185,89,47,255); S=(51,57,59,255)
 q.rectangle((4,3,6,5),fill=S); q.rectangle((4,8,6,10),fill=S); q.rectangle((9,5,11,8),fill=C); q.point([(7,4),(8,4),(8,5),(7,9),(8,9),(8,8)],C); q.line((4,12,11,12),fill=(150,140,120,255))
 j.save(R+"item/lamina.png")
 Image.new("RGBA",(16,16),(245,240,227,255)).save(R+"block/lamina_fondo.png")
+# tablero de control: marco de cobre, pantalla oscura y un foco por renglon
+q=Image.new("RGBA",(16,16),(0,0,0,0)); p=ImageDraw.Draw(q)
+p.rectangle((1,2,14,13),fill=(51,57,59,255)); p.rectangle((2,3,13,12),fill=CU); p.rectangle((3,4,12,11),fill=(28,35,34,255))
+p.line((2,3,13,3),fill=CL)
+for y,c,w in((5,(111,203,134,255),11),(7,(111,203,134,255),9),(9,(240,100,79,255),10)):
+    p.point((4,y),fill=c); p.line((6,y,w,y),fill=(241,235,220,255)); 
+q.save(R+"item/tablero.png")
+Image.new("RGBA",(16,16),(51,57,59,255)).save(R+"block/tablero.png")
 if len(sys.argv)>2:      # hoja de muestra para revisar
     v=Image.new("RGBA",(1130,420),(224,217,201,255)); k=Image.new("RGBA",out.size,(51,57,59,255)); k.putalpha(out.getchannel("A")); v.alpha_composite(k.resize((768,384)),(10,10))
     v.alpha_composite(Image.open(R+"gui/compas.png"),(800,10)); v.alpha_composite(i.resize((160,160),0),(790,200)); v.alpha_composite(j.resize((160,160),0),(960,200)); v.save(sys.argv[2])

@@ -19,6 +19,7 @@ public final class ClientHooks {
     public static void force(mx.linewright.net.FuerzaPayload p) { Fabricas.force(p); }
     public static void read(mx.linewright.net.LecturaPayload.Respuesta p) { Leer.answer(p); }
     public static void alert(mx.linewright.net.AvisoPayload p) { Fabricas.alert(p); }
+    public static void board(mx.linewright.net.TableroPayload p) { Tablero.answer(p); }
     public static void works(mx.linewright.net.ObraPayload.Lista p) { Equipo.answer(p); }
     /** Abre el plano de un objeto desde JEI o desde un inventario. Si hay un portaplanos en la barra, lo toma para poder guardar. */
     public static void openItem(Item item) {

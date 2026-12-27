@@ -9,6 +9,7 @@ import mx.linewright.PlanData;
 import mx.linewright.PlanSpec;
 import mx.linewright.LaminaBlock;
 import mx.linewright.LaminaBlockEntity;
+import mx.linewright.TableroBlockEntity;
 import mx.linewright.Solver;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -73,6 +74,18 @@ final class WallPicture extends AbstractTexture {
         if (p.w != be.getWidth() || p.h != be.getHeight() || p.zoom != be.getZoom()) { p.w = be.getWidth(); p.h = be.getHeight(); p.zoom = be.getZoom(); p.drawn = 0; }
         return p;
     }
+    private TableroBlockEntity board;
+    static WallPicture want(TableroBlockEntity be) {
+        WallPicture p = ALL.get(be.getBlockPos());
+        if (p == null) {
+            ALL.put(be.getBlockPos(), p = new WallPicture(be.getBlockPos()));
+            Minecraft.getInstance().getTextureManager().register(p.id, p);
+        }
+        p.seen = Util.getMillis();
+        p.dist = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(be.getBlockPos().getCenter());
+        if (p.board != be || p.w != be.width() || p.h != be.height()) { p.board = be; p.w = be.width(); p.h = be.height(); p.drawn = 0; }
+        return p;
+    }
     boolean ready() { return target != null; }
 
     static void clear() {
@@ -93,7 +106,7 @@ final class WallPicture extends AbstractTexture {
             WallPicture p = it.next();
             if (now - p.seen > 10_000) { p.drop(); it.remove(); continue; }
             // De cerca se mueve; de lejos casi no se nota y basta con refrescarla de vez en cuando
-            long every = p.dist < 8 ? 50 : p.dist < 20 ? 200 : 2000;
+            long every = p.board != null ? p.dist < 24 ? 250 : 1000 : p.dist < 8 ? 50 : p.dist < 20 ? 200 : 2000;
             if (now - p.seen < 500 && now - p.drawn >= every) { p.drawn = now; p.paint(); any = true; }
         }
         if (any) Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
@@ -132,6 +145,7 @@ final class WallPicture extends AbstractTexture {
 
     private void content(GuiGraphics g, int k, int W, int H) {
         Font f = Ui.font(k);
+        if (board != null) { Tablero.draw(g, k, board, W, H); return; }
         float in = 7, top = in, low = 20;
         Ui.grid(g, 0, 0, W, H, 12, in, top);
         if (diagram != null && diagram.root != null) {
@@ -183,7 +197,8 @@ final class WallPicture extends AbstractTexture {
         if (mc.hitResult != null && mc.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.MISS) reach = Math.min(reach, mc.hitResult.getLocation().distanceTo(eye) + 0.12);
         BlockPos best = null;
         for (WallPicture p : ALL.values()) {
-            if (!(mc.level.getBlockEntity(p.pos) instanceof LaminaBlockEntity be) || Util.getMillis() - p.seen > 500) continue;
+            var be = mc.level.getBlockEntity(p.pos);
+            if (!(be instanceof LaminaBlockEntity) && !(be instanceof TableroBlockEntity) || Util.getMillis() - p.seen > 500) continue;
             Direction out = be.getBlockState().getValue(LaminaBlock.FACING), right = out.getCounterClockWise();
             Vec3 o = p.pos.getCenter().subtract(Vec3.atLowerCornerOf(out.getNormal()).scale(0.45)), n = Vec3.atLowerCornerOf(out.getNormal());
             double d = dir.dot(n);
@@ -192,7 +207,7 @@ final class WallPicture extends AbstractTexture {
             if (t < 0 || t > reach) continue;
             Vec3 q = eye.add(dir.scale(t)).subtract(o);
             double u = q.dot(Vec3.atLowerCornerOf(right.getNormal())) + 0.5, v = q.y + 0.5;
-            if (u < 0 || u > be.getWidth() || v < 0 || v > be.getHeight()) continue;
+            if (u < 0 || u > p.w || v < 0 || v > p.h) continue;
             reach = t; best = p.pos;
         }
         return best;
