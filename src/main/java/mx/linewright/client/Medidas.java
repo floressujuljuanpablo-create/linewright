@@ -26,6 +26,8 @@ final class Medidas extends Cajon {
     private PlanSpec last;
     private long since;
     private Traza.Dibujo d;
+    /** Cuantas en version mini harian lo mismo sin ningun paso a mano; 0 si no viene al caso. */
+    private int whole;
 
     Medidas(PlannerScreen p) { super(p); }
 
@@ -39,6 +41,11 @@ final class Medidas extends Cajon {
         spec = now;
         solver = PlannerScreen.solver();
         d = Traza.draw(PlannerScreen.nodes(now), now);
+        whole = 0;
+        if (now.mini() || !now.belts() || d.hand().isEmpty()) return;
+        PlanSpec small = new PlanSpec(now.target(), now.qty(), now.name(), now.minutes(), now.rpm(), now.manual(), now.choices(), now.space(), true, true, false, 0);
+        Traza.Dibujo m = Traza.draw(PlannerScreen.nodes(small), small);
+        if (m.belts() && m.hand().isEmpty()) whole = copies(m);
     }
 
     @Override int icon() { return Ui.SPACE; }
@@ -92,6 +99,7 @@ final class Medidas extends Cajon {
         if (d.cut()) y = text(g, t("espacio_corta", Traza.MAX), y, Theme.WARN) + 3;
         if (spec.belts() && !d.belts()) y = text(g, t("espacio_sin_bandas"), y, Theme.WARN) + 3;
         if (!d.hand().isEmpty()) y = text(g, t("espacio_mano", Fantasma.names(d.hand())), y, Theme.WARN) + 3;
+        if (whole > 0) y = text(g, whole == 1 ? t("mini_completa") : t("mini_completas", whole), y, Theme.INFO) + 3;
 
         float half = (w - 22) / 2f;
         button(g, x + 8, y, half, Ui.GHOST, "espacio_fantasma", p::ghost);
@@ -108,13 +116,14 @@ final class Medidas extends Cajon {
     /** Cuanto hace la version mini en el tiempo pedido. */
     static Component makes(PlanSpec p, Traza.Dibujo d) {
         long n = Math.max(1, (long) Math.floor(p.qty() * d.share()));
-        return d.share() >= 1 ? t("espacio_alcanza", p.qty(), p.minutes()) : t("espacio_hace", n, p.minutes(), p.qty());
+        return d.share() >= 1 ? t("espacio_alcanza", p.qty(), p.minutes()) : t("espacio_hace", n, p.minutes(), p.qty(), copies(d));
     }
+    private static int copies(Traza.Dibujo d) { return (int) Math.ceil(1 / Math.max(1e-4, d.share()) - 1e-6); }
     /** 0 = maquina, 1 = lleva material, 2 = lleva giro. */
     private static int way(net.minecraft.world.level.block.state.BlockState s) {
         return switch (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()) {
-            case "shaft", "cogwheel", "large_cogwheel", "gearbox", "clutch" -> 2;
-            case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass", "brass_funnel", "item_vault", "stockpile_switch", "redstone_link", "stone_bricks" -> 1;
+            case "shaft", "cogwheel", "large_cogwheel", "gearbox", "clutch", "large_water_wheel" -> 2;
+            case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass", "brass_funnel", "item_vault", "stockpile_switch", "redstone_link", "stone_bricks", "water" -> 1;
             default -> 0;
         };
     }

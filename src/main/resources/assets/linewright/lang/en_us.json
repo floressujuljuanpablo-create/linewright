@@ -467,7 +467,7 @@
   "linewright.fantasma.llave": "Join it to the ones in its column: click between them with a wrench",
   "linewright.gui.espacio_mini": "Mini",
   "linewright.gui.espacio_alcanza": "One machine for each step is enough for the %s every %s min.",
-  "linewright.gui.espacio_hace": "One machine for each step. It makes about %s every %s min, instead of %s.",
+  "linewright.gui.espacio_hace": "One machine for each step. It makes about %s every %s min, instead of %s. %s alike make it all.",
   "linewright.fantasma.interruptor": "Watches %1$s: turns on at %2$s and off at %3$s",
   "linewright.fantasma.filtro_hasta": "Filter: %1$s, up to %2$s at a time",
   "linewright.fantasma.brazo": "Before placing it: right-click the depots (take from) and the filtered funnels (deliver to)",
@@ -492,5 +492,7 @@
   "linewright.esquema.ruedas": "Large water wheels: %s. The Schematicannon cannot place water: pour it along one side of each channel, every other block is enough.",
   "linewright.esquema.ruedas_no": "It asks for too much power for water wheels: connect your own source to the shaft end.",
   "linewright.esquema.mantiene": "The line stops by itself when its barrel holds %s. If you build two alike nearby, change the frequency of the redstone links in one of them.",
-  "linewright.esquema.mantiene_no": "I could not add the switch that stops the line."
+  "linewright.esquema.mantiene_no": "I could not add the switch that stops the line.",
+  "linewright.gui.mini_completa": "In Mini this whole line runs with nothing by hand.",
+  "linewright.gui.mini_completas": "In Mini this whole line runs with nothing by hand. You would need %s alike."
 }

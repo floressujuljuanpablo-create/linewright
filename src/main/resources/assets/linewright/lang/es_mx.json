@@ -467,7 +467,7 @@
   "linewright.fantasma.llave": "Únelo con los de su columna: clic entre ellos con la llave",
   "linewright.gui.espacio_mini": "Mini",
   "linewright.gui.espacio_alcanza": "Con una máquina por paso alcanza para los %s cada %s min.",
-  "linewright.gui.espacio_hace": "Una máquina por paso. Hace unos %s cada %s min, en vez de %s.",
+  "linewright.gui.espacio_hace": "Una máquina por paso. Hace unos %s cada %s min, en vez de %s. Con %s iguales se alcanza.",
   "linewright.fantasma.interruptor": "Vigila %1$s: avisa al juntar %2$s y deja de avisar al bajar a %3$s",
   "linewright.fantasma.filtro_hasta": "Filtro: %1$s, hasta %2$s a la vez",
   "linewright.fantasma.brazo": "Antes de ponerlo: clic derecho a los depósitos (de ahí toma) y a los embudos con filtro (ahí entrega)",
@@ -492,5 +492,7 @@
   "linewright.esquema.ruedas": "Ruedas hidráulicas grandes: %s. El cañón de esquemas no pone agua: échala a lo largo de un lado de cada canal, basta un bloque sí y otro no.",
   "linewright.esquema.ruedas_no": "Pide demasiado giro para moverla con ruedas hidráulicas: conecta tu propia fuente a la punta.",
   "linewright.esquema.mantiene": "La línea se para sola cuando su barril junta %s. Si pones dos iguales cerca, cámbiale la frecuencia a los enlaces de redstone de una.",
-  "linewright.esquema.mantiene_no": "No pude poner el interruptor que para la línea."
+  "linewright.esquema.mantiene_no": "No pude poner el interruptor que para la línea.",
+  "linewright.gui.mini_completa": "En Mini esta línea queda completa, sin nada a mano.",
+  "linewright.gui.mini_completas": "En Mini esta línea queda completa, sin nada a mano. Harían falta %s iguales."
 }
