@@ -470,6 +470,8 @@
   "linewright.gui.espacio_hace": "One machine for each step. It makes about %s every %s min, instead of %s.",
   "linewright.fantasma.interruptor": "Watches %1$s: turns on at %2$s and off at %3$s",
   "linewright.fantasma.filtro_hasta": "Filter: %1$s, up to %2$s at a time",
+  "linewright.fantasma.brazo": "Before placing it: right-click the depots (take from) and the filtered funnels (deliver to)",
+  "linewright.fantasma.tapa": "Needs a crafter slot cover",
   "linewright.fantasma.filtro_solo": "Filter: only %s (list filter item)",
   "linewright.esquema.resto_mini": "Fill the material barrels, most of them at the top, and light the burners. The result comes out in a barrel on the ground floor. If the fans pull air in, reverse the rotation."
 }

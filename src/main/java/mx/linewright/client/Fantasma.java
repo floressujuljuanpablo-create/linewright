@@ -240,6 +240,8 @@ final class Fantasma {
     }
     /** El filtro que hay que ponerle a mano a un embudo, una tolva o una sierra. */
     private static Component filter(CompoundTag t) {
+        if (t != null && t.contains("InteractionPoints")) return Component.translatable("linewright.fantasma.brazo");
+        if (t != null && t.getBoolean("Cover")) return Component.translatable("linewright.fantasma.tapa");
         if (t != null && t.contains("ConnectedInput")) return Component.translatable("linewright.fantasma.llave");
         if (t == null || !t.contains("Filter")) return null;
         CompoundTag f = t.getCompound("Filter");

@@ -46,6 +46,8 @@ final class Bandas {
         List<Traza.Etapa> all;
         /** Ensambladores de cada unidad, a lo ancho y a lo alto. */
         int wide = 1, high = 1;
+        /** Con varios materiales o con huecos: solo se arma pegado a un almacen. */
+        boolean mixed;
         /** Sus maquinas ya acomodadas, si se conecta a mano: no cambian de un intento a otro. */
         List<Traza.Dibujo> apart;
     }
@@ -65,6 +67,8 @@ final class Bandas {
     private final boolean flow;
     /** Una sola maquina por paso, cada material que se trae en su propio barril junto a quien lo usa, y las troncales pegadas. */
     private final boolean mini;
+    /** Se va a armar pegado a un almacen. */
+    private boolean hub;
     /** Que parte de lo pedido alcanza a hacer. */
     private double share = 1;
     /** Con un almacen al centro: si cupo en el espacio pedido, donde empieza cada piso y cuanto mide. */
@@ -183,7 +187,7 @@ final class Bandas {
         if (mini) {
             final double part = share;
             final List<Step> all = steps;
-            java.util.function.Supplier<Bandas> fresh = () -> { Bandas b = new Bandas(all, wet, true); b.share = part; b.nets(of, minutes); return b; };
+            java.util.function.Supplier<Bandas> fresh = () -> { Bandas b = new Bandas(all, wet, true); b.hub = true; b.share = part; b.nets(of, minutes); return b; };
             if (Nucleo.knows(fresh.get())) best = Nucleo.best(fresh, e);
             if (best != null) return best.draw(cut, best.fits);
         }
@@ -267,6 +271,7 @@ final class Bandas {
     private static int batch(Step s) { return Math.max(1, Math.min(16, (int) Math.ceil(s.rate / s.many / 7))); }
     private void kind(Step s) {
         s.kind = Kind.HAND;
+        s.mixed = false;
         if (s.all.size() != 1 || s.node.stages.size() != 1 || s.node.loops > 1 || s.node.thing.isFluid() && (!flow || !s.fluids.isEmpty())) return;
         Traza.Etapa e = s.all.get(0);
         s.stage = e.stage(); s.machine = e.machine(); s.many = e.many();
@@ -282,10 +287,19 @@ final class Bandas {
             case "create:deployer" -> wet == 0 && (solid == 2 || solid == 1 && s.node.children.stream().anyMatch(c -> c.keep)) ? Kind.DEPLOYER : null;
             case "create:crushing_wheel" -> one ? Kind.WHEELS : null;
             case "create:spout" -> solid == 1 && wet == 1 ? Kind.DEPOT : null;
-            case "create:mechanical_crafter" -> one && grid(s) ? Kind.CRAFTER : null;
+            case "create:mechanical_crafter" -> one && grid(s) && (!hub || s.high < 3) || hub && wet == 0 && mixed(s) ? Kind.CRAFTER : null;
             default -> null;
         };
         if (k != null && (!s.node.thing.isFluid() || k == Kind.BASIN)) s.kind = k;
+    }
+
+    /** Cada casilla con lo suyo, hasta de tres por tres. */
+    private static boolean mixed(Step s) {
+        int n = s.node.cells.length, w = s.node.shapeWide;
+        if (n == 0 || w < 1 || w > 3 || n % w != 0 || n / w > 3 || s.in.isEmpty() || s.in.size() > 6) return false;
+        for (Thing t : s.node.cells) if (t != null && s.in.stream().noneMatch(q -> q.thing.equals(t))) return false;
+        s.wide = w; s.high = n / w;
+        return s.mixed = true;
     }
 
     /** Una receta de un solo material y sin huecos: cada columna se surte sola por abajo. */

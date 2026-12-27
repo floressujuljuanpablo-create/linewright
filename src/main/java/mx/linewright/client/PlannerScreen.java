@@ -119,6 +119,7 @@ public class PlannerScreen extends Screen {
             n.shapeWide = r.getWidth();
             n.shape = new boolean[r.getIngredients().size()];
             for (int i = 0; i < n.shape.length; i++) n.shape[i] = !r.getIngredients().get(i).isEmpty();
+            n.cells(r.getIngredients());
         }
         s.choices.clear();
         s.choices.putAll(keep);

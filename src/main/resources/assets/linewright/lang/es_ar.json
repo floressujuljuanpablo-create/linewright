@@ -470,6 +470,8 @@
   "linewright.gui.espacio_hace": "Una máquina por paso. Hace unos %s cada %s min, en vez de %s.",
   "linewright.fantasma.interruptor": "Vigila %1$s: avisa al juntar %2$s y deja de avisar al bajar a %3$s",
   "linewright.fantasma.filtro_hasta": "Filtro: %1$s, hasta %2$s a la vez",
+  "linewright.fantasma.brazo": "Antes de ponerlo: clic derecho a los depósitos (de ahí toma) y a los embudos con filtro (ahí entrega)",
+  "linewright.fantasma.tapa": "Lleva una tapa para ranura de ensamblador",
   "linewright.fantasma.filtro_solo": "Filtro: solo %s (objeto filtro)",
   "linewright.esquema.resto_mini": "Llena los barriles de materiales, casi todos hasta arriba, y prende los quemadores. El resultado sale en un barril de la planta baja. Si los ventiladores jalan aire, invierte el giro."
 }

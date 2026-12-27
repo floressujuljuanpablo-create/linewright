@@ -68,6 +68,25 @@ public class Solver {
         /** Que casillas usa la receta en los ensambladores mecanicos, de izquierda a derecha y de arriba a abajo; vacio si no importa. */
         public boolean[] shape = {};
         public int shapeWide;
+        /** Que lleva cada casilla (null = vacia); no hay si alguna no se reconoce. */
+        public Thing[] cells = {};
+        /** Reparte en las casillas lo que de verdad usa la linea: primero las que admiten una sola cosa. */
+        public void cells(List<net.minecraft.world.item.crafting.Ingredient> l) {
+            cells = new Thing[0];
+            Thing[] r = new Thing[l.size()];
+            long[] left = new long[children.size()];
+            for (int i = 0; i < left.length; i++) left[i] = children.get(i).keep || children.get(i).thing.isFluid() ? 0 : i < amounts.size() ? amounts.get(i) / Math.max(1, crafts) : 0;
+            for (boolean one : new boolean[]{true, false}) for (int i = 0; i < r.length; i++) {
+                if (r[i] != null || l.get(i).isEmpty()) continue;
+                int hit = -1, many = 0;
+                for (int c = 0; c < left.length; c++) if (left[c] > 0 && l.get(i).test(new ItemStack(children.get(c).thing.item()))) { if (hit < 0) hit = c; many++; }
+                if (hit < 0) return;
+                if (one && many > 1) continue;
+                r[i] = children.get(hit).thing; left[hit]--;
+            }
+            for (long x : left) if (x > 0) return;
+            cells = r;
+        }
         /** Juegos de maquinas para terminar a tiempo y piezas de cada una. */
         public int groups = 1;
         /** Cuanto del tiempo pedido trabajaria una sola maquina; con mas de 1 no alcanza a terminar. */

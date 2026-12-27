@@ -35,8 +35,111 @@ final class Nucleo {
         // Donde quedo
         int side, at, way;
         final Map<Integer, Integer> turn = new HashMap<>();
+        Muro wall;
         Unidad(Bandas.Step s, Bandas.Uso use, Thing t) { this.s = s; this.use = use; thing = t; }
         int slot(int k) { return way > 0 ? at + k : at + wide - 1 - k; }
+    }
+
+    /**
+     * Ensambladores en un muro paralelo al almacen (a = 3). Cada material sale a su deposito (a = 1) y un brazo lo reparte por los embudos con filtro de atras del muro (a = 2).
+     * Con tolvas cada una guardaria cinco pilas antes de entregar; asi solo espera lo de una pieza.
+     */
+    private static final class Muro {
+        /** Lo que lleva cada lugar [desde el primero][altura]; el que solo deja pasar lleva tapa. */
+        final Thing[][] in; final boolean[][] on;
+        /** Lugar por donde entra el giro, y altura de la salida. */
+        int tap, exit = 2;
+        final List<Thing> all = new ArrayList<>();
+        final List<Integer> many = new ArrayList<>();
+        /** Los que llevan lo mismo y se tocan se surten juntos. */
+        final List<List<int[]>> groups = new ArrayList<>();
+        /** Donde va cada deposito {lugar, altura}. */
+        final List<int[]> depots = new ArrayList<>();
+        Muro(int w) { in = new Thing[w][3]; on = new boolean[w][3]; }
+        Cara edge(int k) { return depots.stream().anyMatch(d -> d[0] == k) ? Cara.EMBUDO : Cara.NADA; }
+    }
+    private static Muro wall(Bandas.Step s, boolean paused) {
+        int w = s.wide, h = s.high;
+        Muro m = new Muro(w);
+        for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) {
+            Thing t = s.node.cells[r * w + c];
+            if (t == null) continue;
+            m.in[c][2 - r] = t;
+            for (int q = c; q < w; q++) m.on[q][2 - r] = true;
+            for (int y = 2 - r; y <= m.exit; y++) m.on[w - 1][y] = true;
+            int i = m.all.indexOf(t);
+            if (i < 0) { m.all.add(t); m.many.add(1); } else m.many.set(i, m.many.get(i) + 1);
+        }
+        for (int k = 0; k < w; k++) if (m.on[k][2]) m.tap = k;
+        boolean[][] seen = new boolean[w][3];
+        for (int y = 2; y >= 0; y--) for (int k = 0; k < w; k++) {
+            if (m.in[k][y] == null || seen[k][y]) continue;
+            List<int[]> g = new ArrayList<>(List.of(new int[]{k, y}));
+            seen[k][y] = true;
+            for (int i = 0; i < g.size(); i++) for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int x = g.get(i)[0] + d[0], v = g.get(i)[1] + d[1];
+                if (x >= 0 && x < w && v >= 0 && v < 3 && !seen[x][v] && m.in[k][y].equals(m.in[x][v])) { seen[x][v] = true; g.add(new int[]{x, v}); }
+            }
+            m.groups.add(g);
+        }
+        // En el lugar del brazo va el interruptor y lo que regresa al almacen
+        for (int k = 0; k < w + 2; k++) for (int y = 0; y <= 2; y += 2) if (m.depots.size() < m.all.size() && !(paused && k == w)) m.depots.add(new int[]{k, y});
+        return m.depots.size() < m.all.size() ? null : m;
+    }
+    private void wall(Unidad u, Bandas.Uso use) {
+        Muro m = u.wall;
+        int f = u.side, w = m.in.length, z = u.slot(w);
+        String go = u.way > 0 ? "right" : "left";
+        BlockPos arm = at(f, 2, 1, z);
+        ListTag points = new ListTag();
+        for (int i = 0; i < m.all.size(); i++) {
+            int[] d = m.depots.get(i);
+            set(f, 1, d[1], u.slot(d[0]), "create:depot");
+            set(f, 1, d[1] + 1, u.slot(d[0]), "create:brass_belt_funnel", "facing", "east", "shape", "pushing");
+            CompoundTag c = Bandas.only("create:funnel", m.all.get(i));
+            c.putInt("FilterAmount", m.many.get(i)); c.putBoolean("UpTo", true);
+            nbt(f, 1, d[1] + 1, u.slot(d[0]), c);
+            points.add(point("create:depot", "TAKE", at(f, 1, d[1], u.slot(d[0])).subtract(arm)));
+        }
+        CompoundTag[][] nbt = new CompoundTag[w][3];
+        for (List<int[]> g : m.groups) {
+            int[] c = g.get(0);
+            set(f, 2, c[1], u.slot(c[0]), "create:brass_funnel", "facing", "west", "extracting", "false");
+            nbt(f, 2, c[1], u.slot(c[0]), Bandas.only("create:funnel", m.in[c[0]][c[1]]));
+            points.add(point("create:funnel", "DEPOSIT", at(f, 2, c[1], u.slot(c[0])).subtract(arm)));
+            BlockPos head = at(f, 3, c[1], u.slot(c[0]));
+            if (g.size() > 1) for (int[] q : g) {
+                BlockPos me = at(f, 3, q[1], u.slot(q[0]));
+                ListTag all = new ListTag();
+                if (me.equals(head)) for (int[] o : g) all.add(offset(at(f, 3, o[1], u.slot(o[0])).subtract(me))); else all.add(offset(head.subtract(me)));
+                CompoundTag in = new CompoundTag(), n = new CompoundTag();
+                in.putBoolean("Controller", me.equals(head)); in.put("Data", all);
+                n.putString("id", "create:mechanical_crafter"); n.put("ConnectedInput", in);
+                nbt[q[0]][q[1]] = n;
+            }
+        }
+        for (int k = 0; k < w; k++) for (int y = 0; y < 3; y++) {
+            if (!m.on[k][y]) continue;
+            set(f, 3, y, u.slot(k), u.s.machine, "facing", "west", "pointing", k < w - 1 || y == m.exit ? go : "up");
+            CompoundTag n = nbt[k][y];
+            if (m.in[k][y] == null) { n = new CompoundTag(); n.putString("id", "create:mechanical_crafter"); n.putBoolean("Cover", true); }
+            if (n != null) nbt(f, 3, y, u.slot(k), n);
+        }
+        set(f, 2, 1, z, "create:mechanical_arm", "ceiling", "false");
+        CompoundTag c = new CompoundTag();
+        c.putString("id", "create:mechanical_arm"); c.put("InteractionPoints", points);
+        nbt(f, 2, 1, z, c);
+        if (use != null) barrel(f, 3, m.exit, z, List.of(u.thing), use);
+        else {
+            for (int a = 1; a <= 3; a++) set(f, a, m.exit, z, "minecraft:hopper", "facing", "west");
+            // Con bastante en el almacen se para el brazo
+            pause(f, 1, z, u.s);
+        }
+    }
+    private static CompoundTag point(String type, String mode, BlockPos p) {
+        CompoundTag c = new CompoundTag();
+        c.putString("Type", type); c.putString("Mode", mode); c.put("Pos", new IntArrayTag(new int[]{p.getX(), p.getY(), p.getZ()}));
+        return c;
     }
 
     private final Bandas b;
@@ -55,7 +158,7 @@ final class Nucleo {
             if (s.node.thing.isFluid() && s.kind != Bandas.Kind.HAND) return false;
             if (s.kind == Bandas.Kind.HAND) continue;
             n++;
-            if (s.kind == Bandas.Kind.CRAFTER && s.high > 2 || s.in.isEmpty()) return false;
+            if (s.kind == Bandas.Kind.CRAFTER && !s.mixed && s.high > 2 || s.in.isEmpty()) return false;
         }
         return n > 0;
     }
@@ -67,7 +170,7 @@ final class Nucleo {
         for (int l = 1; l <= LONGEST; l++) {
             Bandas b = fresh.get();
             Nucleo n = new Nucleo(b, l);
-            if (!n.plan()) continue;
+            if (!n.plan()) { com.mojang.logging.LogUtils.getLogger().debug("Linewright: hub layout {} does not fit", l); continue; }
             n.build();
             if (b.clash != null) { com.mojang.logging.LogUtils.getLogger().debug("Linewright: hub layout {} discarded: {}", l, b.clash); continue; }
             BlockPos z = b.size();
@@ -88,7 +191,7 @@ final class Nucleo {
             int to = from;
             while (to < steps.size()) {
                 List<Unidad> l = units(from, to + 1);
-                if (!pack(l)) break;
+                if (l == null || !pack(l)) break;
                 fit = l; to++;
             }
             if (fit == null || floors.size() >= FLOORS) return false;
@@ -126,7 +229,7 @@ final class Nucleo {
     private List<Unidad> units(int from, int to) {
         List<Unidad> l = new ArrayList<>();
         List<Bandas.Step> mine = steps.subList(from, to);
-        for (Bandas.Step s : mine) l.add(machine(s));
+        for (Bandas.Step s : mine) { Unidad u = machine(s); if (s.mixed && u.wall == null) return null; l.add(u); }
         if (mine.stream().anyMatch(s -> s.node.extra() && use(s) == null)) l.add(new Unidad(null, Bandas.Uso.EXTRA, mine.get(0).node.thing));
         // Lo que ademas se lleva a un paso a mano
         for (Bandas.Step s : mine) if (use(s) == null && b.steps.stream().anyMatch(q -> q.kind == Bandas.Kind.HAND && q.index > s.index && q.in.contains(s.out))) l.add(new Unidad(s, Bandas.Uso.HAND, s.node.thing));
@@ -140,7 +243,12 @@ final class Nucleo {
         // Todo lo que regresa al almacen lleva tope: si no, lo que sobra de una cosa lo llena y ya no cabe lo demas
         u.paused = use(s) == null;
         u.first = Cara.EMBUDO;
-        switch (s.kind) {
+        if (s.mixed) {
+            u.wall = wall(s, u.paused);
+            u.wide = s.wide + 2;
+            if (u.wall != null) { u.taps = new int[][]{{u.wall.tap, 0}, {s.wide + 1, 0}}; u.last = u.wall.edge(u.wide - 1); }
+            return u;
+        } else switch (s.kind) {
             case MILL, CRAFTER -> {
                 u.wide = u.paused ? 2 : 1;
                 u.taps = s.kind == Bandas.Kind.MILL ? new int[][]{{0, 0}} : new int[][]{{0, 0, 1}};
@@ -303,7 +411,8 @@ final class Nucleo {
             return;
         }
         Bandas.Step s = u.s;
-        b.marks.put(s.index, at(f, 3, 2, z));
+        b.marks.put(s.index, at(f, s.mixed ? 4 : 3, 2, z));
+        if (s.mixed) { wall(u, use(s)); return; }
         List<Bandas.Net> l = pair(s) ? feeds(s) : s.in;
         List<Thing> raw = l.stream().map(n -> n.thing).toList();
         Bandas.Uso use = use(s);
@@ -527,6 +636,10 @@ final class Nucleo {
         int f = u.side, k = u.way > 0 ? s - u.at : u.at + u.wide - 1 - s;
         boolean wet = !u.s.fluids.isEmpty();
         switch (u.s.kind) {
+            case CRAFTER -> {
+                if (k < u.s.wide) { gearbox(f, 2, 3, s, "y"); cog(f, 3, 3, s, "x"); }
+                else { gearbox(f, 2, 3, s, "x"); shaft(f, 2, 2, s, "y"); cog(f, 2, 1, s, "y"); }
+            }
             case MILL -> { gearbox(f, 2, 3, s, "x"); cog(f, 2, 2, s, "y"); }
             case SAW, WHEELS -> { gearbox(f, 2, 3, s, "x"); gearbox(f, 2, 2, s, "z"); }
             case DEPOT, BASIN -> {
