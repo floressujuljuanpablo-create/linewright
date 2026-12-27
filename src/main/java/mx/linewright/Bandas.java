@@ -24,9 +24,9 @@ final class Bandas {
 
     private static final int REACH = 10, LONG = 20;
     private static final int[] EDGES = {5, 7, 9, 12, 15, 19, 25, 32, 40};
-    private enum Kind { DEPOT, BASIN, SAW, MILL, FAN, DEPLOYER, WHEELS, CRAFTER, HAND }
+    enum Kind { DEPOT, BASIN, SAW, MILL, FAN, DEPLOYER, WHEELS, CRAFTER, HAND }
 
-    private static final class Net {
+    static final class Net {
         final Thing thing; final int from;
         final List<Integer> taps = new ArrayList<>(), outs = new ArrayList<>();
         double flow;
@@ -35,7 +35,7 @@ final class Bandas {
         int k, z0, z1;
         Net(Thing t, int from) { thing = t; this.from = from; }
     }
-    private static final class Step {
+    static final class Step {
         Solver.Node node; Kind kind; int many, index;
         String stage = "", machine = "";
         /** Piezas por minuto del primer material. */
@@ -59,33 +59,47 @@ final class Bandas {
         int last() { return xs[xs.length - 1]; }
     }
 
-    private final List<Step> steps;
+    final List<Step> steps;
     private final Map<Thing, Net> nets = new LinkedHashMap<>();
     /** Si se intenta llevar por tubo lo liquido que sale de un paso. */
     private final boolean flow;
-    private Bandas(List<Step> steps, boolean flow) { this.steps = steps; this.flow = flow; }
+    /** Una sola maquina por paso, cada material que se trae en su propio barril junto a quien lo usa, y las troncales pegadas. */
+    private final boolean mini;
+    /** Que parte de lo pedido alcanza a hacer. */
+    private double share = 1;
+    /** Con un almacen al centro: si cupo en el espacio pedido, donde empieza cada piso y cuanto mide. */
+    boolean fits;
+    /** Donde va el letrero de cada paso. */
+    final Map<Integer, BlockPos> marks = new HashMap<>();
+    List<Integer> floors = List.of(0);
+    private Bandas(List<Step> steps, boolean flow, boolean mini) { this.steps = steps; this.flow = flow; this.mini = mini; }
+
+    /** Se trae de fuera y cabe un barril junto a cada maquina que lo pide: no necesita troncal. */
+    private boolean local(Net n) { return mini && n.from < 0; }
+    /** El resultado: cae directo en su barril. */
+    private boolean direct(Net n) { return mini && n.taps.isEmpty(); }
 
     // ---------- armado ----------
 
     private final Map<BlockPos, Traza.Pieza> put = new LinkedHashMap<>();
     private final Map<BlockPos, CompoundTag> data = new HashMap<>();
-    private final List<Traza.Barril> barrels = new ArrayList<>();
-    private int step;
+    final List<Traza.Barril> barrels = new ArrayList<>();
+    int step;
     /** Algo cayo encima de otra cosa: ese acomodo no sirve. */
-    private String clash;
+    String clash;
 
     private void put(int x, int y, int z, BlockState s) { put(x, y, z, s, ItemStack.EMPTY); }
-    private void put(int x, int y, int z, BlockState s, ItemStack icon) {
+    void put(int x, int y, int z, BlockState s, ItemStack icon) {
         BlockPos p = new BlockPos(x, y, z);
         Traza.Pieza old = put.putIfAbsent(p, new Traza.Pieza(p, s, icon, step));
         if (old != null && clash == null) clash = p.toShortString() + " " + old.state() + " / " + s;
     }
-    private void put(int x, int y, int z, String id, String... props) {
+    void put(int x, int y, int z, String id, String... props) {
         // Los ejes y engranes no tienen modelo quieto: en la fabrica fantasma se dibujan como objeto
         put(x, y, z, Traza.block(id, props), id.equals("create:shaft") || id.equals("create:cogwheel") ? PlanData.stackOf(ResourceLocation.parse(id)) : ItemStack.EMPTY);
     }
-    private boolean free(int x, int y, int z) { return !put.containsKey(new BlockPos(x, y, z)); }
-    private void data(int x, int y, int z, CompoundTag t) { data.put(new BlockPos(x, y, z), t); }
+    boolean free(int x, int y, int z) { return !put.containsKey(new BlockPos(x, y, z)); }
+    void data(int x, int y, int z, CompoundTag t) { data.put(new BlockPos(x, y, z), t); }
     private void shaft(int x, int y, int z, String axis) { put(x, y, z, "create:shaft", "axis", axis); }
     private void cog(int x, int y, int z, String axis) { put(x, y, z, "create:cogwheel", "axis", axis); }
     private void gearbox(int x, int y, int z, String axis) { put(x, y, z, "create:gearbox", "axis", axis); }
@@ -98,13 +112,14 @@ final class Bandas {
     private void funnel(int x, int y, int z, String facing, boolean push, boolean brass) { put(x, y, z, brass ? "create:brass_belt_funnel" : "create:andesite_belt_funnel", "facing", facing, "shape", push ? "pushing" : "retracted"); }
 
     private static CompoundTag item(Thing t) { CompoundTag c = new CompoundTag(); c.putString("id", t.id().toString()); c.putInt("count", 1); return c; }
-    private static CompoundTag only(String id, Thing t) { CompoundTag c = new CompoundTag(); c.putString("id", id); c.put("Filter", item(t)); return c; }
+    static CompoundTag only(String id, Thing t) { CompoundTag c = new CompoundTag(); c.putString("id", id); c.put("Filter", item(t)); return c; }
     /** Filtro de Create en modo "todo menos esto". */
-    private static CompoundTag except(String id, List<Thing> l) {
+    static CompoundTag except(String id, List<Thing> l) { return list(id, l, true); }
+    static CompoundTag list(String id, List<Thing> l, boolean not) {
         ListTag items = new ListTag();
         for (int i = 0; i < l.size(); i++) { CompoundTag e = new CompoundTag(); e.putInt("slot", i); e.put("item", item(l.get(i))); items.add(e); }
         CompoundTag parts = new CompoundTag(), f = new CompoundTag(), c = new CompoundTag();
-        parts.putByte("create:filter_items_blacklist", (byte) 1);
+        if (not) parts.putByte("create:filter_items_blacklist", (byte) 1);
         parts.put("create:filter_items", items);
         f.putString("id", "create:filter"); f.putInt("count", 1); f.put("components", parts);
         c.putString("id", id); c.put("Filter", f);
@@ -149,21 +164,35 @@ final class Bandas {
 
     // ---------- que se conecta ----------
 
-    static Traza.Dibujo de(List<Acomodo.Etapas> l, Espacio e, boolean cut, int minutes) {
+    static Traza.Dibujo de(List<Acomodo.Etapas> l, Espacio e, boolean cut, int minutes, boolean mini) {
         List<Step> steps = new ArrayList<>();
         Map<Solver.Node, Step> of = new IdentityHashMap<>();
         for (Acomodo.Etapas x : l) { Step s = new Step(); s.node = x.node(); s.all = x.stages(); of.put(x.node(), s); steps.add(s); }
-        steps = sort(steps, of);
+        steps = mini ? near(steps, of) : sort(steps, of);
         for (int i = 0; i < steps.size(); i++) steps.get(i).index = i;
         Bandas best = null;
         boolean fits = false;
         double cost = 0;
         boolean wet = steps.stream().anyMatch(s -> s.node.thing.isFluid());
-        for (int way = wet ? 0 : 1; way < 2 && best == null; way++) for (int edge : EDGES) {
-            Bandas b = new Bandas(steps, way == 0);
+        double share = 1;
+        if (mini) {
+            Bandas b = new Bandas(steps, wet, true);
+            b.nets(of, minutes);
+            for (Step s : steps) share = Math.min(share, 1 / Math.max(1, s.kind == Kind.FAN ? s.rate / FAN : s.node.load));
+        }
+        if (mini) {
+            final double part = share;
+            final List<Step> all = steps;
+            java.util.function.Supplier<Bandas> fresh = () -> { Bandas b = new Bandas(all, wet, true); b.share = part; b.nets(of, minutes); return b; };
+            if (Nucleo.knows(fresh.get())) best = Nucleo.best(fresh, e);
+            if (best != null) return best.draw(cut, best.fits);
+        }
+        for (int way = wet ? 0 : 1; way < 2 && best == null; way++) for (int edge : mini ? new int[]{EDGES[0]} : EDGES) {
+            Bandas b = new Bandas(steps, way == 0, mini);
+            b.share = share;
             b.nets(of, minutes);
             b.build(edge);
-            if (b.clash != null) { com.mojang.logging.LogUtils.getLogger().warn("Linewright: belts layout {} discarded: {}", edge, b.clash); continue; }
+            if (b.clash != null) { com.mojang.logging.LogUtils.getLogger().debug("Linewright: belts layout {} discarded: {}", edge, b.clash); continue; }
             BlockPos z = b.size();
             boolean ok = (e.wide() == 0 || z.getX() <= e.wide()) && (e.deep() == 0 || z.getZ() <= e.deep()) && (e.high() == 0 || z.getY() <= e.high());
             double c = z.getX() * z.getZ() + 0.5 * Math.max(z.getX(), z.getZ()) * Math.max(z.getX(), z.getZ());
@@ -183,6 +212,28 @@ final class Bandas {
         return r;
     }
 
+    /** Las piezas por minuto que seca, lava o funde un ventilador con tandas de dieciseis. */
+    private static final double FAN = 75;
+    /** Cada paso justo despues de lo que necesita, empezando por la rama mas larga: asi las troncales son cortas y comparten columna. */
+    private static List<Step> near(List<Step> l, Map<Solver.Node, Step> of) {
+        List<Step> r = new ArrayList<>();
+        Set<Step> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int i = l.size() - 1; i >= 0; i--) near(l.get(i), of, seen, r);
+        return r;
+    }
+    private static int near(Step s, Map<Solver.Node, Step> of, Set<Step> seen, List<Step> r) {
+        if (s == null || !seen.add(s)) return 0;
+        s.node.children.stream().map(of::get).filter(Objects::nonNull).distinct().sorted(Comparator.comparingInt((Step c) -> -deep(c, of, 0))).forEach(c -> near(c, of, seen, r));
+        r.add(s);
+        return r.size();
+    }
+    private static int deep(Step s, Map<Solver.Node, Step> of, int level) {
+        if (level > 12) return 0;
+        int d = 0;
+        for (Solver.Node c : s.node.children) { Step q = of.get(c); if (q != null && q != s) d = Math.max(d, deep(q, of, level + 1)); }
+        return d + 1;
+    }
+
     private void nets(Map<Solver.Node, Step> of, int minutes) {
         for (Step s : steps) {
             s.in.clear(); s.fluids.clear(); s.out = null;
@@ -196,8 +247,8 @@ final class Bandas {
             need.forEach((t, n) -> {
                 Step from = steps.stream().filter(q -> q.index < s.index && q.node.thing.equals(t)).findFirst().orElse(null);
                 Net net = nets.computeIfAbsent(t, k -> new Net(k, from == null ? -1 : from.index));
-                net.flow += n / Math.max(1, minutes);
-                if (s.in.isEmpty()) s.rate = n / Math.max(1, minutes);
+                net.flow += n * share / Math.max(1, minutes);
+                if (s.in.isEmpty()) s.rate = n * share / Math.max(1, minutes);
                 s.in.add(net);
             });
             kind(s);
@@ -207,7 +258,7 @@ final class Bandas {
         for (Step s : steps) if (s.kind == Kind.WHEELS || s.kind == Kind.FAN && batch(s) > 1) s.in.get(0).bulk = true;
         for (Step s : steps) if (!s.node.thing.isFluid()) {
             s.out = nets.get(s.node.thing);
-            if (s.out == null) { nets.put(s.node.thing, s.out = new Net(s.node.thing, s.index)); s.out.flow = (double) s.node.count / Math.max(1, minutes); }
+            if (s.out == null) { nets.put(s.node.thing, s.out = new Net(s.node.thing, s.index)); s.out.flow = s.node.count * share / Math.max(1, minutes); }
         }
     }
     /** El ventilador tarda lo mismo con una pieza que con dieciseis: cuantas juntar para dar abasto, sin que se queden unas pocas esperando. */
@@ -281,10 +332,15 @@ final class Bandas {
             }
             for (int left = s.many; left > 0; ) {
                 int up = s.kind == Kind.FAN ? 3 : s.kind == Kind.DEPLOYER ? 2 : 1;
+                // El engrane del ventilador queda justo detras de la banda que lleva material al renglon anterior: si se tocan, el giro choca y se rompe
+                if (s.kind == Kind.FAN && !rows.isEmpty()) {
+                    Row old = rows.get(rows.size() - 1);
+                    for (int i = 0; i < old.s.in.size(); i++) if (old.lane(i) == z + up - 4) { up++; break; }
+                }
                 Row r = new Row(s, places(s, left, edge, turn), z + up);
                 rows.add(r);
                 left -= r.xs.length;
-                z += up + (s.kind == Kind.WHEELS || s.kind == Kind.FAN ? 3 : 2);
+                z += up + (s.kind == Kind.WHEELS || s.kind == Kind.FAN ? 3 : mini && s.in.size() == 1 && s.fluids.isEmpty() && s.kind != Kind.SAW && s.kind != Kind.DEPLOYER && !s.node.thing.isFluid() ? 1 : 2);
                 if (s.kind != Kind.FAN && s.kind != Kind.CRAFTER) turn = -turn;
             }
         }
@@ -297,7 +353,8 @@ final class Bandas {
             if (r.s.out != null) { r.s.out.outs.add(r.out()); busy.add(r.out()); }
             if (r.s.kind == Kind.DEPLOYER) busy.add(r.lane(0));
         }
-        List<Net> all = new ArrayList<>(nets.values());
+        List<Net> all = new ArrayList<>(nets.values()), apart = new ArrayList<>();
+        all.removeIf(n -> { if (local(n)) n.k = -2; else if (direct(n)) apart.add(n); return local(n) || direct(n); });
         for (Net n : all) {
             n.z0 = n.from < 0 ? zn : Collections.min(n.outs);
             n.z1 = n.taps.isEmpty() ? Math.max(ze, Collections.max(n.outs) + 1) : Collections.max(n.taps) + 1;
@@ -309,7 +366,7 @@ final class Bandas {
         for (int i = zn + 1; i <= end; i++) if (!busy.contains(i)) can.add(i);
         for (int i = 0; i < can.size(); i++) {
             int at = can.get(i), before = lines.last(), next = i + 1 < can.size() ? can.get(i + 1) : Integer.MAX_VALUE;
-            if (at < before + 3) continue;
+            if (at < before + (mini ? 2 : 3)) continue;
             if (next != Integer.MAX_VALUE && next - before > REACH - 1 || all.stream().anyMatch(n -> n.z0 > before && n.z1 < next && n.z1 >= at && n.z0 <= at)) lines.add(at);
         }
         for (Net n : all) {
@@ -318,7 +375,18 @@ final class Bandas {
         }
         all.sort(Comparator.comparingInt((Net n) -> n.z0).thenComparingInt(n -> n.z1));
         List<int[]> cols = new ArrayList<>();
-        for (Net n : all) {
+        if (mini) {
+            // Pegadas: solo hay que dejar libre, a la derecha de cada una, el lugar del embudo por donde le llega material
+            for (Net n : apart) n.z0 = n.z1 = n.outs.get(0);
+            List<Net> set = new ArrayList<>(), todo = new ArrayList<>(all);
+            todo.addAll(apart);
+            for (Net n : todo) {
+                for (n.k = -2; ; n.k--) if (n.k % REACH != 0 && (n.k + 1) % REACH != 0 && set.stream().noneMatch(q -> q.k == n.k ? q.z0 <= n.z1 + 2 && n.z0 <= q.z1 + 2
+                        : q.k == n.k + 1 ? n.outs.stream().anyMatch(o -> o >= q.z0 && o <= q.z1 + 1) : q.k == n.k - 1 && q.outs.stream().anyMatch(o -> o >= n.z0 && o <= n.z1 + 1))) break;
+                set.add(n);
+            }
+            cols.add(new int[]{set.stream().mapToInt(n -> n.k).min().orElse(-2), 0});
+        } else for (Net n : all) {
             int[] c = cols.stream().filter(q -> q[1] < n.z0).findFirst().orElse(null);
             if (c == null) {
                 int k = cols.isEmpty() ? -3 : cols.get(cols.size() - 1)[0] - 2;
@@ -354,7 +422,8 @@ final class Bandas {
     /** La banda que entra a un renglon, desde su troncal hasta b. */
     private void lane(Net n, int z, int b, TreeSet<Integer> spines) {
         while (spines.contains(b + 1)) b++;
-        funnel(n.k, 2, z, "west", false, brass(n));
+        if (local(n)) { barrel(n.k, 3, z, "up", n.thing, Uso.RAW); funnel(n.k + 1, 3, z, "east", true, brass(n)); }
+        else funnel(n.k, 2, z, "west", false, brass(n));
         belt(n.k + 1, b, 2, z, true, spines);
         put(b + 1, 2, z, "create:andesite_casing");
     }
@@ -363,6 +432,7 @@ final class Bandas {
         int z = r.out();
         belt(from, n.k + 1, 0, z, true, spines);
         funnel(n.k + 1, 1, z, "east", false, brass(n));
+        if (direct(n)) barrel(n.k, 1, z, "up", n.thing, Uso.END);
         if (r.s.kind != Kind.HAND && r.s.node.extra()) {
             put(1, 1, z, "create:brass_belt_funnel", "facing", "south", "shape", "retracted");
             data(1, 1, z, except("create:funnel", List.of(n.thing)));
@@ -383,7 +453,7 @@ final class Bandas {
             int at = r.lane(i);
             if (s.kind == Kind.DEPLOYER && i == 0) {
                 // Lo que se trabaja va abajo, en el deposito; lo que trae el desplegador en la mano, arriba
-                funnel(n.k, 2, at, "west", false, brass(n));
+                if (local(n)) barrel(n.k + 1, 3, at, "up", n.thing, Uso.RAW); else funnel(n.k, 2, at, "west", false, brass(n));
                 chute(n.k + 1, 2, at); chute(n.k + 1, 1, at);
                 int c = b;
                 while (spines.contains(c + 1)) c++;
@@ -534,7 +604,7 @@ final class Bandas {
     }
 
     /** Las maquinas de un paso que se conecta a mano, con sus ejes, en hileras. */
-    private static List<Traza.Dibujo> hand(Step s) {
+    static List<Traza.Dibujo> hand(Step s) {
         List<Acomodo.Etapas> one = List.of(new Acomodo.Etapas(s.node, s.all));
         return List.of(Acomodo.de(one, List.of(), Espacio.FREE, false));
     }
@@ -544,6 +614,7 @@ final class Bandas {
         Step s = r.s;
         for (int i = 0; i < s.in.size(); i++) {
             int z = r.lane(i);
+            if (local(s.in.get(i))) { barrel(4, 3, z, "up", s.in.get(i).thing, Uso.RAW); continue; }
             lane(s.in.get(i), z, 3, spines);
             funnel(3, 3, z, "west", false, false);
             barrel(4, 3, z, "up", s.in.get(i).thing, Uso.HAND);
@@ -552,11 +623,15 @@ final class Bandas {
             int z = r.out();
             belt(2, s.out.k + 1, 0, z, true, spines);
             funnel(s.out.k + 1, 1, z, "east", false, brass(s.out));
+            if (direct(s.out)) barrel(s.out.k, 1, z, "up", s.out.thing, Uso.END);
             funnel(2, 1, z, "west", true, brass(s.out));
             barrel(3, 1, z, "up", s.node.thing, Uso.BACK);
         }
-        int at = r.z, left = Math.max(7, spines.last() + 3);
-        for (Traza.Dibujo d : r.hand) {
+        loose(r.hand, Math.max(7, spines.last() + 3), r.z);
+    }
+    /** Coloca maquinas sueltas desde left hacia la derecha y desde at hacia el fondo; devuelve donde sigue. */
+    int loose(List<Traza.Dibujo> l, int left, int at) {
+        for (Traza.Dibujo d : l) {
             BlockPos by = new BlockPos(left + d.size().getX() - 1 - d.size().getX() / 2, 0, at);
             for (Traza.Pieza p : d.parts()) put(p.pos().getX() + by.getX(), p.pos().getY(), p.pos().getZ() + by.getZ(), p.state(), p.icon());
             d.gears().parts().forEach((p, b) -> put(p.getX() + by.getX(), p.getY(), p.getZ() + by.getZ(), b));
@@ -564,6 +639,7 @@ final class Bandas {
             idle.addAll(d.gears().idle());
             at += d.size().getZ() + 1;
         }
+        return at;
     }
 
     private void trunk(Net n, TreeSet<Integer> lines, List<Row> rows) {
@@ -576,7 +652,7 @@ final class Bandas {
 
     // ---------- giro ----------
 
-    private final List<BlockPos> ends = new ArrayList<>();
+    final List<BlockPos> ends = new ArrayList<>();
 
     private void power(int zn, int ze, TreeSet<Integer> spines, TreeSet<Integer> lines, List<Net> all, int side, List<Row> rows) {
         step = -1;      // de nadie: al dibujar se cuenta con el renglon que tenga mas cerca
@@ -688,7 +764,7 @@ final class Bandas {
 
     private List<Row> rows = List.of();
     private int near(Traza.Pieza p) { return p.step() >= 0 ? p.step() : rows.stream().min(Comparator.comparingInt(r -> Math.abs(r.z - p.pos().getZ()))).map(r -> r.s.index).orElse(0); }
-    private int[] box() {
+    int[] box() {
         int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         for (BlockPos p : put.keySet()) {
             int[] c = {p.getX(), p.getY(), p.getZ()};
@@ -696,7 +772,7 @@ final class Bandas {
         }
         return b;
     }
-    private BlockPos size() { int[] b = box(); return new BlockPos(b[3] - b[0] + 1, b[4] + 1, b[5] - b[2] + 1); }
+    BlockPos size() { int[] b = box(); return new BlockPos(b[3] - b[0] + 1, b[4] + 1, b[5] - b[2] + 1); }
 
     private Traza.Dibujo draw(boolean cut, boolean fits) {
         int[] b = box();
@@ -711,12 +787,13 @@ final class Bandas {
         });
         Traza.Paso[] signs = new Traza.Paso[steps.size()];
         for (Row r : rows) if (signs[r.s.index] == null) signs[r.s.index] = new Traza.Paso(r.s.node.thing, r.s.node.count, new BlockPos(r.xs[0], 7, r.z).offset(by));
+        marks.forEach((i, p) -> signs[i] = new Traza.Paso(steps.get(i).node.thing, steps.get(i).node.count, p.offset(by)));
         List<BlockPos> e = new ArrayList<>();
         for (BlockPos p : ends) e.add(p.offset(by));
         for (BlockPos p : loose) e.add(p.offset(by));
         List<Thing> hand = new ArrayList<>();
         for (Step s : steps) if (s.kind == Kind.HAND) hand.add(s.node.thing);
-        return new Traza.Dibujo(parts, List.of(signs), cut, new Giro.Red(Map.of(), e, idle), z, List.of(0), fits, d,
-                barrels.stream().map(q -> new Traza.Barril(q.pos().offset(by), q.thing(), q.use())).toList(), hand);
+        return new Traza.Dibujo(parts, List.of(signs), cut, new Giro.Red(Map.of(), e, idle), z, floors, fits, d,
+                barrels.stream().map(q -> new Traza.Barril(q.pos().offset(by), q.thing(), q.use())).toList(), hand, share);
     }
 }

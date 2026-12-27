@@ -17,14 +17,14 @@ public final class Ritmo {
     static double ticks(ResourceLocation stage, int rpm, int duration, int slots) {
         double press = 240 / Mth.lerp(Mth.clamp(rpm / 512f, 0, 1), 1, 60);
         return switch (stage.toString()) {
-            case "create:pressing" -> press;
+            case "create:pressing" -> press + 3;
             case "create:compacting", "linewright:compactar" -> press + 10;
             case "create:mixing", "linewright:sin_forma" -> 40 + Mth.clamp(log2(512 / rpm) * Mth.ceil((duration > 0 ? duration / 100f : 1) * 15) + 1, 1, 512);
             case "create:milling" -> (duration > 0 ? duration : 100) / (double) Mth.clamp(rpm / 16, 1, 512);
             case "create:crushing" -> (duration > 0 ? duration : 100) / Mth.clamp(rpm * 4 / 50f / 6f, 0.25, 20) / 64;     // de 64 en 64
-            case "create:cutting" -> (duration > 0 ? duration : 50) / (double) Mth.clamp(rpm / 24f, 1, 128) / 5;
+            case "create:cutting" -> ((duration > 0 ? duration : 50) + 20) / (double) Mth.clamp(rpm / 24f, 1, 128) + 2;     // de una en una
             case "create:deploying", "create:item_application" -> 2500.0 / Mth.clamp(rpm * 2, 8, 512);
-            case "create:filling", "create:emptying" -> 20;
+            case "create:filling", "create:emptying" -> 26;
             case "linewright:ventilador_lava", "linewright:ventilador_fuego", "create:splashing", "create:haunting" -> 150 * 4 / 64.0;   // 64 a la vez
             case "linewright:crafter", "create:mechanical_crafting" -> (slots + 1) * 1000.0 / Mth.clamp(rpm, 4, 250);
             case "create:sandpaper_polishing" -> 32;
@@ -33,18 +33,28 @@ public final class Ritmo {
             default -> stage.getPath().endsWith("_blowing") || Solver.machineFor(stage).toString().equals("create:encased_fan") ? 150 * 4 / 64.0 : duration > 0 ? duration : 100;
         };
     }
+    /** Lo que cambia con una sola maquina siempre surtida, medido en el juego: la mezcladora ya no sube entre tandas, y a los ensambladores una tolva les entrega de una en una. */
+    private static double alone(Solver.Node n, ResourceLocation s) {
+        return switch (s.toString()) {
+            case "create:mixing", "linewright:sin_forma" -> -40;
+            case "linewright:crafter", "create:mechanical_crafting" -> 5 * n.slots;
+            default -> 0;
+        };
+    }
     private static int log2(int n) { return n <= 1 ? 0 : 31 - Integer.numberOfLeadingZeros(n); }
 
     /** Pone en el nodo cuantos juegos de maquinas necesita y cuantas piezas de cada una. */
-    static void apply(Solver.Node n, int minutes, int rpm) {
+    static void apply(Solver.Node n, int minutes, int rpm, boolean one) {
         n.groups = 1;
+        n.load = 0;
         n.need.clear();
         if (n.isBase()) return;
         double have = minutes * 1200.0;
         Map<ResourceLocation, Double> load = new LinkedHashMap<>();
-        for (ResourceLocation s : n.stages) load.merge(s, ticks(s, rpm, n.duration, n.slots) * n.crafts * n.loops, Double::sum);
+        for (ResourceLocation s : n.stages) load.merge(s, (ticks(s, rpm, n.duration, n.slots) + (one ? alone(n, s) : 0)) * n.crafts * n.loops, Double::sum);
         load.forEach((s, t) -> {
-            int g = (int) Math.min(9999, Math.max(1, Math.ceil(t / have - 1e-9)));
+            n.load = Math.max(n.load, t / have);
+            int g = one ? 1 : (int) Math.min(9999, Math.max(1, Math.ceil(t / have - 1e-9)));
             n.groups = Math.max(n.groups, g);
             int per = switch (s.toString()) { case "linewright:crafter", "create:mechanical_crafting" -> Math.max(1, n.slots); case "create:crushing" -> 2; default -> 1; };
             add(n, Solver.machineFor(s).toString(), g * per);

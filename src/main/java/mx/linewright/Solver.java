@@ -70,6 +70,8 @@ public class Solver {
         public int shapeWide;
         /** Juegos de maquinas para terminar a tiempo y piezas de cada una. */
         public int groups = 1;
+        /** Cuanto del tiempo pedido trabajaria una sola maquina; con mas de 1 no alcanza a terminar. */
+        double load;
         public final Map<ResourceLocation, Integer> need = new LinkedHashMap<>();
         /** Lo que sale de mas, por operacion. */
         private Map<Thing, Double> others = Map.of();
@@ -710,7 +712,7 @@ public class Solver {
         return m;
     }
 
-    public static void pace(List<Node> all, int minutes, int rpm) { for (Node n : all) Ritmo.apply(n, minutes, rpm); }
+    public static void pace(List<Node> all, PlanSpec p) { for (Node n : all) Ritmo.apply(n, p.minutes(), p.rpm(), p.mini()); }
 
     public static ResourceLocation machineFor(ResourceLocation type) {
         String m = switch (type.toString()) {

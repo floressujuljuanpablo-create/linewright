@@ -57,10 +57,11 @@ final class Esquema {
             tell("sin_giro", l);
         }
         if (fluids > 0) tell("liquidos", fluids);
+        if (p.mini() && d.belts()) Minecraft.getInstance().gui.getChat().addMessage(Medidas.makes(p, d).copy().withStyle(ChatFormatting.GRAY));
         if (d.cut()) tell("corta", Traza.MAX);
         if (p.belts() && !d.belts()) tell("sin_bandas");
         if (!d.hand().isEmpty()) tell("mano", Fantasma.names(d.hand()));
-        tell(d.belts() ? "resto_bandas" : "resto");
+        tell(!d.belts() ? "resto" : d.tower() ? "resto_mini" : "resto_bandas");
         return f.getFileName().toString();
     }
     private static void tell(String k, Object... a) { Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.esquema." + k, a).withStyle(k.equals("guardado") ? ChatFormatting.GOLD : ChatFormatting.GRAY)); }

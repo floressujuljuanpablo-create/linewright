@@ -218,16 +218,21 @@ final class Fantasma {
         l.add(Map.entry(Component.translatable("linewright.fantasma.van", name, done, d.parts().size()), Theme.ACCENT));
         if (t != null) l.add(Map.entry(Component.translatable("linewright.fantasma.aqui", t.icon().isEmpty() ? t.state().getBlock().getName() : t.icon().getHoverName(), d.steps().get(t.step()).thing().name()), Theme.TEXT));
         if (t != null) {
-            Traza.Barril b = d.barrels().stream().filter(q -> q.pos().equals(t.pos())).findFirst().orElse(null);
-            if (b != null) l.add(Map.entry(barrel(b), Theme.MUTED));
+            for (Component b : barrels(d, t.pos())) l.add(Map.entry(b, Theme.MUTED));
             Component filter = filter(d.data().get(t.pos()));
             if (filter != null) l.add(Map.entry(filter, Theme.MUTED));
         } else if (done == d.parts().size()) l.add(Map.entry(Component.translatable("linewright.fantasma.lista"), Theme.OK));
         return l;
     }
 
-    /** Que lleva un barril de la linea con bandas. */
-    static Component barrel(Traza.Barril b) { return Component.translatable("linewright.barril." + b.use(), b.thing().name()); }
+    /** Que lleva un barril de la linea con bandas; puede llevar varias cosas. */
+    static List<Component> barrels(Traza.Dibujo d, BlockPos at) {
+        Map<String, List<Thing>> m = new LinkedHashMap<>();
+        for (Traza.Barril b : d.barrels()) if (b.pos().equals(at)) m.computeIfAbsent(b.use(), k -> new ArrayList<>()).add(b.thing());
+        List<Component> l = new ArrayList<>();
+        m.forEach((k, v) -> l.add(Component.translatable("linewright.barril." + k, names(v))));
+        return l;
+    }
     static Component names(List<Thing> l) {
         var r = Component.empty();
         for (Thing t : new LinkedHashSet<>(l)) r.append(r.getSiblings().isEmpty() ? "" : ", ").append(t.name());
@@ -241,11 +246,13 @@ final class Fantasma {
         var parts = f.getCompound("components");
         if (!parts.contains("create:filter_items")) {
             Component n = item(f);
+            if (t.contains("OnAboveAmount")) return Component.translatable("linewright.fantasma.interruptor", n, t.getInt("OnAboveAmount"), t.getInt("OffBelowAmount"));
+            if (t.getBoolean("UpTo")) return Component.translatable("linewright.fantasma.filtro_hasta", n, t.getInt("FilterAmount"));
             return t.contains("FilterAmount") ? Component.translatable("linewright.fantasma.filtro_cuantos", n, t.getInt("FilterAmount")) : Component.translatable("linewright.fantasma.filtro", n);
         }
         var r = Component.empty();
         for (var x : parts.getList("create:filter_items", net.minecraft.nbt.Tag.TAG_COMPOUND)) r.append(r.getSiblings().isEmpty() ? "" : ", ").append(item(((CompoundTag) x).getCompound("item")));
-        return Component.translatable("linewright.fantasma.filtro_menos", r);
+        return Component.translatable(parts.getBoolean("create:filter_items_blacklist") ? "linewright.fantasma.filtro_menos" : "linewright.fantasma.filtro_solo", r);
     }
     private static Component item(CompoundTag t) { return PlanData.stackOf(net.minecraft.resources.ResourceLocation.parse(t.getString("id"))).getHoverName(); }
 

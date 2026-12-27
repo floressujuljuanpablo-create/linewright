@@ -464,5 +464,12 @@
   "linewright.esquema.sin_bandas": "I could not connect this line with belts: only the machines were saved.",
   "linewright.esquema.mano": "To connect by hand, between their barrels: %s",
   "linewright.esquema.resto_bandas": "Fill the barrels in front with the materials and light the blaze burners. The belts fill up first, so the result takes a while to come out. If the belts run backwards, reverse the rotation.",
-  "linewright.fantasma.llave": "Join it to the ones in its column: click between them with a wrench"
+  "linewright.fantasma.llave": "Join it to the ones in its column: click between them with a wrench",
+  "linewright.gui.espacio_mini": "Mini",
+  "linewright.gui.espacio_alcanza": "One machine for each step is enough for the %s every %s min.",
+  "linewright.gui.espacio_hace": "One machine for each step. It makes about %s every %s min, instead of %s.",
+  "linewright.fantasma.interruptor": "Watches %1$s: turns on at %2$s and off at %3$s",
+  "linewright.fantasma.filtro_hasta": "Filter: %1$s, up to %2$s at a time",
+  "linewright.fantasma.filtro_solo": "Filter: only %s (list filter item)",
+  "linewright.esquema.resto_mini": "Fill the material barrels, most of them at the top, and light the burners. The result comes out in a barrel on the ground floor. If the fans pull air in, reverse the rotation."
 }

@@ -52,11 +52,12 @@ final class Medidas extends Cajon {
         float each = (w - 18) / 3f;
         for (int i = 0; i < 3; i++) input(g, i, x + 8 + each * i, y, each - 5, pt);
         y += 34;
-        float two = (w - 18) / 2f;
-        for (int i = 0; i < 2; i++) {
-            boolean on = i == 1, now = p.belts() == on, o = zone(x + 8 + two * i, y, two, 17, () -> p.belts(on));
+        float two = (w - 18) / 3f;
+        for (int i = 0; i < 3; i++) {
+            int way = i;
+            boolean now = p.style() == i, o = zone(x + 8 + two * i, y, two, 17, () -> p.style(way));
             Ui.box(g, x + 8 + two * i, y, two, 17, 1, 1, now || o ? Theme.COPPER : Theme.EDGE, now ? Theme.PICKED : Theme.FIELD);
-            String k = s(on ? "espacio_bandas" : "espacio_solas");
+            String k = s(i == 0 ? "espacio_solas" : i == 1 ? "espacio_bandas" : "espacio_mini");
             int kw = Math.min(f.width(k), (int) two - 8);
             Ui.fit(g, f, k, x + 8 + two * i + (two - kw) / 2, y + 5, (int) two - 8, now ? Theme.TEXT : Theme.MUTED);
         }
@@ -72,6 +73,7 @@ final class Medidas extends Cajon {
         if (d.floors().size() > 1) more = s("espacio_pisos", d.floors().size()) + "  ·  " + more;
         Ui.fit(g, f, more, x + 28, y + 19, w - 48, Theme.MUTED);
         y += 39;
+        if (spec.mini() && d.belts()) y = text(g, makes(spec, d), y, Theme.TEXT) + 3;
         if (d.cut()) y = text(g, t("espacio_corta", Traza.MAX), y, Theme.WARN) + 3;
         if (spec.belts() && !d.belts()) y = text(g, t("espacio_sin_bandas"), y, Theme.WARN) + 3;
         if (!d.hand().isEmpty()) y = text(g, t("espacio_mano", Fantasma.names(d.hand())), y, Theme.WARN) + 3;
@@ -88,11 +90,16 @@ final class Medidas extends Cajon {
         return y;
     }
 
+    /** Cuanto hace la version mini en el tiempo pedido. */
+    static Component makes(PlanSpec p, Traza.Dibujo d) {
+        long n = Math.max(1, (long) Math.floor(p.qty() * d.share()));
+        return d.share() >= 1 ? t("espacio_alcanza", p.qty(), p.minutes()) : t("espacio_hace", n, p.minutes(), p.qty());
+    }
     /** 0 = maquina, 1 = lleva material, 2 = lleva giro. */
     private static int way(net.minecraft.world.level.block.state.BlockState s) {
         return switch (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()) {
             case "shaft", "cogwheel", "gearbox" -> 2;
-            case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass" -> 1;
+            case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass", "brass_funnel", "item_vault", "stockpile_switch" -> 1;
             default -> 0;
         };
     }
@@ -110,14 +117,16 @@ final class Medidas extends Cajon {
         float left = x0 + u * (wide - z.getX()) / 2;
         float gap = u > 5 ? 0.6f : 0;
         record Cell(int x, int z) {}
+        // En la torre los embudos quedan encima de las maquinas y las taparian
+        boolean tower = d.tower();
         Map<Cell, Traza.Pieza> seen = new HashMap<>();
         Set<Cell> shafts = new HashSet<>();
         for (BlockPos q : d.gears().parts().keySet()) if (q.getY() >= low && q.getY() < top) shafts.add(new Cell(q.getX(), q.getZ()));
-        for (Traza.Pieza q : d.parts()) if (q.pos().getY() >= low && q.pos().getY() < top) seen.merge(new Cell(q.pos().getX(), q.pos().getZ()), q, (a, b) -> a.pos().getY() > b.pos().getY() ? a : b);
+        for (Traza.Pieza q : d.parts()) if (q.pos().getY() >= low && q.pos().getY() < top) seen.merge(new Cell(q.pos().getX(), q.pos().getZ()), q, (a, b) -> tower && way(a.state()) == 0 != (way(b.state()) == 0) ? way(a.state()) == 0 ? a : b : a.pos().getY() > b.pos().getY() ? a : b);
         int right = z.getX() / 2;
         for (Cell c : shafts) { float cx = left + (right - c.x) * u, cy = y + h - (c.z + 1) * u; Ui.rect(g, cx + u * 0.3f, cy + u * 0.3f, cx + u * 0.7f, cy + u * 0.7f, Theme.MUTED); }
         Map<Cell, Traza.Barril> barrels = new HashMap<>();
-        for (Traza.Barril q : d.barrels()) barrels.put(new Cell(q.pos().getX(), q.pos().getZ()), q);
+        for (Traza.Barril q : d.barrels()) if (q.pos().getY() >= low && q.pos().getY() < top) barrels.put(new Cell(q.pos().getX(), q.pos().getZ()), q);
         float[][] mid = new float[d.steps().size()][3];
         for (var e : seen.entrySet()) {
             float cx = left + (right - e.getKey().x) * u, cy = y + h - (e.getKey().z + 1) * u;
@@ -136,7 +145,7 @@ final class Medidas extends Cajon {
             if (box != null) {
                 Ui.rect(g, cx, cy, cx + u, cy + u, Theme.GRAPHITE);
                 Ui.rect(g, cx + u * 0.2f, cy + u * 0.2f, cx + u * 0.8f, cy + u * 0.8f, o ? Theme.COPPER : box.use().equals("end") ? 0xFF58C06A : 0xFFFFFFFF);
-                if (o) p.tip = List.of(Fantasma.barrel(box));
+                if (o) p.tip = Fantasma.barrels(d, box.pos());
                 continue;
             }
             float[] m = mid[q.step()];

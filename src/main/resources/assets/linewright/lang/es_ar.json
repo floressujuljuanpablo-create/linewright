@@ -464,5 +464,12 @@
   "linewright.esquema.sin_bandas": "No pude unir esta línea con bandas: se guardaron solo las máquinas.",
   "linewright.esquema.mano": "Por conectar a mano, entre sus barriles: %s",
   "linewright.esquema.resto_bandas": "Llená los barriles del frente con los materiales y prendé los quemadores. Primero se llenan las bandas, así que el resultado tarda en salir. Si las bandas corren al revés, invertí el giro.",
-  "linewright.fantasma.llave": "Unilo con los de su columna: clic entre ellos con la llave"
+  "linewright.fantasma.llave": "Unilo con los de su columna: clic entre ellos con la llave",
+  "linewright.gui.espacio_mini": "Mini",
+  "linewright.gui.espacio_alcanza": "Con una máquina por paso alcanza para los %s cada %s min.",
+  "linewright.gui.espacio_hace": "Una máquina por paso. Hace unos %s cada %s min, en vez de %s.",
+  "linewright.fantasma.interruptor": "Vigila %1$s: avisa al juntar %2$s y deja de avisar al bajar a %3$s",
+  "linewright.fantasma.filtro_hasta": "Filtro: %1$s, hasta %2$s a la vez",
+  "linewright.fantasma.filtro_solo": "Filtro: solo %s (objeto filtro)",
+  "linewright.esquema.resto_mini": "Llena los barriles de materiales, casi todos hasta arriba, y prende los quemadores. El resultado sale en un barril de la planta baja. Si los ventiladores jalan aire, invierte el giro."
 }
