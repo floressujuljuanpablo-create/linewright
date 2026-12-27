@@ -94,6 +94,28 @@ final class Fantasma {
         return h instanceof BlockHitResult b && h.getType() == HitResult.Type.BLOCK ? mc.level.getBlockState(b.getBlockPos()).canBeReplaced() ? b.getBlockPos() : b.getBlockPos().relative(b.getDirection()) : null;
     }
 
+    private static BlockPos last;
+    private static Direction facing;
+    /** Por pieza, las caras que tapa el bloque de junto: en un edificio son casi todas. */
+    private static Traza.Dibujo hidOf;
+    private static byte[] hid = {};
+    private static byte[] hidden(Traza.Dibujo d) {
+        if (d == hidOf) return hid;
+        Map<BlockPos, BlockState> all = new HashMap<>();
+        for (Traza.Pieza p : d.parts()) if (wall(p)) all.put(p.pos(), p.state());
+        byte[] h = new byte[d.parts().size()];
+        for (int i = 0; i < h.length && !all.isEmpty(); i++) {
+            Traza.Pieza p = d.parts().get(i);
+            if (wall(p)) for (Direction k : Direction.values()) {
+                BlockState o = all.get(p.pos().relative(k));
+                if (o != null && (o.canOcclude() || o.is(p.state().getBlock()))) h[i] |= (byte) (1 << k.ordinal());
+            }
+        }
+        hidOf = d;
+        return hid = h;
+    }
+    private static boolean wall(Traza.Pieza p) { return p.step() < 0 && !(p.state().getBlock() instanceof net.minecraft.world.level.block.DoorBlock); }
+
     private static Traza.Dibujo current() {
         Minecraft mc = Minecraft.getInstance();
         load();
@@ -101,7 +123,11 @@ final class Fantasma {
         if (base == null) base = Traza.draw(PlannerScreen.nodes(spec), spec);
         if (placing) {
             BlockPos p = aim();
-            return shown = p == null ? null : Traza.turn(base, p, mc.player.getDirection());
+            Direction k = mc.player.getDirection();
+            // Quieto no se vuelve a girar todo en cada cuadro
+            if (shown == null || p == null || !p.equals(last) || k != facing) shown = p == null ? null : Traza.turn(base, p, k);
+            last = p; facing = k;
+            return shown;
         }
         if (at == null || at.dimension() != mc.level.dimension()) return null;
         if (shown == null) shown = Traza.turn(base, at.pos(), look);
@@ -119,6 +145,9 @@ final class Fantasma {
         RenderType glass = RenderType.entityTranslucentCull(TextureAtlas.LOCATION_BLOCKS);
         Guia.Estado guide = placing ? null : Guia.look(d);
         boolean steps = guide != null && Ajustes.CAPAS.get();
+        byte[] hidden = hidden(d);
+        Vec3 ahead = new Vec3(mc.gameRenderer.getMainCamera().getLookVector());
+        var rnd = net.minecraft.util.RandomSource.create();
         int[] left = new int[d.steps().size()], all = new int[left.length];
         for (int i = 0; i < d.parts().size(); i++) {
             Traza.Pieza p = d.parts().get(i);
@@ -127,7 +156,7 @@ final class Fantasma {
             if (Guia.here(p, now)) continue;
             if (p.step() >= 0) left[p.step()]++;
             if (steps && guide.stage()[i] != guide.now()) continue;
-            if (p.pos().distToCenterSqr(c) > FAR * FAR) continue;
+            if (p.pos().distToCenterSqr(c) > FAR * FAR || p.pos().getCenter().subtract(c).dot(ahead) < -1.5) continue;
             ps.pushPose();
             ps.translate(p.pos().getX() - c.x, p.pos().getY() - c.y, p.pos().getZ() - c.z);
             // Un poco mas chica: no parpadea contra los bloques de al lado
@@ -142,6 +171,17 @@ final class Fantasma {
             } else {
                 ps.translate(-0.5, -0.5, -0.5);
                 var model = mc.getBlockRenderer().getBlockModel(p.state());
+                if (wall(p)) {
+                    var to = new Glass(buf.getBuffer(glass));
+                    for (Direction k : Direction.values()) {
+                        // Por capas, la de arriba y la de abajo no se estan viendo
+                        if ((hidden[i] >> k.ordinal() & 1) == 1 && !(steps && k.getAxis() == Direction.Axis.Y)) continue;
+                        rnd.setSeed(42);
+                        for (var q : model.getQuads(p.state(), k, rnd, ModelData.EMPTY, null)) to.putBulkData(ps.last(), q, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                    }
+                    ps.popPose();
+                    continue;
+                }
                 mc.getBlockRenderer().getModelRenderer().renderModel(ps.last(), new Glass(buf.getBuffer(glass)), p.state(), model, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
             }
             ps.popPose();

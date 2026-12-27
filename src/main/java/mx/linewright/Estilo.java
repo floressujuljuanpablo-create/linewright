@@ -80,6 +80,13 @@ public final class Estilo {
             for (int z = 1; z < z1; z++) for (int x : new int[]{x0, x1}) column(b, m, x, z, deepFar[z], top);
             // La puerta, al frente y en medio
             int c = (x0 + x1) / 2;
+            // Si por ahi entra un eje, la puerta se hace a un lado
+            Set<Integer> taken = new HashSet<>();
+            for (BlockPos e : d.gears().ends()) if (e.getY() < 3) taken.add(e.getX());
+            for (int i = 0, m0 = c; i < wide && (taken.contains(c) || taken.contains(c + 1)); i++) {
+                int t = m0 + (i % 2 == 0 ? 1 : -1) * (i / 2 + 1);
+                if (t > x0 && t + 1 < x1) c = t;
+            }
             for (int i = 0; i < 2; i++) for (int y = 1; y <= 2; y++)
                 b.put(new BlockPos(c + i, y, 0), Traza.block(m.door, "facing", "south", "half", y == 1 ? "lower" : "upper", "hinge", i == 0 ? "right" : "left"));
             for (int i = -1; i <= 2; i++) for (int y = 1; y <= 3; y++) if ((i < 0 || i > 1 || y == 3) && far[c + i - x0] > 0) b.put(new BlockPos(c + i, y, 0), Traza.block(m.wall));
