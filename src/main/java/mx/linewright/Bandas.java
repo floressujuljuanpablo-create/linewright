@@ -46,7 +46,7 @@ final class Bandas {
         List<Traza.Etapa> all;
         /** Ensambladores de cada unidad, a lo ancho y a lo alto. */
         int wide = 1, high = 1;
-        /** Con varios materiales o con huecos: solo se arma pegado a un almacen. */
+        /** Con muchos materiales o con huecos: los reparte un brazo, y solo se arma pegado a un almacen. */
         boolean mixed;
         /** Sus maquinas ya acomodadas, si se conecta a mano: no cambian de un intento a otro. */
         List<Traza.Dibujo> apart;
@@ -279,8 +279,8 @@ final class Bandas {
         // El liquido entra por el lado que deja libre el segundo material
         boolean one = solid == 1 && wet == 0, basin = solid + wet > 0 && solid + wet <= 2 && wet <= 1;
         Kind k = switch (s.machine) {
-            case "create:mechanical_press" -> s.stage.equals("create:pressing") ? one ? Kind.DEPOT : null : basin ? Kind.BASIN : null;
-            case "create:mechanical_mixer" -> basin ? Kind.BASIN : null;
+            case "create:mechanical_press" -> s.stage.equals("create:pressing") ? one ? Kind.DEPOT : null : basin || (s.mixed = many(s)) ? Kind.BASIN : null;
+            case "create:mechanical_mixer" -> basin || (s.mixed = many(s)) ? Kind.BASIN : null;
             case "create:mechanical_saw" -> one ? Kind.SAW : null;
             case "create:millstone" -> one ? Kind.MILL : null;
             case "create:encased_fan" -> one ? Kind.FAN : null;
@@ -292,6 +292,9 @@ final class Bandas {
         };
         if (k != null && (!s.node.thing.isFluid() || k == Kind.BASIN)) s.kind = k;
     }
+
+    /** Mezclas de tres cosas o mas. */
+    private boolean many(Step s) { return hub && s.fluids.isEmpty() && s.in.size() > 2 && s.in.size() <= 6 && !s.node.thing.isFluid(); }
 
     /** Cada casilla con lo suyo, hasta de tres por tres. */
     private static boolean mixed(Step s) {

@@ -36,6 +36,8 @@ final class Nucleo {
         int side, at, way;
         final Map<Integer, Integer> turn = new HashMap<>();
         Muro wall;
+        /** Lugares que ocupan los depositos de una mezcla con brazo. */
+        int depots;
         Unidad(Bandas.Step s, Bandas.Uso use, Thing t) { this.s = s; this.use = use; thing = t; }
         int slot(int k) { return way > 0 ? at + k : at + wide - 1 - k; }
     }
@@ -92,15 +94,7 @@ final class Nucleo {
         String go = u.way > 0 ? "right" : "left";
         BlockPos arm = at(f, 2, 1, z);
         ListTag points = new ListTag();
-        for (int i = 0; i < m.all.size(); i++) {
-            int[] d = m.depots.get(i);
-            set(f, 1, d[1], u.slot(d[0]), "create:depot");
-            set(f, 1, d[1] + 1, u.slot(d[0]), "create:brass_belt_funnel", "facing", "east", "shape", "pushing");
-            CompoundTag c = Bandas.only("create:funnel", m.all.get(i));
-            c.putInt("FilterAmount", m.many.get(i)); c.putBoolean("UpTo", true);
-            nbt(f, 1, d[1] + 1, u.slot(d[0]), c);
-            points.add(point("create:depot", "TAKE", at(f, 1, d[1], u.slot(d[0])).subtract(arm)));
-        }
+        for (int i = 0; i < m.all.size(); i++) points.add(depot(f, u, m.depots.get(i), m.all.get(i), m.many.get(i), arm));
         CompoundTag[][] nbt = new CompoundTag[w][3];
         for (List<int[]> g : m.groups) {
             int[] c = g.get(0);
@@ -125,16 +119,56 @@ final class Nucleo {
             if (m.in[k][y] == null) { n = new CompoundTag(); n.putString("id", "create:mechanical_crafter"); n.putBoolean("Cover", true); }
             if (n != null) nbt(f, 3, y, u.slot(k), n);
         }
-        set(f, 2, 1, z, "create:mechanical_arm", "ceiling", "false");
-        CompoundTag c = new CompoundTag();
-        c.putString("id", "create:mechanical_arm"); c.put("InteractionPoints", points);
-        nbt(f, 2, 1, z, c);
+        arm(f, z, points);
         if (use != null) barrel(f, 3, m.exit, z, List.of(u.thing), use);
         else {
             for (int a = 1; a <= 3; a++) set(f, a, m.exit, z, "minecraft:hopper", "facing", "west");
             // Con bastante en el almacen se para el brazo
             pause(f, 1, z, u.s);
         }
+    }
+    /** Un deposito con lo de una sola pieza, y como lo ve el brazo. */
+    private CompoundTag depot(int f, Unidad u, int[] d, Thing t, int many, BlockPos arm) {
+        int z = u.slot(d[0]);
+        set(f, 1, d[1], z, "create:depot");
+        set(f, 1, d[1] + 1, z, "create:brass_belt_funnel", "facing", "east", "shape", "pushing");
+        CompoundTag c = Bandas.only("create:funnel", t);
+        c.putInt("FilterAmount", Math.clamp(many, 1, 64)); c.putBoolean("UpTo", true);
+        nbt(f, 1, d[1] + 1, z, c);
+        return point("create:depot", "TAKE", at(f, 1, d[1], z).subtract(arm));
+    }
+    private void arm(int f, int z, ListTag points) {
+        set(f, 2, 1, z, "create:mechanical_arm", "ceiling", "false");
+        CompoundTag c = new CompoundTag();
+        c.putString("id", "create:mechanical_arm"); c.put("InteractionPoints", points);
+        nbt(f, 2, 1, z, c);
+    }
+    private void basin(Unidad u, int z, int z1, Bandas.Uso use) {
+        Bandas.Step s = u.s;
+        int f = u.side;
+        set(f, 1, 2, z, "create:basin", "facing", ahead(u.way).getName());
+        nbt(f, 1, 2, z, Bandas.only("create:basin", s.node.thing));
+        set(f, 1, 4, z, s.machine, "facing", "east");
+        if (!s.node.heat.isEmpty() && !s.node.heat.equals("none")) set(f, 1, 1, z, "create:blaze_burner");
+        if (use != null) { chute(f, 1, 1, z1); barrel(f, 1, 0, z1, List.of(s.node.thing), use); }
+        else { set(f, 1, 1, z1, "create:depot"); give(f, 2, z1); }
+    }
+    /** Un recipiente con tres cosas o mas: un brazo se las lleva. */
+    private void mix(Unidad u, Bandas.Uso use) {
+        Bandas.Step s = u.s;
+        int f = u.side, z = u.slot(u.depots), z1 = u.slot(u.depots + 1);
+        BlockPos arm = at(f, 2, 1, u.slot(0));
+        ListTag points = new ListTag();
+        for (int i = 0; i < s.in.size(); i++) {
+            Thing t = s.in.get(i).thing;
+            long n = 1;
+            for (int k = 0; k < s.node.children.size(); k++) if (s.node.children.get(k).thing.equals(t) && k < s.node.amounts.size()) n = (s.node.amounts.get(k) + Math.max(1, s.node.crafts) - 1) / Math.max(1, s.node.crafts);
+            points.add(depot(f, u, new int[]{i / 2, i % 2 * 2}, t, (int) Math.min(64, n), arm));
+        }
+        points.add(point("create:basin", "DEPOSIT", at(f, 1, 2, z).subtract(arm)));
+        arm(f, u.slot(0), points);
+        if (u.paused) pause(f, 3, u.slot(u.depots - 1), s);
+        basin(u, z, z1, use);
     }
     private static CompoundTag point(String type, String mode, BlockPos p) {
         CompoundTag c = new CompoundTag();
@@ -229,21 +263,28 @@ final class Nucleo {
     private List<Unidad> units(int from, int to) {
         List<Unidad> l = new ArrayList<>();
         List<Bandas.Step> mine = steps.subList(from, to);
-        for (Bandas.Step s : mine) { Unidad u = machine(s); if (s.mixed && u.wall == null) return null; l.add(u); }
+        for (Bandas.Step s : mine) { Unidad u = machine(s); if (s.mixed && s.kind == Bandas.Kind.CRAFTER && u.wall == null) return null; l.add(u); }
         if (mine.stream().anyMatch(s -> s.node.extra() && use(s) == null)) l.add(new Unidad(null, Bandas.Uso.EXTRA, mine.get(0).node.thing));
         // Lo que ademas se lleva a un paso a mano
         for (Bandas.Step s : mine) if (use(s) == null && b.steps.stream().anyMatch(q -> q.kind == Bandas.Kind.HAND && q.index > s.index && q.in.contains(s.out))) l.add(new Unidad(s, Bandas.Uso.HAND, s.node.thing));
         return l;
     }
     /** Una cuenca con dos materiales: cada uno entra por su lado, para que uno que sobra no le tape el paso al otro. */
-    private static boolean pair(Bandas.Step s) { return s.kind == Bandas.Kind.BASIN && s.in.size() > 1; }
+    private static boolean pair(Bandas.Step s) { return s.kind == Bandas.Kind.BASIN && !s.mixed && s.in.size() > 1; }
     private Unidad machine(Bandas.Step s) {
         Unidad u = new Unidad(s, null, s.node.thing);
         boolean wet = !s.fluids.isEmpty();
         // Todo lo que regresa al almacen lleva tope: si no, lo que sobra de una cosa lo llena y ya no cabe lo demas
         u.paused = use(s) == null;
         u.first = Cara.EMBUDO;
-        if (s.mixed) {
+        if (s.mixed && s.kind == Bandas.Kind.BASIN) {
+            // Depositos, recipiente y salida; si lleva interruptor, va en el ultimo lugar de los depositos
+            u.depots = (s.in.size() + (u.paused ? 2 : 1)) / 2;
+            u.wide = u.depots + 2;
+            u.taps = new int[][]{{1, 0}, {u.depots, 0}};
+            u.last = Cara.EMBUDO;
+            return u;
+        } else if (s.mixed) {
             u.wall = wall(s, u.paused);
             u.wide = s.wide + 2;
             if (u.wall != null) { u.taps = new int[][]{{u.wall.tap, 0}, {s.wide + 1, 0}}; u.last = u.wall.edge(u.wide - 1); }
@@ -411,8 +452,8 @@ final class Nucleo {
             return;
         }
         Bandas.Step s = u.s;
-        b.marks.put(s.index, at(f, s.mixed ? 4 : 3, 2, z));
-        if (s.mixed) { wall(u, use(s)); return; }
+        b.marks.put(s.index, at(f, s.mixed && s.kind == Bandas.Kind.CRAFTER ? 4 : 3, 2, z));
+        if (s.mixed) { if (s.kind == Bandas.Kind.BASIN) mix(u, use(s)); else wall(u, use(s)); return; }
         List<Bandas.Net> l = pair(s) ? feeds(s) : s.in;
         List<Thing> raw = l.stream().map(n -> n.thing).toList();
         Bandas.Uso use = use(s);
@@ -444,13 +485,8 @@ final class Nucleo {
                 if (end) barrel(f, 1, 0, z1, List.of(s.node.thing), use);
             }
             case BASIN -> {
-                set(f, 1, 2, z, "create:basin", "facing", ahead(u.way).getName());
-                nbt(f, 1, 2, z, Bandas.only("create:basin", s.node.thing));
-                set(f, 1, 4, z, s.machine, "facing", "east");
                 if (pair(s)) { if (near(s, l.get(1))) barrel(f, 1, 3, u.slot(0), raw.subList(1, 2), Bandas.Uso.RAW); else drop(f, 3, u.slot(0), raw.get(1)); set(f, 1, 2, u.slot(0), "minecraft:hopper", "facing", ahead(u.way).getName()); }
-                if (!s.node.heat.isEmpty() && !s.node.heat.equals("none")) set(f, 1, 1, z, "create:blaze_burner");
-                if (end) { chute(f, 1, 1, z1); barrel(f, 1, 0, z1, List.of(s.node.thing), use); }
-                else { set(f, 1, 1, z1, "create:depot"); give(f, 2, z1); }
+                basin(u, z, z1, use);
             }
             case SAW -> {
                 set(f, 1, 2, z, s.machine, "facing", "up", "axis_along_first", "true");
@@ -637,12 +673,14 @@ final class Nucleo {
         boolean wet = !u.s.fluids.isEmpty();
         switch (u.s.kind) {
             case CRAFTER -> {
+                // El ultimo giro es el del brazo
                 if (k < u.s.wide) { gearbox(f, 2, 3, s, "y"); cog(f, 3, 3, s, "x"); }
-                else { gearbox(f, 2, 3, s, "x"); shaft(f, 2, 2, s, "y"); cog(f, 2, 1, s, "y"); }
+                else armed(f, s);
             }
             case MILL -> { gearbox(f, 2, 3, s, "x"); cog(f, 2, 2, s, "y"); }
             case SAW, WHEELS -> { gearbox(f, 2, 3, s, "x"); gearbox(f, 2, 2, s, "z"); }
             case DEPOT, BASIN -> {
+                if (u.s.mixed && k == 1) { armed(f, s); return; }
                 if (wet && k == 1) {
                     // La bomba: un engrane junto al suyo, a la altura de lo que surte
                     int y = u.s.kind == Bandas.Kind.BASIN ? 2 : 4, z = u.slot(0);
@@ -666,6 +704,9 @@ final class Nucleo {
             default -> {}
         }
     }
+
+    /** El engrane que mueve el brazo de junto. */
+    private void armed(int f, int s) { gearbox(f, 2, 3, s, "x"); shaft(f, 2, 2, s, "y"); cog(f, 2, 1, s, "y"); }
 
     /** La esquina del frente por donde sube el giro, y la punta que se mueve. */
     private void riser() {
