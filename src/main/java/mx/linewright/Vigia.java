@@ -25,6 +25,7 @@ import com.simibubi.create.content.processing.sequenced.SequencedAssemblyRecipe;
 import com.simibubi.create.foundation.blockEntity.behaviour.fluid.SmartFluidTankBehaviour;
 import mx.linewright.net.AvisoPayload;
 import mx.linewright.net.FabricaPayload;
+import mx.linewright.net.FuerzaPayload;
 import mx.linewright.net.LecturaPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -127,7 +128,8 @@ public final class Vigia {
         GlobalPos g = GlobalPos.of(level.dimension(), pos.immutable());
         Fabrica f = ALL.getOrDefault(g, new Fabrica());      // si otro jugador ya la vigila, se comparte lo medido
         discover(level, k, f);
-        if (f.machines.isEmpty()) return "fabrica_vacia";
+        // Un motor solo tambien se marca, para poder ampliarlo; un juego con la 1.8 no sabria que hacer con el
+        if (f.machines.isEmpty() && !(force(g, f, level) != null && player instanceof ServerPlayer sp && sp.connection.hasChannel(FuerzaPayload.TYPE))) return "fabrica_vacia";
         l.removeIf(x -> { ServerLevel w = level.getServer().getLevel(x.dimension()); return w == null || w.isLoaded(x.pos()) && !kinetic(w, x.pos()); });
         if (l.size() >= EstucheData.MAX_FACTORIES) return "fabrica_llena";
         l.add(g);
@@ -238,6 +240,8 @@ public final class Vigia {
             check(l, en.getKey(), f);
             if (now % (EVERY * 3) == 0) {
                 FabricaPayload pay = null;
+                FuerzaPayload force = force(en.getKey(), f, l);
+                if (force != null) for (ServerPlayer p : f.watchers) if (p.level() == l && holds(p, en.getKey()) && p.connection.hasChannel(FuerzaPayload.TYPE)) PacketDistributor.sendToPlayer(p, force);
                 for (ServerPlayer p : f.watchers) {
                     if (p.level() != l || !holds(p, en.getKey()) || !p.connection.hasChannel(FabricaPayload.TYPE)) continue;
                     if (pay == null) pay = report(en.getKey(), f);
@@ -245,6 +249,14 @@ public final class Vigia {
                 }
             }
         }
+    }
+    /** Cuanto da y cuanto pide la red de esa pieza; null si nada la mueve. */
+    private static FuerzaPayload force(GlobalPos at, Fabrica f, ServerLevel l) {
+        KineticBlockEntity a = l.getBlockEntity(at.pos()) instanceof KineticBlockEntity k && k.hasNetwork() ? k : null;
+        if (a == null) for (BlockPos p : f.net) if (l.isLoaded(p) && l.getBlockEntity(p) instanceof KineticBlockEntity k && k.hasNetwork()) { a = k; break; }
+        KineticNetwork n = a == null ? null : a.getOrCreateNetwork();
+        if (n == null || n.sources.isEmpty()) return null;
+        return new FuerzaPayload(at.pos(), Math.round(Math.abs(a.getTheoreticalSpeed())), (int) Math.min(Integer.MAX_VALUE, Math.round((double) n.calculateStress())), (int) Math.min(Integer.MAX_VALUE, Math.round((double) n.calculateCapacity())));
     }
     private static boolean holds(ServerPlayer p, GlobalPos g) {
         for (ItemStack s : List.of(p.getMainHandItem(), p.getOffhandItem())) { EstucheData d = s.get(Linewright.ESTUCHE_DATA.get()); if (d != null && d.factories().contains(g)) return true; }
@@ -351,6 +363,10 @@ public final class Vigia {
             low = Math.min(low, v);
         }
         List<Component> say = new ArrayList<>();
+        if (f.machines.isEmpty()) {
+            say.add(Component.translatable(f.down > 0 ? "linewright.fabrica.parada" : "linewright.fabrica.motor"));
+            return new FabricaPayload(at.pos(), List.of(), say, "", "", 0);
+        }
         // Primero lo que esta parado sin culpa de otra; luego la que nunca descansa mientras las demas esperan
         Maq root = f.machines.values().stream().filter(m -> !m.gone && m.still(WAIT / 2) && cause(f, m) == null && !(m.causa == Causa.FALTA && m.what != null && f.machines.values().stream().anyMatch(o -> m.what.equals(o.out))))
                 .min(Comparator.comparing((Maq m) -> !m.worked)).orElse(null);

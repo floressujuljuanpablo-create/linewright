@@ -103,6 +103,7 @@ final class Bandas {
         put(x, y, z, Traza.block(id, props), id.equals("create:shaft") || id.equals("create:cogwheel") ? PlanData.stackOf(ResourceLocation.parse(id)) : ItemStack.EMPTY);
     }
     boolean free(int x, int y, int z) { return !put.containsKey(new BlockPos(x, y, z)); }
+    Map<BlockPos, CompoundTag> data() { return data; }
     void data(int x, int y, int z, CompoundTag t) { data.put(new BlockPos(x, y, z), t); }
     private void shaft(int x, int y, int z, String axis) { put(x, y, z, "create:shaft", "axis", axis); }
     private void cog(int x, int y, int z, String axis) { put(x, y, z, "create:cogwheel", "axis", axis); }

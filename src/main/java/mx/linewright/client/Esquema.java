@@ -58,7 +58,8 @@ final class Esquema {
             Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.motor.arranca_" + m.type().key()).withStyle(ChatFormatting.GRAY));
             return f.getFileName().toString();
         }
-        if (d.wheels() != 0) tell(d.wheels() > 0 ? "ruedas" : "ruedas_no", d.wheels());
+        if (d.wheels() != 0 && d.engine() != Motor.Tipo.WHEELS) Minecraft.getInstance().gui.getChat().addMessage(Medidas.engine(d).copy().withStyle(ChatFormatting.GRAY));
+        else if (d.wheels() != 0) tell(d.wheels() > 0 ? "ruedas" : "ruedas_no", d.wheels());
         if (p.keep() > 0 && d.belts()) tell(d.keep() > 0 ? "mantiene" : "mantiene_no", d.keep());
         if (!r.ends().isEmpty()) tell(d.belts() ? "puntas_bandas" : "puntas", r.ends().size());
         if (!r.idle().isEmpty()) {

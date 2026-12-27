@@ -29,7 +29,11 @@ final class Fabricas {
     private static final int[] COLORS = {0xFF4FB878, 0xFFE0B341, 0xFFE0503C};
     private static final int SLOW = 0xFFF08A4B;
 
-    static void forget() { ALL.clear(); PLANS.clear(); }
+    /** Cuanto da y cuanto usa el motor de cada fabrica marcada. */
+    static final Map<BlockPos, mx.linewright.net.FuerzaPayload> FORCE = new HashMap<>();
+    static void force(mx.linewright.net.FuerzaPayload p) { FORCE.put(p.at(), p); }
+
+    static void forget() { FORCE.clear(); ALL.clear(); PLANS.clear(); }
     static void answer(FabricaPayload p) { ALL.put(p.at(), new Vista(p, Util.getMillis(), compare(p.slow()))); }
 
     static void alert(AvisoPayload a) {
@@ -84,6 +88,10 @@ final class Fabricas {
         double near = 48 * 48;
         FabricaPayload.M look = null;
         BlockPos hit = mc.hitResult instanceof BlockHitResult h ? h.getBlockPos() : null;
+        for (Vista v : now()) if (v.p.machines().isEmpty()) {
+            double q = v.p.at().distToCenterSqr(mc.player.position());
+            if (q < near) { near = q; best = v; }
+        }
         for (Vista v : now()) for (FabricaPayload.M m : v.p.machines()) {
             double q = m.pos().distToCenterSqr(mc.player.position());
             if (m.pos().equals(hit)) { look = m; best = v; near = -1; }
@@ -98,8 +106,10 @@ final class Fabricas {
         int split = best == null ? 0 : l.size();
         if (best != null) {
         long busy = best.p.machines().stream().filter(m -> m.state() == 0).count();
-        add(l, f, Component.translatable("linewright.fabrica.titulo", best.p.machines().size(), busy), max, Theme.ACCENT);
+        if (!best.p.machines().isEmpty()) add(l, f, Component.translatable("linewright.fabrica.titulo", best.p.machines().size(), busy), max, Theme.ACCENT);
         for (Component c : best.p.lines()) add(l, f, c, max, Theme.TEXT);
+        var force = FORCE.get(best.p.at());
+        if (force != null && force.capacity() > 0) add(l, f, Component.translatable("linewright.fabrica.fuerza", Cajon.n(force.stress()), Cajon.n(force.capacity()), force.rpm()), max, force.stress() > force.capacity() ? Theme.WARN : Theme.MUTED);
         if (best.plan != null) add(l, f, best.plan, max, Theme.INFO);
         if (look != null) {
             Component w = look.why().getString().isEmpty() ? Component.translatable("linewright.fabrica.estado" + look.state()) : look.why();

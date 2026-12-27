@@ -8,6 +8,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 
 import java.util.*;
 
@@ -16,7 +17,18 @@ import java.util.*;
  * Se guarda como un plano cualquiera, cuyo objeto es la fuente de giro, con el tipo y los SU como la eleccion de un objeto que no existe:
  * asi se comparte, se construye por capas y se exporta igual que una linea.
  */
-public record Motor(Tipo type, int su, int rpm) {
+public final class Motor {
+    private final Tipo type;
+    private final int su, rpm;
+    /** Lleva un par de engranes iguales antes de la punta, para que gire al otro lado. */
+    private boolean flip;
+    public Motor(Tipo type, int su, int rpm, boolean flip) { this(type, su, rpm); this.flip = flip; }
+    public boolean turned() { return flip; }
+    public Motor(Tipo type, int su, int rpm) { this.type = type; this.su = su; this.rpm = rpm; }
+    public Tipo type() { return type; }
+    public int su() { return su; }
+    public int rpm() { return rpm; }
+
     /** Los nombres se guardan en los planos: no se cambian. max = cuantas fuentes como mucho; base = a cuantas rpm gira cada una. */
     public enum Tipo {
         WHEELS("create:large_water_wheel", 192, 4), WINDMILL("create:windmill_bearing", 16, 16), STEAM("create:steam_engine", 72, 64),
@@ -40,16 +52,18 @@ public record Motor(Tipo type, int su, int rpm) {
     /** El motor de un plano, o null si es una linea normal. */
     public static Motor de(PlanSpec p) {
         String v = p.choices().get(KEY);
-        if (v == null || !v.matches("[a-z]{1,16}/[0-9]{1,7}")) return null;
+        if (v == null || !v.matches("[a-z]{1,16}/[0-9]{1,7}(/r)?")) return null;
+        boolean flip = v.endsWith("/r");
+        if (flip) v = v.substring(0, v.length() - 2);
         int i = v.indexOf('/');
         Tipo t = Tipo.of(v.substring(0, i));
-        return t == null || !t.id.equals(p.target()) ? null : new Motor(t, Math.max(1, Integer.parseInt(v.substring(i + 1))), p.rpm());
+        return t == null || !t.id.equals(p.target()) ? null : new Motor(t, Math.max(1, Integer.parseInt(v.substring(i + 1))), p.rpm(), flip);
     }
     /** La fuente de giro de un plano que es un motor; null si es una linea. */
     public static ResourceLocation idOf(PlanSpec p) { Motor m = de(p); return m == null ? null : m.type.id; }
     /** El mismo plano, con este motor. */
     public PlanSpec spec(String name, String style) {
-        return new PlanSpec(type.id, Math.max(1, units()), name, 10, rpm, false, new LinkedHashMap<>(Map.of(KEY, type.key() + "/" + su)), Espacio.FREE, false, false, false, 0, style).sanitized();
+        return new PlanSpec(type.id, Math.max(1, units()), name, 10, rpm, false, new LinkedHashMap<>(Map.of(KEY, type.key() + "/" + su + (flip ? "/r" : ""))), Espacio.FREE, false, false, false, 0, style).sanitized();
     }
     public static Tipo first() { for (Tipo t : Tipo.values()) if (t.there()) return t; return null; }
 
@@ -80,14 +94,17 @@ public record Motor(Tipo type, int su, int rpm) {
     Traza.Dibujo draw(Espacio space) {
         Bandas b = Bandas.canvas();
         if (units() == 0) return b.plain(null, 0, space);
+        build(b);
+        if (b.clash != null) com.mojang.logging.LogUtils.getLogger().warn("Linewright: motor overlaps: {}", b.clash);
+        return b.plain(Thing.of(BuiltInRegistries.ITEM.get(type.id)), units(), space);
+    }
+    private void build(Bandas b) {
         switch (type) {
-            case WHEELS -> { Fuente.motor(b, out(), units()); b.ends.add(new BlockPos(0, 1, 0)); }
+            case WHEELS -> { Fuente.motor(b, out(), units(), flip); b.ends.add(new BlockPos(0, 1, 0)); }
             case WINDMILL -> windmills(b);
             case STEAM -> steam(b);
             case PORTABLE -> portable(b);
         }
-        if (b.clash != null) com.mojang.logging.LogUtils.getLogger().warn("Linewright: motor overlaps: {}", b.clash);
-        return b.plain(Thing.of(BuiltInRegistries.ITEM.get(type.id)), units(), space);
     }
 
     // ---------- piezas ----------
@@ -109,6 +126,12 @@ public record Motor(Tipo type, int su, int rpm) {
             cog(b, s.getX(), s.getY(), s.getZ(), axis);
         }
         BlockPos e = at.relative(out, k).relative(side, k).above(k % 2);
+        if (flip) {
+            cog(b, e.getX(), e.getY(), e.getZ(), axis);
+            e = e.relative(side);
+            cog(b, e.getX(), e.getY(), e.getZ(), axis);
+            e = e.relative(out);
+        }
         shaft(b, e.getX(), e.getY(), e.getZ(), axis);
         b.ends.add(e);
     }
@@ -217,18 +240,116 @@ public record Motor(Tipo type, int su, int rpm) {
 
     // ---------- portatiles ----------
 
-    /** Dos filas de motores, una a cada lado de una hilera de engranes, cada uno con su tolva de combustible encima. */
+    /** Cuantas columnas de motores alcanza un brazo. */
+    private static final int REACH = 9;
+
+    /**
+     * Dos filas de motores, una a cada lado de una hilera de engranes, cada uno con su canaleta encima. Los brazos, parados sobre los engranes,
+     * reparten el combustible de un barril; se mueven con su propia rueda hidraulica, para que arranque solo.
+     */
     private void portable(Bandas b) {
-        int all = units(), pairs = (all + 1) / 2;
+        int all = units(), pairs = (all + 1) / 2, arms = (pairs + REACH - 1) / REACH, last = pairs;
         for (int k = 0; k < all; k++) {
             int x = k / 2, z = k % 2 == 0 ? 1 : -1;
             b.put(x, 0, z, type.id.toString(), "facing", z > 0 ? "north" : "south", "lit", "false");
-            b.put(x, 1, z, "minecraft:hopper", "facing", "down");
-            b.barrels.add(new Traza.Barril(new BlockPos(x, 1, z), Thing.of(net.minecraft.world.item.Items.COAL), "raw"));
+            b.put(x, 1, z, "create:chute", "facing", "down", "shape", "normal");
+            // Los que quedan en contra de los demas traen el giro al reves; si no, manda el primero que prenda
+            if ((x + (z > 0 ? 0 : 1)) % 2 != 0) {
+                CompoundTag c = new CompoundTag();
+                c.putString("id", "simulated:portable_engine"); c.putInt("ScrollValue", 1);
+                b.data(x, 0, z, c);
+            }
         }
         for (int x = -1; x < pairs; x++) cog(b, x, 0, 0, "z");
-        gears(b, new BlockPos(-1, 0, -1), Direction.NORTH, Direction.WEST);
+        Set<Integer> at = new HashSet<>();
+        for (int i = 0; i < arms; i++) {
+            int from = pairs * i / arms, to = pairs * (i + 1) / arms, x = (from + to - 1) / 2;
+            BlockPos arm = new BlockPos(x, 1, 0);
+            ListTag points = new ListTag();
+            points.add(Nucleo.point("create:depot", "TAKE", new BlockPos(1, 1, 0)));
+            for (int k = 2 * from; k < Math.min(all, 2 * to); k++) points.add(Nucleo.point("create:chute", "DEPOSIT", new BlockPos(k / 2, 1, k % 2 == 0 ? 1 : -1).subtract(arm)));
+            b.put(x, 1, 0, "create:mechanical_arm", "ceiling", "false");
+            CompoundTag c = new CompoundTag();
+            c.putString("id", "create:mechanical_arm"); c.put("InteractionPoints", points);
+            b.data(x, 1, 0, c);
+            b.put(x + 1, 2, 0, "create:depot");
+            b.put(x + 1, 3, 0, "minecraft:hopper", "facing", "down");
+            b.put(x + 1, 4, 0, "minecraft:barrel", "facing", "up");
+            b.barrels.add(new Traza.Barril(new BlockPos(x + 1, 4, 0), Thing.of(net.minecraft.world.item.Items.COAL), "raw"));
+            at.add(x);
+            last = Math.max(last, x + 2);
+        }
+        // El brazo es un engrane acostado: una hilera de engranes acostados los mueve a todos
+        for (int x = at.stream().mapToInt(q -> q).min().orElse(0); x <= last; x++) if (!at.contains(x)) cog(b, x, 1, 0, "y");
+        gearbox(b, last, 2, 0, "x");
+        shaft(b, last, 2, -1, "z");
+        gears(b, new BlockPos(-1, 0, 1), Direction.SOUTH, Direction.WEST);
+        b.step = 0;
+        Fuente.motor(b, new BlockPos(last, 2, -2), 64);
     }
+
+    // ---------- combustible ----------
+
+    /** Carbon que quema en una hora: cada quemador o motor portatil gasta uno cada 80 segundos. */
+    public int coal() { return type == Tipo.STEAM || type == Tipo.PORTABLE ? units() * 45 : 0; }
+    /** Horas que aguanta con sus barriles llenos de carbon; 0 si no lleva. */
+    public int hours(int barrels) { return coal() == 0 ? 0 : (int) Math.floor(barrels * 27.0 * 64 / coal()); }
+
+    // ---------- en una linea ----------
+
+    /** Que tipo de motor lleva una linea que trae el suyo. */
+    static final String DRIVE = "i:linewright:fuente";
+    public static Tipo drive(Map<String, String> choices) {
+        Tipo t = Tipo.of(choices.getOrDefault(DRIVE, ""));
+        return t == null || !t.there() ? Tipo.WHEELS : t;
+    }
+    public static void drive(Map<String, String> choices, Tipo t) { if (t == null || t == Tipo.WHEELS) choices.remove(DRIVE); else choices.put(DRIVE, t.key()); }
+
+    /** Lo pone al frente de una linea, a la izquierda de su punta, y lo conecta. Devuelve cuantas fuentes lleva, o -1 si pide demasiado. */
+    static int attach(Bandas b, Tipo type, int rpm, java.util.function.Consumer<BlockPos> last) {
+        Motor m = new Motor(type, 1, rpm);
+        double su = 0;
+        for (Traza.Pieza q : b.pieces()) su += Ritmo.impact(BuiltInRegistries.BLOCK.getKey(q.state().getBlock()));
+        // La velocidad de la punta de un molino depende de cuantas velas lleva, y eso de lo que pida la linea
+        for (int i = 0; i < 4; i++) m = new Motor(type, (int) Math.max(1, Math.ceil(su * m.out() - 1e-6)), rpm);
+        if (m.su > type.most()) return -1;
+
+        Bandas c = Bandas.canvas();
+        m.flip = m.backwards();
+        m.build(c);
+        if (c.clash != null) com.mojang.logging.LogUtils.getLogger().warn("Linewright: motor overlaps: {}", c.clash);
+        Rotation r = type == Tipo.PORTABLE ? Rotation.COUNTERCLOCKWISE_90 : Rotation.CLOCKWISE_180;
+        int front = b.box()[2], far = Integer.MIN_VALUE;
+        for (Traza.Pieza p : c.pieces()) far = Math.max(far, p.pos().rotate(r).getZ());
+        BlockPos e = b.ends.remove(0), end = c.ends.get(0).rotate(r), by = new BlockPos(e.getX() - 1 - end.getX(), 0, front - 3 - far);
+        b.take(e);
+        for (Traza.Pieza p : c.pieces()) { BlockPos q = p.pos().rotate(r).offset(by); b.put(q.getX(), q.getY(), q.getZ(), p.state().rotate(r), p.icon()); }
+        for (Traza.Barril q : c.barrels) b.barrels.add(new Traza.Barril(q.pos().rotate(r).offset(by), q.thing(), q.use()));
+        for (var d : c.data().entrySet()) {
+            BlockPos q = d.getKey().rotate(r).offset(by);
+            CompoundTag t = d.getValue().copy();
+            for (net.minecraft.nbt.Tag k : t.getList("InteractionPoints", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+                int[] v = ((CompoundTag) k).getIntArray("Pos");
+                BlockPos w = new BlockPos(v[0], v[1], v[2]).rotate(r);
+                ((CompoundTag) k).putIntArray("Pos", new int[]{w.getX(), w.getY(), w.getZ()});
+            }
+            b.data(q.getX(), q.getY(), q.getZ(), t);
+        }
+        // De la punta del motor a la de la linea
+        int x = e.getX(), y = end.getY(), z = end.getZ() + by.getZ();
+        gearbox(b, x, y, z++, "y");
+        if (y != e.getY()) {
+            gearbox(b, x, y, z, "x");
+            for (int q = Math.min(y, e.getY()) + 1; q < Math.max(y, e.getY()); q++) shaft(b, x, q, z, "y");
+            gearbox(b, x, e.getY(), z++, "x");
+        }
+        for (; z < e.getZ(); z++) shaft(b, x, e.getY(), z, "z");
+        last.accept(e);
+        return m.units();
+    }
+    /** Si la punta gira al reves de como lo necesita una linea. Cada par de engranes lo invierte. Medido en el juego. */
+    private boolean backwards() { return (Math.floorMod(steps(), 2) == 0) == BACK.contains(type); }
+    private static final Set<Tipo> BACK = Set.of(Tipo.WINDMILL, Tipo.STEAM);
 
     /** Todo lo que hay que juntar, de mas a menos. */
     public static Map<net.minecraft.world.item.Item, Integer> needs(Traza.Dibujo d) {

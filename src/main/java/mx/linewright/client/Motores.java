@@ -21,12 +21,20 @@ final class Motores extends Medidas {
     /** Lo que ya se le paso al cuadro: si el plano cambia por otro lado, el cuadro lo sigue. */
     private int shown;
 
-    Motores(PlannerScreen p) { super(p); }
+    /** El motor que ya existe y se quiere ampliar; null si es uno nuevo. */
+    private final mx.linewright.net.FuerzaPayload old;
+
+    Motores(PlannerScreen p) { this(p, null); }
+    Motores(PlannerScreen p, mx.linewright.net.FuerzaPayload old) { super(p); this.old = old; }
+
+    private int have() { return old == null ? 0 : old.capacity(); }
+    /** Lo que dice el cuadro: con un motor de antes, el total ya sumado. */
+    private int total(Motor m) { return (int) Math.min(Motor.MAX, (long) m.su() + have()); }
 
     private Motor now() { return Motor.de(p.spec()); }
     @Override boolean alive() { return p.ready() && now() != null; }
     @Override int icon() { return Ui.BOLT; }
-    @Override Component title() { return t("motor"); }
+    @Override Component title() { return t(old == null ? "motor" : "motor_ampliar"); }
     @Override Component sub() { Motor m = now(); return t("motor_da", n(m.gives()), m.out()); }
     @Override Component note() { return Component.translatable("linewright.motor.arranca_" + now().type().key()); }
 
@@ -34,21 +42,36 @@ final class Motores extends Medidas {
         Motor m = now();
         refresh();
         float half = (w - 18) / 2f;
-        Ui.fit(g, f, s("motor_su"), x + 8, y, (int) half - 5, Theme.MUTED);
+        Ui.fit(g, f, s(old == null ? "motor_su" : "motor_su_total"), x + 8, y, (int) half - 5, Theme.MUTED);
         input(g, m, x + 8, y + 11, half - 5, pt);
         Ui.fit(g, f, s("motor_rpm"), x + 8 + half, y, (int) half, Theme.MUTED);
         float one = half / RPMS.length;
         for (int i = 0; i < RPMS.length; i++) {
             int r = RPMS[i];
-            boolean on = m.rpm() == r, o = zone(x + 8 + half + one * i, y + 11, one, 18, () -> p.motor(new Motor(m.type(), m.su(), r)));
+            boolean on = m.rpm() == r, o = zone(x + 8 + half + one * i, y + 11, one, 18, () -> p.motor(new Motor(m.type(), m.su(), r, m.turned())));
             Ui.box(g, x + 8 + half + one * i, y + 11, one, 18, 1, 1, on || o ? Theme.COPPER : Theme.EDGE, on ? Theme.PICKED : Theme.FIELD);
             String k = String.valueOf(r);
             Ui.text(g, f, k, x + 8 + half + one * i + (one - f.width(k)) / 2, y + 16, on ? Theme.TEXT : Theme.MUTED);
             if (o) p.tip = List.of(t("motor_rpm_ayuda"));
         }
         y += 35;
-        y = text(g, t("motor_tipo"), y, Theme.ACCENT) + 2;
-        for (Motor.Tipo q : Motor.Tipo.values()) if (q.there()) y = card(g, new Motor(q, m.su(), m.rpm()), q == m.type(), y) + 3;
+        if (old != null) {
+            y = text(g, t("motor_ya", n(old.capacity()), old.rpm(), n(m.su())), y, Theme.TEXT) + 1;
+            y = text(g, m.out() > old.rpm() ? t("motor_ya_rapido", old.rpm()) : t("motor_ya_une"), y, m.out() > old.rpm() ? Theme.WARN : Theme.MUTED) + 4;
+        }
+        boolean cmp = zone(x + 8 + half, y - 4, half, 15, () -> p.show(new Tipos(p, this)));
+        Ui.fit(g, f, s("motor_tipo"), x + 9, y, (int) half - 5, Theme.ACCENT);
+        Ui.box(g, x + 8 + half, y - 4, half, 15, 1, 1, cmp ? Theme.COPPER : Theme.EDGE, cmp ? Theme.PICKED : Theme.FIELD);
+        Ui.icon(g, Ui.LIST, x + 13 + half, y - 1, 9, Theme.ACCENT);
+        Ui.fit(g, f, s("motor_comparar"), x + 26 + half, y, (int) half - 22, Theme.TEXT);
+        if (cmp) p.tip = List.of(t("motor_comparar_ayuda"));
+        y += 14;
+        for (Motor.Tipo q : Motor.Tipo.values()) if (q.there()) y = card(g, new Motor(q, m.su(), m.rpm(), m.turned()), q == m.type(), y) + 3;
+        if (old == null && Leer.supported() && p.factories().stream().anyMatch(q -> Fabricas.FORCE.containsKey(q.pos()))) {
+            if (zone(x + 8, y, w - 18, 19, () -> p.show(new Leer(p)))) p.tip = List.of(t("motor_ampliar_ayuda"));
+            button(g, x + 8, y, w - 18, Ui.PLUS, "motor_ampliar_otro", () -> p.show(new Leer(p)));
+            y += 24;
+        }
         y += 2;
         y = edificio(g, y);
         if (d.parts().isEmpty()) return y;
@@ -60,6 +83,13 @@ final class Motores extends Medidas {
         BlockPos z = d.size();
         Ui.fit(g, f, s("espacio_ocupa", z.getX() + " × " + z.getZ() + " × " + z.getY()), x + 28, y + 19, w - 48, Theme.MUTED);
         y += 39;
+        if (m.coal() > 0) y = text(g, t("motor_gasta", n(m.coal()), m.hours(d.barrels().size())), y, Theme.TEXT) + 3;
+        boolean back = zone(x + 8, y, w - 18, 14, () -> p.motor(new Motor(m.type(), m.su(), m.rpm(), !m.turned())));
+        Ui.box(g, x + 8, y + 1, 11, 11, 1, 1, back || m.turned() ? Theme.COPPER : Theme.EDGE, m.turned() ? Theme.PICKED : Theme.FIELD);
+        if (m.turned()) Ui.icon(g, Ui.CHECK, x + 9.5f, y + 2.5f, 8, Theme.OK);
+        Ui.fit(g, f, s("motor_reves"), x + 24, y + 3, w - 40, Theme.TEXT);
+        if (back) p.tip = List.of(t("motor_reves_ayuda"));
+        y += 19;
         if (m.out() != m.rpm()) y = text(g, t("motor_otra", m.out()), y, Theme.WARN) + 3;
         if (!spec.style().isEmpty() && !d.built()) y = text(g, t("edificio_grande"), y, Theme.WARN) + 3;
 
@@ -114,21 +144,21 @@ final class Motores extends Medidas {
             box.setMaxLength(7);
             box.setTextColor(Theme.TEXT);
             box.setFilter(v -> v.matches("[0-9]{0,7}"));
-            shown = m.su();
+            shown = total(m);
             box.setValue(String.valueOf(shown));
             box.setResponder(v -> {
                 Motor c = now();
-                int su = v.isEmpty() ? 1 : Math.max(1, Integer.parseInt(v));
+                int all = v.isEmpty() ? 1 : Math.max(1, Integer.parseInt(v)), su = Math.max(1, all - have());
                 if (c == null || c.su() == su) return;
-                shown = su;
-                p.motor(new Motor(c.type(), su, c.rpm()));
+                shown = su + have();
+                p.motor(new Motor(c.type(), su, c.rpm(), c.turned()));
                 p.setFocused(box);
             });
             p.setFocused(box);
             box.moveCursorToEnd(false);
             box.setHighlightPos(0);
         }
-        if (m.su() != shown) { shown = m.su(); box.setValue(String.valueOf(shown)); }
+        if (total(m) != shown) { shown = total(m); box.setValue(String.valueOf(shown)); }
         EditBox b = box;
         boolean o = zone(bx, y, bw, 18, () -> { p.setFocused(b); b.moveCursorToEnd(false); b.setHighlightPos(0); });
         Ui.box(g, bx, y, bw, 18, 1, 1, o || b.isFocused() ? Theme.COPPER : Theme.EDGE, Theme.FIELD);

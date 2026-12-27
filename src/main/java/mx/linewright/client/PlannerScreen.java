@@ -157,6 +157,27 @@ public class PlannerScreen extends Screen {
         qty = q.qty(); minutes = q.minutes(); rpm = q.rpm(); manual = belts = mini = source = false; keep = 0; space = Espacio.FREE;
         fill();
     }
+    /** Un motor aparte con lo que le falta a uno que ya existe, para que se unan. */
+    void grow(mx.linewright.net.FuerzaPayload k) {
+        Motor.Tipo type = target != null && Motor.de(spec()) instanceof Motor m ? m.type() : Motor.first();
+        int turn = 16;
+        while (turn * 2 <= Math.min(256, k.rpm())) turn *= 2;
+        int all = (int) Math.min(Motor.MAX, Math.max(k.stress(), 2L * k.capacity()));
+        setFocused(null);
+        index = -1; name = ""; style = "";
+        load(new Motor(type, Math.max(1, all - k.capacity()), turn).spec("", ""));
+        built = null;
+        fill();
+        show(new Motores(this, k));
+    }
+    /** Con que se mueve la linea: nada, o cada tipo de motor que haya, uno tras otro. */
+    void nextSource() {
+        List<Motor.Tipo> l = Arrays.stream(Motor.Tipo.values()).filter(Motor.Tipo::there).toList();
+        int i = source ? l.indexOf(Motor.drive(choices)) + 1 : 0;
+        source = i < l.size();
+        Motor.drive(choices, source ? l.get(i) : null);
+    }
+    Motor.Tipo drive() { return Motor.drive(choices); }
     /** Abre el cajon del motor. Si lo que hay es una linea, empieza uno aparte con lo que ella pide: la linea guardada no se toca. */
     private void engine(Motor.Tipo type) {
         power = false;
@@ -557,7 +578,7 @@ public class PlannerScreen extends Screen {
         f = Ui.font(Ui.gui());          // el diagrama deja puesta la letra de su zoom
         tool(g, x, y, Ui.CENTER, false, () -> fit(true), "centrar");
         tool(g, x, y + 18, expanded ? Ui.COMPACT : Ui.EXPAND, expanded, () -> { expanded = !expanded; recompute(); fit(false); }, expanded ? "compactar_ayuda" : "expandir_ayuda");
-        tool(g, x, y + 36, Ui.RESET, false, () -> { choices.clear(); recompute(); fit(false); }, "restablecer");
+        tool(g, x, y + 36, Ui.RESET, false, () -> { choices.keySet().removeIf(k -> !k.startsWith("i:linewright:")); recompute(); fit(false); }, "restablecer");
         tool(g, x, y + 58, Ui.COPY, false, () -> { if (target == null) say("elige"); else copy(spec()); }, "codigo_ayuda");
         tool(g, x, y + 76, Ui.PASTE, false, this::paste, "pegar_ayuda");
         boolean ghost = target != null && Fantasma.active(spec());
@@ -947,7 +968,7 @@ public class PlannerScreen extends Screen {
         Ui.rect(g, x, end, x + w, y + h, Theme.PANEL);
         for (int i = 0; i < help.size(); i++) g.drawString(f, help.get(i), x + 11, end + 5 + i * 10, Theme.MUTED, false);
     }
-    private void show(Cajon c) { cajon = c; setFocused(null); }
+    void show(Cajon c) { cajon = c; setFocused(null); }
     void shut() { cajon = null; setFocused(null); }
     private void drawer(GuiGraphics g, float pt) {
         zones.clear(); tip = null; tipStack = ItemStack.EMPTY;

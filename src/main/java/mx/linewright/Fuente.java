@@ -14,13 +14,15 @@ import java.util.List;
  * las rpm del plano; y, si se pide mantener una cantidad, un interruptor en el barril del resultado que avisa por enlace de redstone a un embrague.
  */
 final class Fuente {
-    /** wheels = ruedas puestas, -1 si se pidieron y harian falta demasiadas; keep = cuantas piezas se mantienen, 0 si no se pudo o no se pidio. */
-    record Puesto(int wheels, int keep) { static final Puesto NADA = new Puesto(0, 0); }
+    /** wheels = ruedas (o motores de ese tipo) puestas, -1 si se pidieron y harian falta demasiadas; keep = cuantas piezas se mantienen, 0 si no se pudo o no se pidio. */
+    record Puesto(int wheels, int keep, Motor.Tipo type) { static final Puesto NADA = new Puesto(0, 0, Motor.Tipo.WHEELS); }
 
     private static final String WHEEL = "create:large_water_wheel";
     private static final int ROWS = 4, WIDE = 48, RPM = 4, Y = 3;
 
     private final Bandas b;
+    /** Para que la punta gire al otro lado: el agua corre al reves. */
+    private boolean back;
     private Fuente(Bandas b) { this.b = b; }
 
     static Puesto de(Bandas b, PlanSpec p) {
@@ -28,7 +30,9 @@ final class Fuente {
         Fuente f = new Fuente(b);
         b.step = -1;
         int keep = p.keep() > 0 ? f.watch(p) : 0;
-        int wheels = p.source() ? f.wheels(p.rpm(), 0, keep > 0 ? p : null) : 0;
+        Motor.Tipo type = Motor.drive(p.choices());
+        int wheels = !p.source() ? 0 : type == Motor.Tipo.WHEELS ? f.wheels(p.rpm(), 0, keep > 0 ? p : null)
+                : Motor.attach(b, type, p.rpm(), e -> { if (keep > 0) f.clutch(e, p); else f.shaft(e.getX(), e.getY(), e.getZ(), "z"); });
         if (wheels <= 0 && keep > 0) {
             BlockPos e = b.ends.remove(0);
             b.take(e);
@@ -36,13 +40,15 @@ final class Fuente {
             f.shaft(e.getX(), e.getY(), e.getZ() - 1, "z");
             b.ends.add(0, e.north());
         }
-        return new Puesto(wheels, keep);
+        return new Puesto(wheels, keep, type);
     }
 
     /** Un motor de puras ruedas: esa cantidad, a esa velocidad, con la punta en 0 1 0. */
-    static void motor(Bandas b, int rpm, int many) {
+    static void motor(Bandas b, int rpm, int many, boolean back) {
         b.ends.add(new BlockPos(0, 1, 0));
-        new Fuente(b).wheels(rpm, many, null);
+        Fuente f = new Fuente(b);
+        f.back = back;
+        f.wheels(rpm, many, null);
     }
     /** Las ruedas que hagan falta para mover lo que ya esta puesto, conectadas a esa punta. */
     static void motor(Bandas b, BlockPos end, int rpm) {
@@ -152,7 +158,7 @@ final class Fuente {
             List<Integer> l = new ArrayList<>();
             // La primera se llena desde los engranes; las demas, desde la punta por la que se unen
             for (int i = 0; i < first - left && put < many; i++, put++) l.add(k == 0 ? first - 1 - i : left + i);
-            row(l, to, (n + k) % 2 == 0 ? -1 : 1);
+            row(l, to, ((n + k) % 2 == 0) != back ? -1 : 1);
         }
         return many;
     }

@@ -35,7 +35,7 @@ public class EstucheItem extends Item {
             if (level instanceof ServerLevel server) {
                 String k = Vigia.toggle(server, player, ctx.getItemInHand(), pos);
                 boolean in = k.equals("fabrica_dentro");
-                player.displayClientMessage(Component.translatable("linewright.msg." + k, in ? Vigia.size(server, pos) : EstucheData.MAX_FACTORIES), true);
+                player.displayClientMessage(in && Vigia.size(server, pos) == 0 ? Component.translatable("linewright.msg.motor_dentro") : Component.translatable("linewright.msg." + k, in ? Vigia.size(server, pos) : EstucheData.MAX_FACTORIES), true);
                 if (in || k.equals("fabrica_fuera")) level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6f, in ? 1.3f : 0.8f);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

@@ -86,8 +86,9 @@ final class Fantasma {
             back = null;
             save();
             Motor m = Motor.de(spec);
+            if (m == null && base.wheels() > 0 && base.engine() != Motor.Tipo.WHEELS) mc.gui.getChat().addMessage(Medidas.engine(base).copy().withStyle(net.minecraft.ChatFormatting.GRAY));
             if (m != null) mc.gui.getChat().addMessage(Component.translatable("linewright.motor.arranca_" + m.type().key()).withStyle(net.minecraft.ChatFormatting.GRAY));
-            mc.gui.setOverlayMessage(Component.translatable(m != null ? "linewright.fantasma.fija_motor" : base.wheels() > 0 ? "linewright.fantasma.fija_ruedas" : base.belts() ? "linewright.fantasma.fija_bandas" : "linewright.fantasma.fija"), false);
+            mc.gui.setOverlayMessage(Component.translatable(m != null ? "linewright.fantasma.fija_motor" : base.wheels() > 0 && base.engine() == Motor.Tipo.WHEELS ? "linewright.fantasma.fija_ruedas" : base.belts() ? "linewright.fantasma.fija_bandas" : "linewright.fantasma.fija"), false);
         } else if (!fix) { if (back == null) stop(); else { back.run(); back = null; } }
     }
     private static BlockPos aim() {

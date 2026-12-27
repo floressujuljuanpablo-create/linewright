@@ -76,10 +76,10 @@ class Medidas extends Cajon {
             // La fuente de giro y los pedidos: con esto la linea trabaja sola
             float half = (w - 18) / 2f;
             Ui.fit(g, f, s("fuente"), x + 8, y, (int) half - 5, Theme.MUTED);
-            boolean o = zone(x + 8, y + 11, half - 5, 18, () -> p.source = !p.source);
+            boolean o = zone(x + 8, y + 11, half - 5, 18, p::nextSource);
             Ui.box(g, x + 8, y + 11, half - 5, 18, 1, 1, p.source || o ? Theme.COPPER : Theme.EDGE, p.source ? Theme.PICKED : Theme.FIELD);
             Ui.icon(g, p.source ? Ui.CHECK : Ui.BOLT, x + 13, y + 15, 10, p.source ? Theme.OK : Theme.MUTED);
-            Ui.fit(g, f, s(p.source ? "fuente_ruedas" : "fuente_no"), x + 27, y + 16, (int) half - 27, p.source ? Theme.TEXT : Theme.MUTED);
+            Ui.fit(g, f, s(p.source ? "motor_" + p.drive().key() : "fuente_no"), x + 27, y + 16, (int) half - 27, p.source ? Theme.TEXT : Theme.MUTED);
             if (o) p.tip = List.of(t("fuente_ayuda"));
             input(g, 3, x + 8 + half, y, half, pt);
             if (over(x + 8 + half, y + 11, half, 18)) p.tip = List.of(t("mantener_ayuda"));
@@ -98,7 +98,7 @@ class Medidas extends Cajon {
         Ui.fit(g, f, more, x + 28, y + 19, w - 48, Theme.MUTED);
         y += 39;
         if (spec.mini() && d.belts()) y = text(g, makes(spec, d), y, Theme.TEXT) + 3;
-        if (d.wheels() != 0) y = text(g, d.wheels() > 0 ? t("ruedas", d.wheels()) : t("ruedas_no"), y, d.wheels() > 0 ? Theme.TEXT : Theme.WARN) + 3;
+        if (d.wheels() != 0) y = text(g, engine(d), y, d.wheels() > 0 ? Theme.TEXT : Theme.WARN) + 3;
         if (spec.keep() > 0 && d.belts()) y = text(g, d.keep() > 0 ? t("mantiene", d.keep(), d.keep() - Math.max(1, d.keep() / 4)) : t("mantiene_no"), y, d.keep() > 0 ? Theme.TEXT : Theme.WARN) + 3;
         if (!spec.style().isEmpty()) {
             var l = Component.empty();
@@ -152,6 +152,11 @@ class Medidas extends Cajon {
         return y + 20;
     }
 
+    /** El motor que trae la linea, y como se arranca. */
+    static Component engine(Traza.Dibujo d) {
+        if (d.engine() == Motor.Tipo.WHEELS) return d.wheels() > 0 ? t("ruedas", d.wheels()) : t("ruedas_no");
+        return d.wheels() <= 0 ? t("motor_linea_no") : t("motor_linea", t("motor_" + d.engine().key()), d.wheels()).append(" ").append(Component.translatable("linewright.motor.arranca_" + d.engine().key()));
+    }
     /** Cuanto hace la version mini en el tiempo pedido. */
     static Component makes(PlanSpec p, Traza.Dibujo d) {
         long n = Math.max(1, (long) Math.floor(p.qty() * d.share()));

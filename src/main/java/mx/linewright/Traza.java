@@ -40,6 +40,7 @@ public final class Traza {
         Dibujo(List<Pieza> parts, List<Paso> steps, boolean cut, Giro.Red gears, BlockPos size, List<Integer> floors, boolean fits) { this(parts, steps, cut, gears, size, floors, fits, Map.of(), List.of(), List.of(), 1, Fuente.Puesto.NADA); }
         /** Ruedas hidraulicas puestas; -1 si se pidieron y harian falta demasiadas. */
         public int wheels() { return extra.wheels(); }
+        public Motor.Tipo engine() { return extra.type(); }
         /** Piezas que se mantienen en el barril del resultado; 0 si nunca para. */
         public int keep() { return extra.keep(); }
         /** Con las bandas puestas. */
