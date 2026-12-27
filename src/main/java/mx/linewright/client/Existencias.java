@@ -105,8 +105,8 @@ final class Existencias {
         void walk(List<Solver.Node> nodes, long count, boolean machine) {
             Map<Solver.Node, Long> ask = new IdentityHashMap<>();
             for (Solver.Node n : nodes) {
-                boolean root = n == nodes.get(0);
-                long need = root ? count : ask.getOrDefault(n, 0L);
+                boolean root = n.want > 0;
+                long need = (root ? machine ? count : n.want : 0) + ask.getOrDefault(n, 0L);
                 if (need <= 0) continue;
                 long use = root && !n.isBase() ? 0 : Math.min(need, left.getOrDefault(n.thing, 0L));
                 left.merge(n.thing, -use, Long::sum);

@@ -155,7 +155,7 @@ final class Guia {
     private static Set<String> list(CompoundTag filter) {
         CompoundTag c = filter.getCompound("components");
         Set<String> l = new HashSet<>();
-        for (Tag x : c.getList("create:filter_items", Tag.TAG_COMPOUND)) l.add(((CompoundTag) x).getCompound("item").getString("id"));
+        for (CompoundTag x : mx.linewright.Bandas.inside(c)) l.add(x.getString("id"));
         if (c.getBoolean("create:filter_items_blacklist")) l.add("!");
         return l;
     }

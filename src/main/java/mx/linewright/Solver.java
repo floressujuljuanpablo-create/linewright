@@ -59,6 +59,8 @@ public class Solver {
         public final Thing thing;
         /** Piezas, o mB si es liquido. */
         public long count;
+        /** Cuanto de eso es un producto que se pidio, y no material de otro paso. */
+        public long want;
         public int depth;
         /** Cuanto manda cada hijo a este cuadro (un mismo hijo puede alimentar a varios). */
         public final List<Long> amounts = new ArrayList<>();
@@ -629,14 +631,25 @@ public class Solver {
 
     // ---------- arbol ----------
 
-    public Node solve(Item target, long count) {
+    public List<Node> solve(Item target, long count) { return solve(Map.of(target, count)); }
+    public List<Node> solve(PlanSpec p) { return solve(Pedido.all(p)); }
+    /** Todos los cuadros que hacen falta, cada uno antes de los que lo alimentan. Con varios productos comparten los pasos que tengan en comun. */
+    private List<Node> solve(Map<Item, Long> ask) {
         nodes = 0;
-        Node root = build(Thing.of(target), count, new HashSet<>(), 0);
-        // Si su receta parte de si mismo (esponja seca <-> mojada), explica mejor de donde sale
-        if (hasCycle(root) && Origenes.has(root.thing) && !choices.containsKey(root.thing) && !manual) { root = new Node(root.thing, count, 0); root.why = Why.SOURCE; }
-        root = merge(root, new HashMap<>(), new ArrayDeque<>());
-        spread(root, count);
-        return root;
+        Map<String, Node> done = new HashMap<>();
+        List<Node> roots = new ArrayList<>();
+        ask.forEach((target, count) -> {
+            Node root = build(Thing.of(target), count, new HashSet<>(), 0);
+            // Si su receta parte de si mismo (esponja seca <-> mojada), explica mejor de donde sale
+            if (hasCycle(root) && Origenes.has(root.thing) && !choices.containsKey(root.thing) && !manual) { root = new Node(root.thing, count, 0); root.why = Why.SOURCE; }
+            root = merge(root, done, new ArrayDeque<>());
+            root.want += count;
+            root.keep = false;
+            roots.add(root);
+        });
+        List<Node> all = order(roots);
+        spread(all);
+        return all;
     }
 
     /** Con tope: una cadena larga de recetas con una cantidad enorme no se sale de un long. */
@@ -716,9 +729,10 @@ public class Solver {
     private static boolean reaches(Node from, Node to) { return from == to || from.children.stream().anyMatch(c -> reaches(c, to)); }
 
     /** Todos los cuadros, cada uno antes de los que lo alimentan. */
-    public static List<Node> order(Node root) {
+    private static List<Node> order(List<Node> roots) {
         LinkedList<Node> l = new LinkedList<>();
-        visit(root, Collections.newSetFromMap(new IdentityHashMap<>()), l);
+        Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int i = roots.size() - 1; i >= 0; i--) visit(roots.get(i), seen, l);
         return new ArrayList<>(l);
     }
     private static void visit(Node n, Set<Node> seen, LinkedList<Node> l) {
@@ -728,10 +742,8 @@ public class Solver {
     }
 
     /** Reparte cantidades desde el objeto final: cada cuadro suma lo que le piden todos los que lo usan. */
-    private static void spread(Node root, long count) {
-        List<Node> all = order(root);
-        for (Node n : all) { n.count = 0; n.depth = 0; }
-        root.count = count;
+    private static void spread(List<Node> all) {
+        for (Node n : all) { n.count = n.want; n.depth = 0; }
         for (Node n : all) {
             n.amounts.clear();
             if (n.isBase()) continue;
@@ -823,8 +835,7 @@ public class Solver {
     }
 
     /** Convierte el diagrama en lo que se guarda en una hoja. */
-    public static PlanData toPlan(Node root, PlanSpec spec) {
-        List<Node> all = order(root);
+    public static PlanData toPlan(List<Node> all, PlanSpec spec) {
         LinkedHashMap<Thing, PlanData.Step> steps = new LinkedHashMap<>();
         LinkedHashMap<Thing, Integer> base = new LinkedHashMap<>();
         Map<Node, Integer> index = new IdentityHashMap<>();
@@ -840,7 +851,7 @@ public class Solver {
         List<PlanData.Entry> b = new ArrayList<>(), m = new ArrayList<>();
         base.forEach((t, c) -> b.add(new PlanData.Entry(iconId(t), c)));
         machines(all).forEach((id, c) -> m.add(new PlanData.Entry(id, c)));
-        return new PlanData(iconId(root.thing), (int) Math.min(Integer.MAX_VALUE, root.count), new ArrayList<>(steps.values()), b, m, Optional.of(spec), graph).sanitized();
+        return new PlanData(spec.target(), spec.qty(), new ArrayList<>(steps.values()), b, m, Optional.of(spec), graph).sanitized();
     }
 
     /** Vuelve a armar los cuadros de una hoja guardada; el primero es el objeto final. Los planos viejos no traen diagrama: salen sueltos. */
@@ -867,6 +878,7 @@ public class Solver {
             l.get(i).amounts.add(p.graph().get(i).amounts().get(k));
             c.depth = Math.max(c.depth, l.get(i).depth + 1);
         }
+        p.spec().ifPresent(s -> Pedido.all(s).forEach((it, q) -> l.stream().filter(n -> n.thing.equals(Thing.of(it))).findFirst().ifPresent(n -> n.want = q)));
         return l;
     }
     private static ResourceLocation iconId(Thing t) { return BuiltInRegistries.ITEM.getKey(t.icon()); }

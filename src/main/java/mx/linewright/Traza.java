@@ -117,10 +117,11 @@ public final class Traza {
         Dibujo d = spec.belts() && !steps.isEmpty() ? Bandas.de(steps, space, cut, spec) : null;
         if (d == null) return Acomodo.de(steps, links, space, cut);
         // Si lo ultimo se hace a mano sin maquina, lo que sale de la linea es para ese paso y no el resultado
-        Thing goal = nodes.get(0).thing;
-        if (d.barrels.stream().noneMatch(b -> b.use.equals("end") && !b.thing.equals(goal))) return d;
+        Set<Thing> goal = new HashSet<>();
+        for (Solver.Node n : nodes) if (n.want > 0) goal.add(n.thing);
+        if (d.barrels.stream().noneMatch(b -> b.use.equals("end") && !goal.contains(b.thing))) return d;
         return new Dibujo(d.parts, d.steps, d.cut, d.gears, d.size, d.floors, d.fits, d.data,
-                d.barrels.stream().map(b -> b.use.equals("end") && !b.thing.equals(goal) ? new Barril(b.pos, b.thing, "hand") : b).toList(), d.hand, d.share, d.extra);
+                d.barrels.stream().map(b -> b.use.equals("end") && !goal.contains(b.thing) ? new Barril(b.pos, b.thing, "hand") : b).toList(), d.hand, d.share, d.extra);
     }
 
     /** many = cuantas veces se repite; wide = lo que ocupa cada una a lo ancho. */

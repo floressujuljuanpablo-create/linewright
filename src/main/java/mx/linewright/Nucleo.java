@@ -303,7 +303,7 @@ final class Nucleo {
     /** El barril en que cae lo que hace un paso; null = regresa al almacen. */
     private Bandas.Uso use(Bandas.Step s) {
         if (s.out.taps.isEmpty() && b.steps.stream().noneMatch(q -> q.index > s.index && q.in.contains(s.out))) return Bandas.Uso.END;
-        return steps.stream().noneMatch(q -> q.index > s.index && q.in.contains(s.out)) ? Bandas.Uso.HAND : null;
+        return steps.stream().noneMatch(q -> q.index > s.index && q.in.contains(s.out)) ? s.out.want ? Bandas.Uso.END : Bandas.Uso.HAND : null;
     }
 
     private List<Unidad> units(int from, int to) {
@@ -314,6 +314,7 @@ final class Nucleo {
         if (mine.stream().anyMatch(s -> s.node.extra() && (use(s) == null || s.kind == Bandas.Kind.SEQUENCE))) l.add(new Unidad(null, Bandas.Uso.EXTRA, mine.get(0).node.thing));
         // Lo que ademas se lleva a un paso a mano
         for (Bandas.Step s : mine) if (use(s) == null && b.steps.stream().anyMatch(q -> q.kind == Bandas.Kind.HAND && q.index > s.index && q.in.contains(s.out))) l.add(new Unidad(s, Bandas.Uso.HAND, s.node.thing));
+        for (Bandas.Step s : mine) if (use(s) == null && s.out.want) l.add(new Unidad(s, Bandas.Uso.END, s.node.thing));
         return l;
     }
     /** Una cuenca con dos materiales: cada uno entra por su lado, para que uno que sobra no le tape el paso al otro. */

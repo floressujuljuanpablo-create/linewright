@@ -95,6 +95,7 @@ public final class Codigo {
             if (key.equals(KEEP)) { keep = number(recipe, 1_000_000); continue; }
             if (key.equals(STYLE)) { style = Estilo.clean(recipe); continue; }
             if (key.equals(Motor.KEY) || key.equals(Motor.DRIVE)) { choices.put(key, recipe); continue; }
+            if (key.startsWith(Pedido.KEY)) { if (Pedido.read(recipe) != null) choices.put(key, recipe); else missing++; continue; }
             ResourceLocation id = ResourceLocation.tryParse(key.substring(2));
             boolean fluid = key.startsWith("f:");
             if (id == null || !fluid && !key.startsWith("i:") || !recipe.isEmpty() && ResourceLocation.tryParse(recipe) == null) throw new Malo("codigo_roto", "");

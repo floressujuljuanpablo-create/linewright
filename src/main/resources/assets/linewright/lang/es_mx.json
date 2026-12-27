@@ -661,5 +661,21 @@
   "linewright.tablero.frena": "%1$s: %2$s",
   "linewright.tablero.queda": "Quedan %s SU",
   "linewright.tablero.minuto": "%s/min",
-  "linewright.tip.tablero": "Enseña en vivo lo que hace cada fábrica marcada y cuál se paró."
+  "linewright.tip.tablero": "Enseña en vivo lo que hace cada fábrica marcada y cuál se paró.",
+  "linewright.gui.productos": "Productos de la fábrica",
+  "linewright.gui.productos_uno": "Esta fábrica hace una sola cosa",
+  "linewright.gui.productos_son": "Esta fábrica hace %s cosas",
+  "linewright.gui.productos_nota": "Todo se arma junto: las piezas en común se hacen una sola vez, con un solo almacén y un solo motor. Cada producto tiene su barril.",
+  "linewright.gui.productos_agrega": "Agregar otro producto",
+  "linewright.gui.productos_guardadas": "De tus líneas guardadas",
+  "linewright.gui.productos_mas": "Haz clic para hacerlo en esta misma fábrica",
+  "linewright.gui.productos_quita": "Quitarlo de esta fábrica",
+  "linewright.gui.productos_llena": "Una fábrica puede hacer hasta 8 productos",
+  "linewright.gui.productos_motor": "Este plano es un motor. Empieza otra línea primero.",
+  "linewright.gui.productos_ayuda": "Varios productos en la misma fábrica",
+  "linewright.base.junta": "Armarlas juntas",
+  "linewright.base.junta_nombre": "Toda la base",
+  "linewright.base.junta_ayuda": "Convierte las líneas marcadas en una sola fábrica: comparten almacén, motor y las piezas que tengan en común.",
+  "linewright.base.junta_muchas": "Hacen más de %s productos distintos. Desmarca algunas.",
+  "linewright.fantasma.filtro_dentro": "En un filtro solo caben 18 cosas: pon las demás en otros filtros y mételos dentro de este"
 }

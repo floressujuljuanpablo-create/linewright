@@ -81,8 +81,9 @@ class Medidas extends Cajon {
             Ui.icon(g, p.source ? Ui.CHECK : Ui.BOLT, x + 13, y + 15, 10, p.source ? Theme.OK : Theme.MUTED);
             Ui.fit(g, f, s(p.source ? "motor_" + p.drive().key() : "fuente_no"), x + 27, y + 16, (int) half - 27, p.source ? Theme.TEXT : Theme.MUTED);
             if (o) p.tip = List.of(t("fuente_ayuda"));
-            input(g, 3, x + 8 + half, y, half, pt);
-            if (over(x + 8 + half, y + 11, half, 18)) p.tip = List.of(t("mantener_ayuda"));
+            boolean many = !mx.linewright.Pedido.of(p.spec().choices()).isEmpty();      // con varios productos cada barril para solo
+            if (!many) input(g, 3, x + 8 + half, y, half, pt);
+            if (!many && over(x + 8 + half, y + 11, half, 18)) p.tip = List.of(t("mantener_ayuda"));
             y += 34;
         }
         y = edificio(g, y);

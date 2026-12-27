@@ -217,7 +217,7 @@ final class Diagram {
     /** Ficha de un objeto. number = orden en que conviene construir los pasos (0 = material base). */
     private void node(GuiGraphics g, Font f, Spot s, int number, boolean over, double mx, double my, float line) {
         Solver.Node n = s.node;
-        boolean base = n.isBase(), last = n == root, ok = done.contains(BuiltInRegistries.ITEM.getKey(n.thing.icon())) && !base;
+        boolean base = n.isBase(), last = n.want > 0, ok = done.contains(BuiltInRegistries.ITEM.getKey(n.thing.icon())) && !base;
         float x = s.x, y = s.y, w = s.w, h = s.h;
         int edge = ok ? Theme.OK : base ? Theme.NODE_EDGE_BASE : last || over ? Theme.COPPER : Theme.NODE_EDGE;
         int fill = ok ? Theme.NODE_DONE : base ? Theme.NODE_BASE : Theme.NODE;

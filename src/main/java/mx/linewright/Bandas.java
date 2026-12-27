@@ -18,7 +18,7 @@ import java.util.*;
  * Por capas: 0 lo que sale de las maquinas, 1 las troncales, 2 lo que entra, 3 depositos y cuencas, 5 prensas y mezcladoras.
  * Todo se mueve con una sola punta de eje, al frente. Lo que no se sabe conectar con certeza se deja con sus barriles a un lado para conectarlo a mano.
  */
-final class Bandas {
+public final class Bandas {
     /** Un barril y lo que lleva. what: RAW se llena a mano, END es el resultado, EXTRA lo que sale de mas, HAND espera a un paso sin conectar, BACK recibe lo que ese paso produce. */
     enum Uso { RAW, END, EXTRA, HAND, BACK }
 
@@ -32,6 +32,8 @@ final class Bandas {
         double flow;
         /** Conviene mover pilas y no piezas sueltas. */
         boolean bulk;
+        /** Tambien es un producto: lo que no usan los demas pasos sigue hasta su barril. */
+        boolean want;
         int k, z0, z1;
         Net(Thing t, int from) { thing = t; this.from = from; }
     }
@@ -121,14 +123,38 @@ final class Bandas {
     /** Filtro de Create en modo "todo menos esto". */
     static CompoundTag except(String id, List<Thing> l) { return list(id, l, true); }
     static CompoundTag list(String id, List<Thing> l, boolean not) {
+        List<CompoundTag> all = new ArrayList<>(l.stream().distinct().map(Bandas::item).toList());
+        // En un filtro caben 18 cosas; si son mas, se le meten otros filtros
+        while (all.size() > SLOTS) {
+            List<CompoundTag> in = new ArrayList<>();
+            for (int i = 0; i < all.size(); i += SLOTS) in.add(filter(all.subList(i, Math.min(all.size(), i + SLOTS)), false));
+            all = in;
+        }
+        CompoundTag c = new CompoundTag();
+        c.putString("id", id); c.put("Filter", filter(all, not));
+        return c;
+    }
+    private static final int SLOTS = 18;
+    private static CompoundTag filter(List<CompoundTag> l, boolean not) {
         ListTag items = new ListTag();
-        for (int i = 0; i < l.size(); i++) { CompoundTag e = new CompoundTag(); e.putInt("slot", i); e.put("item", item(l.get(i))); items.add(e); }
-        CompoundTag parts = new CompoundTag(), f = new CompoundTag(), c = new CompoundTag();
+        for (int i = 0; i < l.size(); i++) { CompoundTag e = new CompoundTag(); e.putInt("slot", i); e.put("item", l.get(i)); items.add(e); }
+        CompoundTag parts = new CompoundTag(), f = new CompoundTag();
         if (not) parts.putByte("create:filter_items_blacklist", (byte) 1);
         parts.put("create:filter_items", items);
         f.putString("id", "create:filter"); f.putInt("count", 1); f.put("components", parts);
-        c.putString("id", id); c.put("Filter", f);
-        return c;
+        return f;
+    }
+    /** Lo que lleva escrito un filtro, tambien lo de los filtros que tenga adentro. parts = sus componentes. */
+    public static List<CompoundTag> inside(CompoundTag parts) {
+        List<CompoundTag> l = new ArrayList<>();
+        inside(parts, l, 0);
+        return l;
+    }
+    private static void inside(CompoundTag parts, List<CompoundTag> l, int deep) {
+        for (net.minecraft.nbt.Tag x : parts.getList("create:filter_items", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            CompoundTag i = ((CompoundTag) x).getCompound("item"), in = i.getCompound("components");
+            if (deep < 3 && in.contains("create:filter_items")) inside(in, l, deep + 1); else l.add(i);
+        }
     }
 
     /** Una banda recta de a hasta b (en el sentido en que avanza), partida en tramos de los que caben y con polea en cada eje que la cruza. */
@@ -268,6 +294,7 @@ final class Bandas {
         for (Step s : steps) if (!s.node.thing.isFluid()) {
             s.out = nets.get(s.node.thing);
             if (s.out == null) { nets.put(s.node.thing, s.out = new Net(s.node.thing, s.index)); s.out.flow = s.node.count * share / Math.max(1, minutes); }
+            else if (s.node.want > 0) { s.out.want = true; s.out.flow += s.node.want * share / Math.max(1, minutes); }
         }
     }
     /** El ventilador tarda lo mismo con una pieza que con dieciseis: cuantas juntar para dar abasto, sin que se queden unas pocas esperando. */
@@ -395,7 +422,8 @@ final class Bandas {
         all.removeIf(n -> { if (local(n)) n.k = -2; else if (direct(n)) apart.add(n); return local(n) || direct(n); });
         for (Net n : all) {
             n.z0 = n.from < 0 ? zn : Collections.min(n.outs);
-            n.z1 = n.taps.isEmpty() ? Math.max(ze, Collections.max(n.outs) + 1) : Collections.max(n.taps) + 1;
+            n.z1 = n.taps.isEmpty() || n.want ? Math.max(ze, Collections.max(n.outs) + 1) : Collections.max(n.taps) + 1;
+            if (n.want) n.z1 = Math.max(n.z1, Collections.max(n.taps) + 1);
         }
         // Ejes que mueven las troncales: que cada una toque alguno, y nunca a mas de media banda
         TreeSet<Integer> lines = new TreeSet<>(List.of(zn));
@@ -691,7 +719,7 @@ final class Bandas {
         belt(n.z0, n.z1, 1, n.k, false, lines);
         put(n.k, 1, n.z1 + 1, "create:andesite_casing");
         if (n.from < 0) { barrel(n.k, 2, 1, "up", n.thing, Uso.RAW); funnel(n.k, 2, 2, "south", true, brass(n)); }
-        if (n.taps.isEmpty()) { funnel(n.k, 2, n.z1, "north", false, brass(n)); barrel(n.k, 2, n.z1 + 1, "up", n.thing, Uso.END); }
+        if (n.taps.isEmpty() || n.want) { funnel(n.k, 2, n.z1, "north", false, brass(n)); barrel(n.k, 2, n.z1 + 1, "up", n.thing, Uso.END); }
     }
 
     // ---------- giro ----------

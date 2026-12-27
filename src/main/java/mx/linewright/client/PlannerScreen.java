@@ -110,7 +110,7 @@ public class PlannerScreen extends Screen {
         s.choices.clear();
         p.choices().forEach((k, v) -> { Thing t = Solver.thing(k); if (t != null) s.choices.put(t, v); });
         s.manual = p.manual();
-        List<Solver.Node> l = Solver.order(s.solve(BuiltInRegistries.ITEM.get(p.target()), p.qty()));
+        List<Solver.Node> l = s.solve(p);
         Solver.pace(l, p);
         var recipes = Minecraft.getInstance().level.getRecipeManager();
         for (Solver.Node n : l) {
@@ -212,7 +212,7 @@ public class PlannerScreen extends Screen {
         sv.choices.clear();
         p.choices().forEach((k, v) -> { Thing th = Solver.thing(k); if (th != null) sv.choices.put(th, v); });
         sv.manual = p.manual();
-        List<Solver.Node> all = Solver.order(sv.solve(BuiltInRegistries.ITEM.get(p.target()), p.qty()));
+        List<Solver.Node> all = sv.solve(p);
         Solver.pace(all, p);
         return all;
     }
@@ -228,7 +228,7 @@ public class PlannerScreen extends Screen {
         if (Ajustes.COSTO_MAQUINAS.get()) {
             Solver sv = solver();
             sv.manual = false;
-            costs = machines.entrySet().stream().map(e -> new Existencias.Costo(e.getKey(), Solver.order(sv.solve(PlanData.stackOf(e.getKey()).getItem(), e.getValue())))).toList();
+            costs = machines.entrySet().stream().map(e -> new Existencias.Costo(e.getKey(), sv.solve(PlanData.stackOf(e.getKey()).getItem(), e.getValue()))).toList();
         }
         wait = Math.min(wait, 4);
         rows = Existencias.compare(diagram.nodes, machines, costs);
@@ -263,7 +263,7 @@ public class PlannerScreen extends Screen {
     void save() {
         if (target == null) { say("elige"); return; }
         if (hand == null) { say("sin_estuche"); return; }
-        PlanData p = Solver.toPlan(diagram.root, spec());
+        PlanData p = Solver.toPlan(diagram.nodes, spec());
         if (!book) built = spec();
         if (!book) { PacketDistributor.sendToServer(new SavePlanPayload(hand == InteractionHand.OFF_HAND, p)); say("guardado"); return; }
         int n = data().plans().size();
@@ -277,7 +277,7 @@ public class PlannerScreen extends Screen {
         if (hand == null) { say("sin_estuche"); return; }
         if (!book) { say("comparte_ya"); return; }
         if (data().paper() < 1 && !minecraft.player.getAbilities().instabuild) { say("sin_papel"); return; }
-        send(EstuchePayload.SHARE, -1, Solver.toPlan(compute(p).get(0), p));
+        send(EstuchePayload.SHARE, -1, Solver.toPlan(compute(p), p));
         say("compartido");
     }
     void copy(PlanSpec p) {
@@ -306,6 +306,40 @@ public class PlannerScreen extends Screen {
     List<net.minecraft.core.GlobalPos> factories() { return book && hand != null ? data().factories() : List.of(); }
     /** Lo leido de una fabrica abre una linea nueva, sin guardar. */
     void take(PlanSpec p) { shut(); index = -1; load(p); fill(); setFocused(null); say("leer_listo"); }
+    /** Las demas lineas guardadas. */
+    List<PlanSpec> saved() {
+        if (!book || hand == null) return List.of();
+        List<PlanSpec> l = new ArrayList<>();
+        for (int i = 0; i < data().plans().size(); i++) { PlanSpec s = data().plans().get(i); if (i != index && Motor.de(s) == null && BuiltInRegistries.ITEM.containsKey(s.target())) l.add(s); }
+        return l;
+    }
+    /** Lo que hace la fabrica: el primero queda arriba de la mesa. */
+    void products(List<Pedido.Otro> l) {
+        boolean swap = target == null || !BuiltInRegistries.ITEM.getKey(target).equals(l.get(0).item());
+        target = BuiltInRegistries.ITEM.get(l.get(0).item());
+        qty = l.get(0).qty();
+        Pedido.put(choices, l.subList(1, l.size()));
+        if (l.size() > 1) keep = 0;
+        detail = null;
+        if (swap) search.setValue(new ItemStack(target).getHoverName().getString());
+        suggestions.clear();
+        var r = recount;
+        recount = false;
+        qtyBox.setValue(String.valueOf(qty));
+        recount = r;
+        recompute();
+        fit(true);
+    }
+    private boolean recount = true;
+    /** Junta otra linea con la que se esta viendo, en una sola fabrica. */
+    void take(PlanSpec other, boolean join) {
+        if (target == null) { index = -1; load(other); fill(); return; }
+        PlanSpec q = Pedido.join(List.of(spec(), other), name, false);
+        choices.clear(); choices.putAll(q.choices());
+        List<Pedido.Otro> l = new ArrayList<>(List.of(new Pedido.Otro(q.target(), q.qty())));
+        l.addAll(Pedido.of(q.choices()));
+        products(l);
+    }
     /** Lo pegado abre una linea nueva, sin guardar: nada de lo que ya estaba se pierde. */
     private void paste() {
         try {
@@ -336,7 +370,7 @@ public class PlannerScreen extends Screen {
         if (index == i) fresh(); else if (index > i) index--;
     }
     private void send(int action, int i, PlanData p) { PacketDistributor.sendToServer(new EstuchePayload(hand == InteractionHand.OFF_HAND, action, i, Optional.ofNullable(p))); }
-    private void say(String k) { status = s(k); statusUntil = Util.getMillis() + 4000; }
+    void say(String k) { status = s(k); statusUntil = Util.getMillis() + 4000; }
 
     // ---------- acomodo ----------
 
@@ -362,7 +396,7 @@ public class PlannerScreen extends Screen {
         nameBox = box(sg + 20, cy1 + 11, SIGN - 28, PlanSpec.MAX_NAME, "nombre");
         nameBox.setResponder(v -> name = v);
         fill();
-        qtyBox.setResponder(v -> { qty = v.isEmpty() ? 1 : Mth.clamp(Integer.parseInt(v), 1, 1_000_000); recompute(); });
+        qtyBox.setResponder(v -> { qty = v.isEmpty() ? 1 : Mth.clamp(Integer.parseInt(v), 1, 1_000_000); if (recount) recompute(); });
         if (target == null) setInitialFocus(search);
     }
     private EditBox box(int x, int y, int w, int max, String hint) {
@@ -383,8 +417,14 @@ public class PlannerScreen extends Screen {
     private void updateSuggestions(String q) {
         suggestions.clear();
         nothing = false;
+        if (plain(q.trim()).length() < 2) return;
+        suggestions.addAll(match(q));
+        nothing = suggestions.isEmpty();
+    }
+    /** Los ocho objetos que mejor quedan con lo escrito. */
+    List<Item> match(String q) {
         String k = plain(q.trim());
-        if (k.length() < 2) return;
+        if (k.length() < 2) return List.of();
         List<Item> begins = new ArrayList<>(), has = new ArrayList<>();
         for (Item it : allItems) {
             String nm = plain(names.computeIfAbsent(it, i -> new ItemStack(i).getHoverName().getString())), id = BuiltInRegistries.ITEM.getKey(it).getPath();
@@ -392,8 +432,7 @@ public class PlannerScreen extends Screen {
         }
         begins.sort(Comparator.comparingInt(i -> new ItemStack(i).getHoverName().getString().length()));
         begins.addAll(has);
-        suggestions.addAll(begins.subList(0, Math.min(8, begins.size())));
-        nothing = begins.isEmpty();
+        return new ArrayList<>(begins.subList(0, Math.min(8, begins.size())));
     }
     private final Map<Item, String> names = new HashMap<>();
     private static boolean words(String name, String query) {
@@ -406,7 +445,7 @@ public class PlannerScreen extends Screen {
         fitted = true;
         if (diagram == null || diagram.root == null) return;
         float side = 30, aw = cx1 - cx0 - 12 - side, ah = cy1 - cy0 - 24;
-        zoom = Mth.clamp(Math.min(aw / diagram.width, ah / diagram.height), all ? 0.2f : Math.min(1, 1.45f / Ui.gui()), 1.25f);
+        zoom = Mth.clamp(Math.min(aw / diagram.width, ah / diagram.height), all || !Pedido.of(choices).isEmpty() ? 0.2f : Math.min(1, 1.45f / Ui.gui()), 1.25f);
         Diagram.Box r = diagram.box(diagram.root);
         panX = diagram.width * zoom <= aw ? side + (aw - diagram.width * zoom) / 2 : side + aw - diagram.width * zoom;
         panY = diagram.height * zoom <= ah ? 12 + (ah - diagram.height * zoom) / 2 : 12 + Mth.clamp(ah / 2 - (r.y() + r.h() / 2) * zoom, ah - diagram.height * zoom, 0);
@@ -561,7 +600,7 @@ public class PlannerScreen extends Screen {
         Ui.grid(g, cx0, cy0, cx1, cy1, step, panX, panY);
         if (diagram == null) blank(g);
         else {
-            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && cajon == null && !list && !power && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 153);
+            boolean live = over(cx0, cy0, cx1 - cx0, cy1 - cy0) && detail == null && cajon == null && !list && !power && menu == 0 && !(search.isFocused() && !suggestions.isEmpty()) && !over(cx0, cy0, 25, 190);
             double lx = live ? (mx - cx0 - panX) / zoom : -9999, ly = live ? (my - cy0 - panY) / zoom : -9999;
             g.pose().pushPose();
             g.pose().translate(cx0 + panX, cy0 + panY, 0);
@@ -586,7 +625,8 @@ public class PlannerScreen extends Screen {
         tool(g, x, y + 112, Ui.SHEET, false, this::schematic, "esquema_ayuda");
         tool(g, x, y + 130, Ui.SPACE, !space.free(), () -> { if (target == null) say("elige"); else show(Motor.de(spec()) != null ? new Motores(this) : new Medidas(this)); }, "espacio_ayuda");
         tool(g, x, y + 148, Ui.TEAM, Equipo.mine() != null, () -> show(new Equipo(this)), "equipo_ayuda");
-        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 169, 0.85f, Theme.MUTED);
+        tool(g, x, y + 166, Ui.PLAN, !Pedido.of(choices).isEmpty(), () -> { if (target != null && Motor.de(spec()) != null) say("productos_motor"); else show(new Productos(this)); }, "productos_ayuda");
+        Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 187, 0.85f, Theme.MUTED);
         missed(g);
         g.pose().popPose();
         g.disableScissor();

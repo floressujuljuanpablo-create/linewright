@@ -38,6 +38,6 @@ public record PlanSpec(ResourceLocation target, int qty, String name, int minute
             if (e.getKey().length() <= 200 && e.getValue().length() <= 200) c.put(e.getKey(), e.getValue());
         }
         return new PlanSpec(target, Math.max(1, Math.min(qty, 1_000_000)), name.length() > MAX_NAME ? name.substring(0, MAX_NAME) : name,
-                Math.max(1, Math.min(minutes, 1440)), Math.max(1, Math.min(rpm, 256)), manual, c, space.sanitized(), belts, belts && mini, belts && source, belts ? Math.max(0, Math.min(keep, 1_000_000)) : 0, Estilo.clean(style));
+                Math.max(1, Math.min(minutes, 1440)), Math.max(1, Math.min(rpm, 256)), manual, c, space.sanitized(), belts, belts && mini, belts && source, belts && !Pedido.any(c) ? Math.max(0, Math.min(keep, 1_000_000)) : 0, Estilo.clean(style));
     }
 }

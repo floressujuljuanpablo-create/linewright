@@ -661,5 +661,21 @@
   "linewright.tablero.frena": "%1$s: %2$s",
   "linewright.tablero.queda": "%s SU left",
   "linewright.tablero.minuto": "%s/min",
-  "linewright.tip.tablero": "Shows live what each marked factory makes and which one stopped."
+  "linewright.tip.tablero": "Shows live what each marked factory makes and which one stopped.",
+  "linewright.gui.productos": "Factory products",
+  "linewright.gui.productos_uno": "This factory makes one thing",
+  "linewright.gui.productos_son": "This factory makes %s things",
+  "linewright.gui.productos_nota": "Everything is built together: shared parts are made once, with one storage and one engine. Each product has its own barrel.",
+  "linewright.gui.productos_agrega": "Add another product",
+  "linewright.gui.productos_guardadas": "From your saved lines",
+  "linewright.gui.productos_mas": "Click to make it in this same factory",
+  "linewright.gui.productos_quita": "Take it out of this factory",
+  "linewright.gui.productos_llena": "A factory can make up to 8 products",
+  "linewright.gui.productos_motor": "This plan is an engine. Start another line first.",
+  "linewright.gui.productos_ayuda": "Several products in the same factory",
+  "linewright.base.junta": "Build them together",
+  "linewright.base.junta_nombre": "Whole base",
+  "linewright.base.junta_ayuda": "Turns the checked lines into one single factory: they share storage, engine and the parts they have in common.",
+  "linewright.base.junta_muchas": "They make more than %s different products. Uncheck some.",
+  "linewright.fantasma.filtro_dentro": "A filter only holds 18 things: put the rest in more filters and place those inside this one"
 }

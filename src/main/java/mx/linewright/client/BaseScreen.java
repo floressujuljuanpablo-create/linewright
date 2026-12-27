@@ -220,6 +220,16 @@ final class BaseScreen extends Screen {
         if (zone(x, y, w, 14, () -> { off.clear(); if (all) for (int i = 0; i < plans.size(); i++) off.add(i); dirty = true; })) tip = List.of(t(all ? "ninguna_ayuda" : "todas_ayuda"));
         check(g, x + 4, y + 1, all);
         Ui.fit(g, f, s("lineas", picked, plans.size()), x + 22, y + 3, (int) w - 24, Theme.TEXT);
+        // Todas en una sola fabrica
+        List<PlanSpec> join = new ArrayList<>();
+        for (int i = 0; i < plans.size(); i++) if (on(i) && Motor.de(plans.get(i)) == null) join.add(plans.get(i));
+        int kinds = (int) join.stream().flatMap(p -> java.util.stream.Stream.concat(java.util.stream.Stream.of(p.target()), Pedido.of(p.choices()).stream().map(Pedido.Otro::item))).distinct().count();
+        boolean can2 = join.size() > 1 && kinds <= Pedido.MAX, o = zone(x, end - 19, w - 3, 18, () -> { if (can2 && parent instanceof PlannerScreen s) { minecraft.setScreen(s); s.take(Pedido.join(join, s("junta_nombre"), true)); } });
+        Ui.box(g, x, end - 19, w - 3, 18, 1, 1, can2 ? Theme.COPPER_DARK : Theme.EDGE, can2 ? o ? Theme.COPPER_LIGHT : Theme.COPPER : Theme.PANEL);
+        Ui.icon(g, Ui.PLAN, x + 6, end - 15, 10, can2 ? Theme.ON_COPPER : Theme.MUTED);
+        Ui.fit(g, f, s("junta"), x + 20, end - 13, (int) w - 28, can2 ? Theme.ON_COPPER : Theme.MUTED);
+        if (o) tip = List.of(kinds > Pedido.MAX ? t("junta_muchas", Pedido.MAX) : t("junta_ayuda"));
+        end -= 23;
         column(g, 0, y + 17, end, q -> {
             for (int i = 0; i < plans.size(); i++, q += 26) if (visible(q, 24)) line(g, i, x, q, w - 5);
             return q;

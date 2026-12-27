@@ -369,8 +369,9 @@ final class Fantasma {
             return t.contains("FilterAmount") ? Component.translatable("linewright.fantasma.filtro_cuantos", n, t.getInt("FilterAmount")) : Component.translatable("linewright.fantasma.filtro", n);
         }
         var r = Component.empty();
-        for (var x : parts.getList("create:filter_items", net.minecraft.nbt.Tag.TAG_COMPOUND)) r.append(r.getSiblings().isEmpty() ? "" : ", ").append(item(((CompoundTag) x).getCompound("item")));
-        return Component.translatable(parts.getBoolean("create:filter_items_blacklist") ? "linewright.fantasma.filtro_menos" : "linewright.fantasma.filtro_solo", r);
+        for (CompoundTag x : mx.linewright.Bandas.inside(parts)) r.append(r.getSiblings().isEmpty() ? "" : ", ").append(item(x));
+        return Component.translatable(parts.getBoolean("create:filter_items_blacklist") ? "linewright.fantasma.filtro_menos" : "linewright.fantasma.filtro_solo", r)
+                .append(mx.linewright.Bandas.inside(parts).size() > 18 ? Component.literal(". ").append(Component.translatable("linewright.fantasma.filtro_dentro")) : Component.empty());
     }
     private static Component item(CompoundTag t) { return PlanData.stackOf(net.minecraft.resources.ResourceLocation.parse(t.getString("id"))).getHoverName(); }
 

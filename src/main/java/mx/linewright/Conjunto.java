@@ -35,8 +35,7 @@ public record Conjunto(List<Linea> lines, Map<ResourceLocation, Long> machines, 
             l.machines().forEach((id, c) -> m.merge(id, (long) c, Conjunto::sum));
             l.hourly().forEach((t, c) -> hourly.merge(t, c, Double::sum));
             su += l.stress();
-            Solver.Node root = l.nodes().get(0);
-            if (!root.isBase()) makers.computeIfAbsent(root.thing, t -> new ArrayList<>()).add(l);
+            for (Solver.Node root : l.nodes()) if (root.want > 0 && !root.isBase()) makers.computeIfAbsent(root.thing, t -> new ArrayList<>()).add(l);
         }
         return new Conjunto(List.copyOf(lines), m, su, hourly, makers);
     }
