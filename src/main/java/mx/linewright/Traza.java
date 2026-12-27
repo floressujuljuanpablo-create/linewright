@@ -26,6 +26,8 @@ public final class Traza {
     public record Pieza(BlockPos pos, BlockState state, ItemStack icon, int step) {
         /** Un deposito puede ser una banda: sirve para lo mismo. */
         public boolean is(BlockState s) {
+            // Un eje junto a un motor de vapor se cambia solo por uno que recibe su fuerza
+            if (Traza.id(s).equals("create:powered_shaft")) return Traza.id(state).equals("create:shaft");
             return s.is(state.getBlock()) || BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("depot") && BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().equals("belt");
         }
     }
@@ -77,7 +79,8 @@ public final class Traza {
     public static Dibujo draw(List<Solver.Node> nodes, PlanSpec spec) {
         Espacio space = spec.space().sanitized();
         String style = Estilo.clean(spec.style());
-        return Estilo.around(line(nodes, spec, Estilo.inner(space, style)), style, space);
+        Motor m = Motor.de(spec);
+        return Estilo.around(m != null ? m.draw(Estilo.inner(space, style)) : line(nodes, spec, Estilo.inner(space, style)), style, space);
     }
     static String id(BlockState s) { return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(); }
     private static Dibujo line(List<Solver.Node> nodes, PlanSpec spec, Espacio space) {

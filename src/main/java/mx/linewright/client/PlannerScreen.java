@@ -143,8 +143,33 @@ public class PlannerScreen extends Screen {
         choices.clear(); choices.putAll(p.choices()); space = p.space(); belts = p.belts(); mini = p.mini(); source = p.source(); keep = p.keep(); style = p.style();
         fitted = false; detail = null; menu = 0;
         built = p;
+        if (Motor.de(p) != null) cajon = new Motores(this);
     }
     PlanSpec spec() { return new PlanSpec(BuiltInRegistries.ITEM.getKey(target), qty, name.trim(), minutes, rpm, manual, new LinkedHashMap<>(choices), space, belts, mini, source, keep, style); }
+    boolean ready() { return target != null; }
+    /** Cambia el motor que se esta viendo. */
+    void motor(Motor m) {
+        PlanSpec q = m.spec(name, style);
+        boolean same = target != null && q.target().equals(BuiltInRegistries.ITEM.getKey(target));
+        if (!same) choices.clear();
+        choices.putAll(q.choices());
+        target = BuiltInRegistries.ITEM.get(q.target());
+        qty = q.qty(); minutes = q.minutes(); rpm = q.rpm(); manual = belts = mini = source = false; keep = 0; space = Espacio.FREE;
+        fill();
+    }
+    /** Abre el cajon del motor. Si lo que hay es una linea, empieza uno aparte con lo que ella pide: la linea guardada no se toca. */
+    private void engine(Motor.Tipo type) {
+        power = false;
+        if (target != null && Motor.de(spec()) != null) { show(new Motores(this)); return; }
+        Motor.Tipo k = type != null ? type : Motor.first();
+        if (k == null) return;
+        int su = stress > 0 ? (int) Math.min(Motor.MAX, Math.ceil(stress)) : 4096, turn = stress > 0 ? rpm : 64;
+        setFocused(null);
+        index = -1; name = ""; style = "";
+        load(new Motor(k, su, turn).spec("", ""));
+        built = null;
+        fill();
+    }
     /** Lo mas que puede ocupar la linea construida. */
     private Espacio space = Espacio.FREE;
     Espacio space() { return space; }
@@ -214,7 +239,7 @@ public class PlannerScreen extends Screen {
     }
     private void pick(Item it) { target = it; built = null; choices.clear(); detail = null; fill(); setFocused(null); }
 
-    private void save() {
+    void save() {
         if (target == null) { say("elige"); return; }
         if (hand == null) { say("sin_estuche"); return; }
         PlanData p = Solver.toPlan(diagram.root, spec());
@@ -234,7 +259,7 @@ public class PlannerScreen extends Screen {
         send(EstuchePayload.SHARE, -1, Solver.toPlan(compute(p).get(0), p));
         say("compartido");
     }
-    private void copy(PlanSpec p) {
+    void copy(PlanSpec p) {
         String c = Codigo.write(p);
         minecraft.keyboardHandler.setClipboard(c);
         say(c.length() > 1900 ? "codigo_largo" : "codigo_copiado");
@@ -452,7 +477,10 @@ public class PlannerScreen extends Screen {
         boolean read = !d.factories().isEmpty() && Leer.supported();
         if (read) button(g, x, cy0 + (whole ? 40 : 20), w, 17, Ui.GHOST, s("leer"), false, () -> show(new Leer(this)), t("leer_ayuda"));
 
-        float by = fy1 - 24, y0 = cy0 + (whole ? 42 : 22) + (read ? 20 : 0);
+        boolean engine = Motor.first() != null;
+        if (engine) button(g, x, cy0 + 20 + (whole ? 20 : 0) + (read ? 20 : 0), w, 17, Ui.BOLT, s("motor_boton"), false, () -> engine(null), t("motor_ayuda"));
+
+        float by = fy1 - 24, y0 = cy0 + (whole ? 42 : 22) + (read ? 20 : 0) + (engine ? 20 : 0);
         int rows = Math.max(1, (int) ((by - y0 - 4) / 26));
         planScroll = Mth.clamp(planScroll, 0, Math.max(0, d.plans().size() - rows));
         for (int r = 0; r < rows && r + planScroll < d.plans().size(); r++) {
@@ -465,7 +493,7 @@ public class PlannerScreen extends Screen {
             g.renderItem(st, (int) x + 4, (int) y + 4);
             int room = (int) w - 27 - (o ? 26 : 2);
             Ui.text(g, f, Ui.cut(f, p.name().isBlank() ? st.getHoverName().getString() : p.name(), room), x + 24, y + 4, Theme.TEXT);
-            Ui.small(g, f, Ui.cut(f, s("en_min", p.qty(), p.minutes()), (int) (room / 0.85f)), x + 24, y + 14, 0.85f, Theme.MUTED);
+            Ui.small(g, f, Ui.cut(f, Motor.de(p) instanceof Motor m ? String.format(Locale.ROOT, "%,d SU · %d rpm", m.gives(), m.out()) : s("en_min", p.qty(), p.minutes()), (int) (room / 0.85f)), x + 24, y + 14, 0.85f, Theme.MUTED);
             if (o) {
                 if (zone(x + w - 27, y + 5, 12, 13, () -> share(p))) tip = List.of(t("compartir_ayuda"));
                 if (zone(x + w - 14, y + 5, 12, 13, () -> delete(i))) tip = List.of(t(askDelete == i ? "borrar_seguro" : "borrar")); else askDelete = -1;
@@ -535,7 +563,7 @@ public class PlannerScreen extends Screen {
         boolean ghost = target != null && Fantasma.active(spec());
         tool(g, x, y + 94, Ui.GHOST, ghost, this::ghost, ghost ? "fantasma_quitar" : "fantasma_ayuda");
         tool(g, x, y + 112, Ui.SHEET, false, this::schematic, "esquema_ayuda");
-        tool(g, x, y + 130, Ui.SPACE, !space.free(), () -> { if (target == null) say("elige"); else show(new Medidas(this)); }, "espacio_ayuda");
+        tool(g, x, y + 130, Ui.SPACE, !space.free(), () -> { if (target == null) say("elige"); else show(Motor.de(spec()) != null ? new Motores(this) : new Medidas(this)); }, "espacio_ayuda");
         Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 151, 0.85f, Theme.MUTED);
         missed(g);
         g.pose().popPose();
@@ -589,6 +617,8 @@ public class PlannerScreen extends Screen {
         Ui.center(g, f, s("vacio2"), c, y + 42, Theme.MUTED);
         float bw = f.width(s("pegar_boton")) + 30;
         button(g, c - bw / 2, y + 58, bw, 18, Ui.PASTE, s("pegar_boton"), false, this::paste, t("pegar_ayuda"));
+        float mw = f.width(s("motor_boton")) + 30;
+        if (Motor.first() != null) button(g, c - mw / 2, y + 80, mw, 18, Ui.BOLT, s("motor_boton"), false, () -> engine(null), t("motor_ayuda"));
     }
 
     private void footer(GuiGraphics g) {
@@ -901,14 +931,15 @@ public class PlannerScreen extends Screen {
         for (Energia.Fuente q : Energia.options(stress)) {
             List<FormattedCharSequence> sub = f.split(t("energia_" + q.id().getPath(), q.args()), w - 46);
             float rh = 22 + sub.size() * 10;
-            boolean o = over(x + 8, yy, w - 16, rh);
+            Motor.Tipo type = Arrays.stream(Motor.Tipo.values()).filter(v -> v.id.equals(q.id())).findFirst().orElse(null);
+            boolean o = type != null ? zone(x + 8, yy, w - 16, rh, () -> engine(type)) : over(x + 8, yy, w - 16, rh);
             Ui.box(g, x + 8, yy, w - 16, rh, 1, 1, o ? Theme.COPPER : Theme.EDGE, Theme.FIELD);
             g.renderItem(PlanData.stackOf(q.id()), x + 13, (int) yy + 5);
             String c = "×" + String.format(Locale.ROOT, "%,d", q.count());
             Ui.text(g, f, c, x + w - 14 - f.width(c), yy + 6, Theme.ACCENT);
             Ui.fit(g, f, PlanData.stackOf(q.id()).getHoverName().getString(), x + 34, yy + 6, w - 54 - f.width(c), Theme.TEXT);
             for (int i = 0; i < sub.size(); i++) g.drawString(f, sub.get(i), x + 34, Math.round(yy + 18 + i * 10), Theme.MUTED, false);
-            if (o && q.rpm() < rpm) tip = List.of(t("energia_subir", q.rpm(), rpm));
+            if (o) tip = type != null ? List.of(t("energia_motor")) : q.rpm() < rpm ? List.of(t("energia_subir", q.rpm(), rpm)) : null;
             yy += rh + 4;
         }
         List<FormattedCharSequence> help = f.split(t("energia_nota"), w - 34);

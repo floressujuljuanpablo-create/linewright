@@ -216,7 +216,7 @@ final class Nucleo {
     }
     /** En que lugar de una secuencia baja el giro para el brazo: bajo la ultima maquina que lo lleva. */
     private static int armed(Unidad u) { return u.taps[u.taps.length - 1][0]; }
-    private static CompoundTag point(String type, String mode, BlockPos p) {
+    static CompoundTag point(String type, String mode, BlockPos p) {
         CompoundTag c = new CompoundTag();
         c.putString("Type", type); c.putString("Mode", mode); c.put("Pos", new IntArrayTag(new int[]{p.getX(), p.getY(), p.getZ()}));
         return c;

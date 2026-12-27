@@ -3,6 +3,7 @@ package mx.linewright.client;
 import mx.linewright.Ajustes;
 import mx.linewright.Espacio;
 import mx.linewright.Estilo;
+import mx.linewright.Motor;
 import mx.linewright.PlanSpec;
 import mx.linewright.Solver;
 import mx.linewright.Traza;
@@ -18,22 +19,22 @@ import net.minecraft.Util;
 import java.util.*;
 
 /** Cajon "espacio": cuanto puede ocupar la linea ya construida, y como queda acomodada vista desde arriba. */
-final class Medidas extends Cajon {
+class Medidas extends Cajon {
     /** Un color por paso; se repiten si hay muchos, y el numero dice cual es. */
     private static final int[] INKS = {0xFFC8643C, 0xFF2F7F8F, 0xFF7A9A3A, 0xFF8A5AA8, 0xFFD09A2C, 0xFF3F6FB0, 0xFFB0486A, 0xFF4E8F62};
     private final EditBox[] boxes = new EditBox[4];
     private Font boxFont;
-    private PlanSpec spec;
+    PlanSpec spec;
     private Solver solver;
     private PlanSpec last;
     private long since;
-    private Traza.Dibujo d;
+    Traza.Dibujo d;
     /** Cuantas en version mini harian lo mismo sin ningun paso a mano; 0 si no viene al caso. */
     private int whole;
 
     Medidas(PlannerScreen p) { super(p); }
 
-    private void refresh() {
+    final void refresh() {
         PlanSpec now = p.spec();
         // Mientras se escribe no se acomoda con cada numero
         long t = Util.getMillis();
@@ -84,22 +85,7 @@ final class Medidas extends Cajon {
             if (over(x + 8 + half, y + 11, half, 18)) p.tip = List.of(t("mantener_ayuda"));
             y += 34;
         }
-        // El edificio: de que es, y que tanto lleva
-        float half0 = (w - 18) / 2f;
-        Ui.fit(g, f, s("edificio"), x + 8, y, w - 18, Theme.MUTED);
-        String now = p.style;
-        boolean none = now.isEmpty(), a = zone(x + 8, y + 11, half0 - 5, 18, () -> p.style = Estilo.next(now));
-        Ui.box(g, x + 8, y + 11, half0 - 5, 18, 1, 1, !none || a ? Theme.COPPER : Theme.EDGE, none ? Theme.FIELD : Theme.PICKED);
-        if (!none && seen(y + 11, 18)) g.renderItem(new net.minecraft.world.item.ItemStack(Estilo.icon(now)), x + 11, Math.round(y) + 12);
-        Ui.fit(g, f, s(none ? "edificio_no" : "edificio_" + Estilo.material(now)), x + (none ? 14 : 30), y + 16, (int) half0 - (none ? 14 : 30), none ? Theme.MUTED : Theme.TEXT);
-        if (a) p.tip = List.of(t("edificio_ayuda"));
-        if (!none) {
-            boolean b = zone(x + 8 + half0, y + 11, half0, 18, () -> p.style = Estilo.of(Estilo.material(now), Estilo.level(now) % 3 + 1));
-            Ui.box(g, x + 8 + half0, y + 11, half0, 18, 1, 1, b ? Theme.COPPER : Theme.EDGE, Theme.FIELD);
-            Ui.fit(g, f, s("edificio_nivel" + Estilo.level(now)), x + 13 + half0, y + 16, (int) half0 - 8, Theme.TEXT);
-            if (b) p.tip = List.of(t("edificio_nivel_ayuda"));
-        }
-        y += 34;
+        y = edificio(g, y);
         if (d.parts().isEmpty()) return text(g, t("fantasma_nada"), y, Theme.MUTED);
 
         Ui.box(g, x + 8, y, w - 18, 34, 1, 1, d.fits() ? Theme.EDGE : Theme.WARN, Theme.FIELD);
@@ -129,18 +115,41 @@ final class Medidas extends Cajon {
         button(g, x + 8, y, half, Ui.GHOST, "espacio_fantasma", p::ghost);
         button(g, x + 12 + half, y, half, Ui.SHEET, "espacio_esquema", p::schematic);
         y += 25;
-        boolean by = Ajustes.CAPAS.get(), on = zone(x + 8, y, w - 18, 14, () -> Ajustes.flip(Ajustes.CAPAS));
-        Ui.box(g, x + 8, y + 1, 11, 11, 1, 1, on || by ? Theme.COPPER : Theme.EDGE, by ? Theme.PICKED : Theme.FIELD);
-        if (by) Ui.icon(g, Ui.CHECK, x + 9.5f, y + 2.5f, 8, Theme.OK);
-        Ui.fit(g, f, s("por_capas"), x + 24, y + 3, w - 40, Theme.TEXT);
-        if (on) p.tip = List.of(t("por_capas_ayuda"));
-        y += 20;
+        y = capas(g, y);
 
         for (int i = 0; i < d.floors().size(); i++) {
             y = text(g, d.floors().size() == 1 ? t("espacio_arriba") : t("espacio_piso", i + 1, d.floors().get(i)), y, Theme.ACCENT) + 2;
             y = map(g, i, y) + 6;
         }
         return y;
+    }
+
+    /** El edificio: de que es, y que tanto lleva. */
+    final float edificio(GuiGraphics g, float y) {
+        float half0 = (w - 18) / 2f;
+        Ui.fit(g, f, s("edificio"), x + 8, y, w - 18, Theme.MUTED);
+        String now = p.style;
+        boolean none = now.isEmpty(), a = zone(x + 8, y + 11, half0 - 5, 18, () -> p.style = Estilo.next(now));
+        Ui.box(g, x + 8, y + 11, half0 - 5, 18, 1, 1, !none || a ? Theme.COPPER : Theme.EDGE, none ? Theme.FIELD : Theme.PICKED);
+        if (!none && seen(y + 11, 18)) g.renderItem(new net.minecraft.world.item.ItemStack(Estilo.icon(now)), x + 11, Math.round(y) + 12);
+        Ui.fit(g, f, s(none ? "edificio_no" : "edificio_" + Estilo.material(now)), x + (none ? 14 : 30), y + 16, (int) half0 - (none ? 14 : 30), none ? Theme.MUTED : Theme.TEXT);
+        if (a) p.tip = List.of(t("edificio_ayuda"));
+        if (!none) {
+            boolean b = zone(x + 8 + half0, y + 11, half0, 18, () -> p.style = Estilo.of(Estilo.material(now), Estilo.level(now) % 3 + 1));
+            Ui.box(g, x + 8 + half0, y + 11, half0, 18, 1, 1, b ? Theme.COPPER : Theme.EDGE, Theme.FIELD);
+            Ui.fit(g, f, s("edificio_nivel" + Estilo.level(now)), x + 13 + half0, y + 16, (int) half0 - 8, Theme.TEXT);
+            if (b) p.tip = List.of(t("edificio_nivel_ayuda"));
+        }
+        return y + 34;
+    }
+    /** El interruptor de construir por capas. */
+    final float capas(GuiGraphics g, float y) {
+        boolean by = Ajustes.CAPAS.get(), on = zone(x + 8, y, w - 18, 14, () -> Ajustes.flip(Ajustes.CAPAS));
+        Ui.box(g, x + 8, y + 1, 11, 11, 1, 1, on || by ? Theme.COPPER : Theme.EDGE, by ? Theme.PICKED : Theme.FIELD);
+        if (by) Ui.icon(g, Ui.CHECK, x + 9.5f, y + 2.5f, 8, Theme.OK);
+        Ui.fit(g, f, s("por_capas"), x + 24, y + 3, w - 40, Theme.TEXT);
+        if (on) p.tip = List.of(t("por_capas_ayuda"));
+        return y + 20;
     }
 
     /** Cuanto hace la version mini en el tiempo pedido. */
@@ -153,12 +162,12 @@ final class Medidas extends Cajon {
     private static int way(net.minecraft.world.level.block.state.BlockState s) {
         return switch (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()) {
             case "shaft", "cogwheel", "large_cogwheel", "gearbox", "clutch", "large_water_wheel" -> 2;
-            case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass", "brass_funnel", "item_vault", "stockpile_switch", "redstone_link", "stone_bricks", "water" -> 1;
+            case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass", "brass_funnel", "item_vault", "stockpile_switch", "redstone_link", "stone_bricks", "water", "sail_frame" -> 1;
             default -> 0;
         };
     }
     /** El piso visto desde arriba; quien la coloca esta parado abajo del dibujo. */
-    private float map(GuiGraphics g, int floor, float y) {
+    final float map(GuiGraphics g, int floor, float y) {
         int low = d.floors().get(floor), top = floor + 1 < d.floors().size() ? d.floors().get(floor + 1) : Integer.MAX_VALUE;
         BlockPos z = d.size();
         // Si hay limite y cupo, la hoja es el espacio pedido: se ve lo que sobra
@@ -188,12 +197,15 @@ final class Medidas extends Cajon {
             Ui.rect(g, cx, door ? cy + u * 0.6f : cy, cx + u, cy + u, door ? Theme.COPPER : Theme.EDGE);
             if (over(cx, cy, u, u)) p.tip = List.of(q.state().getBlock().getName());
         }
+        // En un motor lo que se busca es la fuente de giro
+        var engine = Motor.idOf(spec) == null ? null : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(Motor.idOf(spec));
         float[][] mid = new float[d.steps().size()][3];
         for (var e : seen.entrySet()) {
             float cx = left + (right - e.getKey().x) * u, cy = y + h - (e.getKey().z + 1) * u;
             Traza.Pieza q = e.getValue();
             boolean o = over(cx, cy, u, u);
-            int ink = INKS[q.step() % INKS.length], way = d.belts() ? way(q.state()) : 0;
+            int ink = INKS[q.step() % INKS.length], way = d.belts() || engine != null ? way(q.state()) : 0;
+            if (q.state().is(engine)) way = 0;
             Traza.Barril box = barrels.get(e.getKey());
             if (way > 0 && box == null) {
                 // Lo que solo lleva giro o material se dibuja tenue: lo que se busca son las maquinas
@@ -222,7 +234,7 @@ final class Medidas extends Cajon {
         return y + h;
     }
 
-    private void button(GuiGraphics g, float bx, float y, float bw, int icon, String key, Runnable r) {
+    final void button(GuiGraphics g, float bx, float y, float bw, int icon, String key, Runnable r) {
         boolean o = zone(bx, y, bw, 19, r);
         Ui.box(g, bx, y, bw, 19, 1, 1, o ? Theme.COPPER : Theme.EDGE, o ? Theme.PICKED : Theme.FIELD);
         Ui.icon(g, icon, bx + 5, y + 4.5f, 10, Theme.ACCENT);

@@ -22,7 +22,7 @@ public final class Energia {
         } catch (ReflectiveOperationException | LinkageError e) { return 0; }
     }
     /** Velas por cada rpm de un molino; se puede cambiar en la configuracion de Create. */
-    private static int sailsPerRpm() {
+    static int sailsPerRpm() {
         try {
             Object server = Class.forName("com.simibubi.create.infrastructure.config.AllConfigs").getMethod("server").invoke(null);
             Object kinetics = server.getClass().getField("kinetics").get(server);

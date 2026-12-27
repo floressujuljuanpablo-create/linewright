@@ -829,6 +829,18 @@ final class Bandas {
     Collection<Traza.Pieza> pieces() { return put.values(); }
     void take(BlockPos p) { put.remove(p); data.remove(p); }
 
+    /** Una hoja en blanco, para lo que no es una linea (ver Motor). */
+    static Bandas canvas() { return new Bandas(List.of(), false, false); }
+    /** Lo que haya en la hoja como un solo paso. */
+    Traza.Dibujo plain(Thing thing, long count, Espacio e) {
+        if (put.isEmpty()) return new Traza.Dibujo(List.of(), List.of(), false, new Giro.Red(Map.of(), List.of(), Set.of()), BlockPos.ZERO, List.of(0), true);
+        int[] b = box();
+        BlockPos z = size();
+        Traza.Dibujo d = draw(false, (e.wide() == 0 || z.getX() <= e.wide()) && (e.deep() == 0 || z.getZ() <= e.deep()) && (e.high() == 0 || z.getY() <= e.high()));
+        BlockPos sign = new BlockPos(z.getX() / 2 - (b[3] - b[0]) / 2, z.getY() + 1, z.getZ() / 2);
+        return new Traza.Dibujo(d.parts(), List.of(new Traza.Paso(thing, count, sign)), false, d.gears(), z, d.floors(), d.fits(), d.data(), d.barrels(), List.of(), 1, Fuente.Puesto.NADA);
+    }
+
     private Traza.Dibujo draw(boolean cut, boolean fits) {
         int[] b = box();
         BlockPos z = size(), by = new BlockPos(z.getX() / 2 - b[3], 0, -b[2]);

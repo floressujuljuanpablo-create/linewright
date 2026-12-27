@@ -3,6 +3,7 @@ package mx.linewright.client;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
 import com.simibubi.create.foundation.utility.CreatePaths;
 import mx.linewright.Giro;
+import mx.linewright.Motor;
 import mx.linewright.PlanData;
 import mx.linewright.PlanSpec;
 import mx.linewright.Traza;
@@ -50,6 +51,13 @@ final class Esquema {
         tell("guardado", name);
         BlockPos z = d.size();
         tell(d.fits() ? "ocupa" : "no_cabe", z.getX() + " × " + z.getZ() + " × " + z.getY(), p.space().text());
+        Motor m = Motor.de(p);
+        if (m != null) {
+            tell("motor", String.format(Locale.ROOT, "%,d", m.gives()), m.out());
+            if (fluids > 0) tell("liquidos", fluids);
+            Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.motor.arranca_" + m.type().key()).withStyle(ChatFormatting.GRAY));
+            return f.getFileName().toString();
+        }
         if (d.wheels() != 0) tell(d.wheels() > 0 ? "ruedas" : "ruedas_no", d.wheels());
         if (p.keep() > 0 && d.belts()) tell(d.keep() > 0 ? "mantiene" : "mantiene_no", d.keep());
         if (!r.ends().isEmpty()) tell(d.belts() ? "puntas_bandas" : "puntas", r.ends().size());

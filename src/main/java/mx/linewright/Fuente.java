@@ -28,7 +28,7 @@ final class Fuente {
         Fuente f = new Fuente(b);
         b.step = -1;
         int keep = p.keep() > 0 ? f.watch(p) : 0;
-        int wheels = p.source() ? f.wheels(p, keep > 0) : 0;
+        int wheels = p.source() ? f.wheels(p.rpm(), 0, keep > 0 ? p : null) : 0;
         if (wheels <= 0 && keep > 0) {
             BlockPos e = b.ends.remove(0);
             b.take(e);
@@ -37,6 +37,17 @@ final class Fuente {
             b.ends.add(0, e.north());
         }
         return new Puesto(wheels, keep);
+    }
+
+    /** Un motor de puras ruedas: esa cantidad, a esa velocidad, con la punta en 0 1 0. */
+    static void motor(Bandas b, int rpm, int many) {
+        b.ends.add(new BlockPos(0, 1, 0));
+        new Fuente(b).wheels(rpm, many, null);
+    }
+    /** Las ruedas que hagan falta para mover lo que ya esta puesto, conectadas a esa punta. */
+    static void motor(Bandas b, BlockPos end, int rpm) {
+        b.ends.add(0, end);
+        new Fuente(b).wheels(rpm, 0, null);
     }
 
     private void shaft(int x, int y, int z, String axis) { b.put(x, y, z, "create:shaft", "axis", axis); }
@@ -89,24 +100,25 @@ final class Fuente {
     // ---------- ruedas ----------
 
     /** Las ruedas dan 4 rpm; cada par de engrane grande y chico lo duplica. A diferencia del controlador, esto gira bien hacia donde sea que quede la fabrica. */
-    private int wheels(PlanSpec p, boolean stops) {
+    private int wheels(int rpm, int fixed, PlanSpec stops) {
         double each = Energia.capacity(WHEEL) * RPM;
         if (each <= 0) return -1;
         int n = 0;
-        while (RPM << n < p.rpm() && n < 6) n++;
+        while (RPM << n < rpm && n < 6) n++;
         double su = 0;
         for (Traza.Pieza q : b.pieces()) su += Ritmo.impact(BuiltInRegistries.BLOCK.getKey(q.state().getBlock())) * (RPM << n);
-        int many = Math.max(1, (int) Math.ceil(su / each - 1e-6));
+        int many = fixed > 0 ? fixed : Math.max(1, (int) Math.ceil(su / each - 1e-6));
 
         BlockPos e = b.ends.get(0);
         int x = e.getX(), first = x - Math.max(1, n);      // el engrane grande que mueven las ruedas; ellas van de ahi a la izquierda
-        int left = Math.min(first - 4, b.box()[0]);
+        boolean alone = b.pieces().isEmpty();
+        int left = alone ? first - 4 : Math.min(first - 4, b.box()[0]);
         while ((first - left) * ROWS < many) if (--left < first - WIDE) return -1;
         left = Math.max(left, first - many);
         b.ends.remove(0);
         b.take(e);
         // Dos de pasillo, para poder llenar los barriles del frente
-        int z = b.box()[2] - 5;
+        int z = (alone ? 0 : b.box()[2]) - 5;
 
         // Los que multiplican: cada eje lleva un engrane chico y uno grande, y va dando la vuelta para no tocar a los demas
         int[][] line = {{Y, z}, {Y + 1, z + 1}, {Y, z + 2}, {Y - 1, z + 1}};
@@ -127,7 +139,7 @@ final class Fuente {
             at++;
         }
         for (; at < e.getZ(); at++) shaft(x, e.getY(), at, "z");
-        if (stops) clutch(e, p); else shaft(x, e.getY(), e.getZ(), "z");
+        if (stops != null) clutch(e, stops); else shaft(x, e.getY(), e.getZ(), "z");
 
         for (int k = 0, put = 0; put < many; k++) {
             int to = z - 4 * k;
