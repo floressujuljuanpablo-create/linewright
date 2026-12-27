@@ -605,5 +605,15 @@
   "linewright.fabrica.motor": "Motor marcado",
   "linewright.fabrica.fuerza": "%s de %s SU · %s rpm",
   "linewright.gui.motor_ampliar_otro": "Ampliar uno que ya marqué",
-  "linewright.gui.motor_gasta_linea": "Gasta %s de carbón por hora."
+  "linewright.gui.motor_gasta_linea": "Gasta %s de carbón por hora.",
+  "linewright.terreno.ayuda": "Agachado y clic derecho: la acomoda en el espacio libre que hay",
+  "linewright.terreno.libre": "Nada estorba",
+  "linewright.terreno.estorban": "Bloques que estorban: %s (en rojo)",
+  "linewright.terreno.piso": "Bloques sin piso abajo: %s",
+  "linewright.terreno.movida": "Entra tal como es: %s, movida al espacio libre.",
+  "linewright.terreno.acomodada": "Acomodada al espacio libre: ahora mide %s.",
+  "linewright.terreno.ver": "[Ver este plano]",
+  "linewright.terreno.nada": "Acá no hay espacio libre. Apuntá a piso despejado.",
+  "linewright.terreno.no_cabe": "Acá no entra ni doblada. Espacio libre: %s",
+  "linewright.terreno.mini": "Acá solo entra la versión mini, que produce menos: %s."
 }

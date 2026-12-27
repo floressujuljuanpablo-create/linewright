@@ -2,6 +2,7 @@ package mx.linewright.client;
 
 import mx.linewright.Linewright;
 import mx.linewright.PlanData;
+import mx.linewright.PlanSpec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
@@ -22,11 +23,24 @@ public final class ClientHooks {
     public static void openItem(Item item) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || item == Items.AIR) return;
+        mc.setScreen(new PlannerScreen(tube(), item, mc.screen));
+    }
+    private static InteractionHand tube() {
+        Minecraft mc = Minecraft.getInstance();
         InteractionHand hand = null;
         if (mc.player.getMainHandItem().is(Linewright.ESTUCHE.get())) hand = InteractionHand.MAIN_HAND;
         else if (mc.player.getOffhandItem().is(Linewright.ESTUCHE.get())) hand = InteractionHand.OFF_HAND;
         else for (int i = 0; i < 9 && hand == null; i++) if (mc.player.getInventory().getItem(i).is(Linewright.ESTUCHE.get())) { mc.player.getInventory().selected = i; hand = InteractionHand.MAIN_HAND; }
-        mc.setScreen(new PlannerScreen(hand, item, mc.screen));
+        return hand;
+    }
+    /** Abre el plano de la fabrica fantasma, para verlo o guardarlo. Con el portaplanos en la barra lo toma. */
+    static void openGhost() {
+        Minecraft mc = Minecraft.getInstance();
+        PlanSpec p = Fantasma.plan();
+        if (mc.player == null || p == null) return;
+        PlannerScreen s = new PlannerScreen(tube(), Items.AIR, null);
+        mc.setScreen(s);
+        s.take(p);
     }
     public static void openWall(BlockPos pos) { Minecraft.getInstance().setScreen(new WallScreen(pos)); }
 }

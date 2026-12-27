@@ -605,5 +605,15 @@
   "linewright.fabrica.motor": "Marked engine",
   "linewright.fabrica.fuerza": "%s of %s SU · %s rpm",
   "linewright.gui.motor_ampliar_otro": "Expand one you marked",
-  "linewright.gui.motor_gasta_linea": "It burns %s coal an hour."
+  "linewright.gui.motor_gasta_linea": "It burns %s coal an hour.",
+  "linewright.terreno.ayuda": "Sneak + right-click: fits it to the free space here",
+  "linewright.terreno.libre": "Nothing in the way",
+  "linewright.terreno.estorban": "Blocks in the way: %s (in red)",
+  "linewright.terreno.piso": "Blocks with no floor under them: %s",
+  "linewright.terreno.movida": "It fits as it is: %s, moved to the free space.",
+  "linewright.terreno.acomodada": "Fitted to the free space: now it is %s.",
+  "linewright.terreno.ver": "[Open this plan]",
+  "linewright.terreno.nada": "No free space here. Aim at open floor.",
+  "linewright.terreno.no_cabe": "It does not fit here, not even folded. Free space: %s",
+  "linewright.terreno.mini": "Only the mini version fits here, which makes less: %s."
 }

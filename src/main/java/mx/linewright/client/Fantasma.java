@@ -54,6 +54,8 @@ final class Fantasma {
 
     static boolean active(PlanSpec p) { load(); return spec != null && at != null && spec.equals(p); }
     static boolean placing() { return placing; }
+    /** El plano de la que esta puesta, tal como quedo acomodada; null si no hay. */
+    static PlanSpec plan() { load(); return at == null ? null : spec; }
 
     /** Empieza a colocar el plano; devuelve false si no tiene ninguna maquina que poner. */
     static boolean start(PlanSpec p) {
@@ -79,8 +81,23 @@ final class Fantasma {
         Minecraft mc = Minecraft.getInstance();
         held = fix ? mc.options.keyUse : mc.options.keyAttack;
         if (fix && shown != null && aim() != null) {
-            at = GlobalPos.of(mc.level.dimension(), aim());
+            BlockPos to = aim();
             look = mc.player.getDirection();
+            if (mc.player.isShiftKeyDown()) {
+                Terreno.Lugar l = Terreno.fit(spec, base, to, look);
+                if (l == null) {
+                    Terreno.Hueco h = Terreno.biggest;
+                    mc.gui.setOverlayMessage(h == null ? Component.translatable("linewright.terreno.nada") : Component.translatable("linewright.terreno.no_cabe", h.wide() + " × " + h.deep() + " × " + h.high()), false);
+                    return;
+                }
+                boolean mini = l.spec().mini() && !spec.mini();
+                spec = l.spec(); base = l.base(); to = l.at(); look = l.look();
+                BlockPos z = base.size();
+                var said = Component.translatable(l.same() ? "linewright.terreno.movida" : mini ? "linewright.terreno.mini" : "linewright.terreno.acomodada", z.getX() + " × " + z.getZ() + " × " + z.getY()).withStyle(net.minecraft.ChatFormatting.GRAY);
+                if (!l.same()) said.append(" ").append(Component.translatable("linewright.terreno.ver").withStyle(s -> s.withColor(net.minecraft.ChatFormatting.GOLD).withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/linewright plano"))));
+                mc.gui.getChat().addMessage(said);
+            }
+            at = GlobalPos.of(mc.level.dimension(), to);
             shown = null;
             placing = false;
             back = null;
@@ -197,6 +214,9 @@ final class Fantasma {
             boolean soft = m == Guia.Mal.AJUSTE;
             LevelRenderer.renderLineBox(ps, lines, new AABB(p).inflate(0.02).move(-c.x, -c.y, -c.z), 0.88f, soft ? 0.7f : 0.3f, soft ? 0.25f : 0.2f, 1);
         });
+        if (placing) for (BlockPos p : Terreno.look(d).block()) {
+            if (p.distToCenterSqr(c) <= FAR * FAR) LevelRenderer.renderLineBox(ps, lines, new AABB(p).inflate(0.01).move(-c.x, -c.y, -c.z), 0.88f, 0.3f, 0.2f, 1);
+        }
         // Mientras se coloca se ve todo lo que va a ocupar, con lugar para los ejes
         if (placing && aim() != null) LevelRenderer.renderLineBox(ps, lines, box(d.size(), aim(), mc.player.getDirection()).move(-c.x, -c.y, -c.z), 0.94f, 0.54f, 0.3f, 0.8f);
         Traza.Pieza t = target(d);
@@ -262,9 +282,15 @@ final class Fantasma {
         if (placing) {
             l.add(Map.entry(Component.translatable("linewright.fantasma.titulo", name, d.parts().size()), Theme.ACCENT));
             l.add(Map.entry(Component.translatable("linewright.fantasma.coloca"), Theme.TEXT));
+            l.add(Map.entry(Component.translatable("linewright.terreno.ayuda"), Theme.TEXT));
             BlockPos z = d.size();
             l.add(Map.entry(Component.translatable(d.fits() ? "linewright.gui.espacio_ocupa" : "linewright.gui.espacio_no_cabe", z.getX() + " × " + z.getZ() + " × " + z.getY()), d.fits() ? Theme.MUTED : Theme.WARN));
             if (d.cut()) l.add(Map.entry(Component.translatable("linewright.fantasma.corta", Traza.MAX), Theme.WARN));
+            if (shown != null) {
+                Terreno.Estado e = Terreno.look(shown);
+                l.add(Map.entry(e.block().isEmpty() ? Component.translatable("linewright.terreno.libre") : Component.translatable("linewright.terreno.estorban", e.block().size()), e.block().isEmpty() ? Theme.OK : Theme.WARN));
+                if (e.air() > 0) l.add(Map.entry(Component.translatable("linewright.terreno.piso", e.air()), Theme.WARN));
+            }
             return l;
         }
         Traza.Pieza t = target(d);

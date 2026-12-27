@@ -54,6 +54,14 @@ public final class ClientSetup {
         @SubscribeEvent public static void frame(RenderFrameEvent.Pre e) { WallPicture.renderAll(); }
         @SubscribeEvent public static void recipes(RecipesUpdatedEvent e) { PlannerScreen.forget(); Fabricas.forget(); Fantasma.redraw(); }
         @SubscribeEvent public static void hud(net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) { Fabricas.hud(e.getGuiGraphics()); }
+        /** Ordenes que solo ve el juego de quien las usa; las llaman los mensajes del chat. */
+        @SubscribeEvent public static void commands(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent e) {
+            e.getDispatcher().register(net.minecraft.commands.Commands.literal("linewright").then(net.minecraft.commands.Commands.literal("plano").executes(c -> {
+                // El chat se cierra despues de correr la orden
+                Minecraft.getInstance().tell(ClientHooks::openGhost);
+                return 1;
+            })));
+        }
         @SubscribeEvent public static void out(ClientPlayerNetworkEvent.LoggingOut e) { PlannerScreen.forget(); WallPicture.clear(); Existencias.forget(); Fabricas.forget(); Fantasma.leave(); }
         @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre e) {
             Screen s = e.getScreen();
