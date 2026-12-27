@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- **Stonecutter recipes on a saw.** Create's saw makes them with a filter, so these steps are now automatic, with their machines counted. If the server turns that off, they stay by hand.
+
 ## 1.6.0
 
 - **Mini lines.** A third choice in the space drawer builds the same automatic line with one machine for each step, stacked in floors around an item vault, and says how much it makes that way. The cogwheel line takes 9 × 7 blocks of ground instead of 22 × 32.

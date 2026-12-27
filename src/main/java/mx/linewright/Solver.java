@@ -714,6 +714,12 @@ public class Solver {
 
     public static void pace(List<Node> all, PlanSpec p) { for (Node n : all) Ritmo.apply(n, p.minutes(), p.rpm(), p.mini()); }
 
+    /** La sierra de Create hace las recetas del cortapiedras, salvo que el servidor lo tenga apagado. */
+    static boolean sawsStone() {
+        try { return com.simibubi.create.infrastructure.config.AllConfigs.server().recipes.allowStonecuttingOnSaw.get(); }
+        catch (RuntimeException e) { return true; }      // la configuracion del mundo todavia no carga
+    }
+
     public static ResourceLocation machineFor(ResourceLocation type) {
         String m = switch (type.toString()) {
             case "create:pressing" -> "create:mechanical_press";
@@ -736,7 +742,7 @@ public class Solver {
             case "minecraft:blasting" -> "minecraft:blast_furnace";
             case "minecraft:smoking" -> "minecraft:smoker";
             case "minecraft:campfire_cooking" -> "minecraft:campfire";
-            case "minecraft:stonecutting" -> "minecraft:stonecutter";
+            case "minecraft:stonecutting" -> sawsStone() ? "create:mechanical_saw" : "minecraft:stonecutter";
             case "minecraft:smithing" -> "minecraft:smithing_table";
             case "minecraft:crafting" -> "minecraft:crafting_table";
             case "minecraft:smithing_transform", "sophisticatedbackpacks:smithing_backpack_upgrade" -> "minecraft:smithing_table";
