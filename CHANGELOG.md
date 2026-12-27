@@ -2,7 +2,13 @@
 
 ## 1.7.0
 
+- **Power source included.** Turn on **Water wheels** in the space of a line with belts, normal or mini, and it comes with the large water wheels it needs, their gears to reach the speed of the line and the spots for the water. Nothing is left to connect.
+- **Keep an amount in the barrel.** Write how many you want and the line stops by itself when the barrel of the result has them, and starts again when a quarter is gone.
+- **Mini lines do nearly every step by themselves.** A mechanical arm hands out the ingredients of crafting recipes with several materials or gaps, of mixtures of three to six ingredients and of sequenced assembly, and a deployer polishes with sand paper made in the line. Precision mechanisms, electron tubes and brass funnels come out with nothing by hand. Of the 1,476 items of Create and Minecraft with a line, 59 still have a step by hand in Mini; the drawer says which steps.
+- In lines with normal belts, the drawer says when the Mini version has nothing by hand, and how many alike make the same amount.
 - **Stonecutter recipes on a saw.** Create's saw makes them with a filter, so these steps are now automatic, with their machines counted. If the server turns that off, they stay by hand.
+- Fixed: sequenced assembly counted a single deployer or press for all its steps. Each step has its own now, so these lines ask for more machines and SU than before.
+- Fixed: joined mechanical crafters placed by a Schematicannon could leave one of them without items, and the line got stuck. This is Create remembering the group before the last crafter is there. With this version on the server it no longer happens; if you have one stuck, leave the area so it unloads and come back, or restart the world.
 
 ## 1.6.0
 

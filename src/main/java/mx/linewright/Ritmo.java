@@ -51,9 +51,10 @@ public final class Ritmo {
         if (n.isBase()) return;
         double have = minutes * 1200.0;
         Map<ResourceLocation, Double> load = new LinkedHashMap<>();
-        for (ResourceLocation s : n.stages) load.merge(s, (ticks(s, rpm, n.duration, n.slots) + (one ? alone(n, s) : 0)) * n.crafts * n.loops, Double::sum);
-        load.forEach((s, t) -> {
-            n.load = Math.max(n.load, t / have);
+        // En una secuencia cada paso lleva su propia maquina, aunque se repita: cada desplegador trae otra cosa en la mano
+        for (ResourceLocation s : n.stages) {
+            double t = (ticks(s, rpm, n.duration, n.slots) + (one ? alone(n, s) : 0)) * n.crafts * n.loops;
+            n.load = Math.max(n.load, load.merge(s, t, Double::sum) / have);
             int g = one ? 1 : (int) Math.min(9999, Math.max(1, Math.ceil(t / have - 1e-9)));
             n.groups = Math.max(n.groups, g);
             int per = switch (s.toString()) { case "linewright:crafter", "create:mechanical_crafting" -> Math.max(1, n.slots); case "create:crushing" -> 2; default -> 1; };
@@ -69,7 +70,7 @@ public final class Ritmo {
                 case "create:haunting" -> add(n, "minecraft:soul_campfire", g);
                 default -> {}
             }
-        });
+        }
     }
     /** SU por cada rpm segun Create (y su configuracion); 0 si no usa giro o no esta Create. */
     public static double impact(ResourceLocation id) {

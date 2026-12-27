@@ -65,7 +65,7 @@ public final class Codigo {
         if (!m.find()) throw new Malo("codigo_no", "");
         byte[] zip;
         try { zip = Base64.getDecoder().decode(m.group(1)); } catch (IllegalArgumentException e) { throw new Malo("codigo_roto", ""); }
-        String[] l = new String(inflate(zip), StandardCharsets.UTF_8).split("\n", PlanSpec.MAX_CHOICES + 8);
+        String[] l = new String(inflate(zip), StandardCharsets.UTF_8).split("\n", PlanSpec.MAX_CHOICES + 13);
         if (l.length < 6) throw new Malo("codigo_roto", "");
         ResourceLocation target = l[0].length() > 200 ? null : ResourceLocation.tryParse(l[0]);
         if (target == null) throw new Malo("codigo_roto", "");
@@ -77,7 +77,7 @@ public final class Codigo {
         Espacio space = Espacio.FREE;
         boolean belts = false, mini = false, source = false;
         int keep = 0;
-        for (int i = 6; i < Math.min(l.length, 7 + PlanSpec.MAX_CHOICES); i++) {
+        for (int i = 6; i < Math.min(l.length, 11 + PlanSpec.MAX_CHOICES); i++) {
             int cut = l[i].indexOf(' ');
             if (cut < 3 || l[i].length() > 401) throw new Malo("codigo_roto", "");
             String key = l[i].substring(0, cut), recipe = l[i].substring(cut + 1);
