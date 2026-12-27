@@ -17,6 +17,8 @@ public final class Ritmo {
     static double ticks(ResourceLocation stage, int rpm, int duration, int slots) {
         double press = 240 / Mth.lerp(Mth.clamp(rpm / 512f, 0, 1), 1, 60);
         return switch (stage.toString()) {
+            case Granja.DRILL -> 10 * (1 + 200 / Math.max(1, rpm)) + 4;
+            case Granja.TREES -> 1200 / Granja.LOGS;
             case "create:pressing" -> press + 3;
             case "create:compacting", "linewright:compactar" -> press + 10;
             case "create:mixing", "linewright:sin_forma" -> 40 + Mth.clamp(log2(512 / rpm) * Mth.ceil((duration > 0 ? duration / 100f : 1) * 15) + 1, 1, 512);
@@ -55,6 +57,14 @@ public final class Ritmo {
         for (ResourceLocation s : n.stages) {
             double t = (ticks(s, rpm, n.duration, n.slots) + (one ? alone(n, s) : 0)) * n.crafts * n.loops;
             n.load = Math.max(n.load, load.merge(s, t, Double::sum) / have);
+            if (Granja.is(n)) {
+                int many = s.toString().equals(Granja.DRILL) ? (int) Math.max(1, Math.min(Granja.DRILLS, Math.ceil(n.load - 1e-9))) : 1;
+                // La tolva no pasa mas de 150 por minuto
+                n.load = Math.max(n.load / many, n.crafts / (150.0 * minutes));
+                add(n, Solver.machineFor(s).toString(), many);
+                if (!s.toString().equals(Granja.DRILL)) { add(n, "create:deployer", 1); add(n, "create:mechanical_bearing", 1); }
+                continue;
+            }
             int g = one ? 1 : (int) Math.min(9999, Math.max(1, Math.ceil(t / have - 1e-9)));
             n.groups = Math.max(n.groups, g);
             int per = switch (s.toString()) { case "linewright:crafter", "create:mechanical_crafting" -> Math.max(1, n.slots); case "create:crushing" -> 2; default -> 1; };

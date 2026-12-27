@@ -75,6 +75,12 @@ public final class Bandas {
     private double share = 1;
     /** Con un almacen al centro: si cupo en el espacio pedido, donde empieza cada piso y cuanto mide. */
     boolean fits;
+    /** De donde sale la materia prima que no se trae (ver Granja): van aparte, arriba. */
+    List<Solver.Node> farms = List.of();
+    boolean farmed(Thing t) { return farms.stream().anyMatch(n -> n.thing.equals(t)); }
+    /** Cuantas veces se repite un paso para no frenar a los demas: solo el ventilador, que es el mas lento de los que limpian materia prima. */
+    int copies(Step s) { return farms.isEmpty() || s.kind != Kind.FAN ? 1 : (int) Math.max(1, Math.min(FANS, Math.ceil(s.rate / FAN - 1e-6))); }
+    private static final int FANS = 3;
     /** Donde va el letrero de cada paso. */
     final Map<Integer, BlockPos> marks = new HashMap<>();
     List<Integer> floors = List.of(0);
@@ -197,7 +203,11 @@ public final class Bandas {
 
     static Traza.Dibujo de(List<Acomodo.Etapas> l, Espacio e, boolean cut, PlanSpec spec) {
         final int minutes = spec.minutes();
-        final boolean mini = spec.mini();
+        // Solo la primera granja de arboles: las demas maderas se traen
+        List<Solver.Node> farms = new ArrayList<>();
+        for (Acomodo.Etapas x : l) if (Granja.is(x.node()) && (x.node().type.toString().equals(Granja.DRILL) || farms.stream().allMatch(n -> n.type.toString().equals(Granja.DRILL)))) farms.add(x.node());
+        l = l.stream().filter(x -> !Granja.is(x.node())).toList();
+        final boolean mini = spec.mini() || !farms.isEmpty();
         List<Step> steps = new ArrayList<>();
         Map<Solver.Node, Step> of = new IdentityHashMap<>();
         for (Acomodo.Etapas x : l) { Step s = new Step(); s.node = x.node(); s.all = x.stages(); of.put(x.node(), s); steps.add(s); }
@@ -210,14 +220,17 @@ public final class Bandas {
         double share = 1;
         if (mini) {
             Bandas b = new Bandas(steps, wet, true);
+            b.farms = farms;
             b.nets(of, minutes);
-            for (Step s : steps) share = Math.min(share, 1 / Math.max(1, s.kind == Kind.FAN ? s.rate / FAN : s.node.load));
+            for (Step s : steps) share = Math.min(share, 1 / Math.max(1, s.kind == Kind.FAN ? s.rate / FAN / b.copies(s) : s.node.load));
+            for (Solver.Node n : farms) share = Math.min(share, 1 / Math.max(1, n.load));
         }
         if (mini) {
             final double part = share;
             final List<Step> all = steps;
-            java.util.function.Supplier<Bandas> fresh = () -> { Bandas b = new Bandas(all, wet, true); b.hub = true; b.share = part; b.nets(of, minutes); return b; };
-            if (Nucleo.knows(fresh.get())) best = Nucleo.best(fresh, e);
+            java.util.function.Supplier<Bandas> fresh = () -> { Bandas b = new Bandas(all, wet, true); b.hub = true; b.share = part; b.farms = farms; b.nets(of, minutes); return b; };
+            if (all.isEmpty() && !farms.isEmpty()) return alone(fresh.get(), spec, cut, e);
+            if (Nucleo.knows(fresh.get())) best = Nucleo.best(fresh, e, spec.rpm());
             if (best != null) return best.finish(cut, best.fits, spec, e);
         }
         for (int way = wet ? 0 : 1; way < 2 && best == null; way++) for (int edge : EDGES) {
@@ -235,6 +248,20 @@ public final class Bandas {
         }
         return best == null ? null : best.finish(cut, fits, spec, e);
     }
+
+    /** Solo la materia prima: cada una con su barril, sin fabrica debajo. */
+    private static Traza.Dibujo alone(Bandas b, PlanSpec spec, boolean cut, Espacio e) {
+        Map<Solver.Node, BlockPos> at = new LinkedHashMap<>();
+        for (Solver.Node n : b.farms) {
+            BlockPos p = new BlockPos(at.size() % 3, 0, at.size() / 3 * 2);
+            b.barrel(p.getX(), 0, p.getZ(), "up", n.thing, Uso.END);
+            at.put(n, p);
+        }
+        Granja.build(b, at, spec.rpm(), -1, b::sign);
+        return b.finish(cut, true, spec, e);
+    }
+    /** El numero de letrero de una granja: despues de los pasos. */
+    int sign(Solver.Node n) { return steps.size() + farms.indexOf(n); }
 
     /** Cada paso despues de los que le dan material. Si hay un ciclo, se rompe por el primero. */
     private static List<Step> sort(List<Step> l, Map<Solver.Node, Step> of) {
@@ -881,14 +908,17 @@ public final class Bandas {
             if (t.contains("Controller")) { int[] c = t.getIntArray("Controller"); t.put("Controller", new IntArrayTag(new int[]{c[0] + by.getX() , c[1], c[2] + by.getZ()})); }
             d.put(p.offset(by), t);
         });
-        Traza.Paso[] signs = new Traza.Paso[steps.size()];
+        Traza.Paso[] signs = new Traza.Paso[steps.size() + farms.size()];
         for (Row r : rows) if (signs[r.s.index] == null) signs[r.s.index] = new Traza.Paso(r.s.node.thing, r.s.node.count, new BlockPos(r.xs[0], 7, r.z).offset(by));
-        marks.forEach((i, p) -> signs[i] = new Traza.Paso(steps.get(i).node.thing, steps.get(i).node.count, p.offset(by)));
+        marks.forEach((i, p) -> { Solver.Node n = i < steps.size() ? steps.get(i).node : farms.get(i - steps.size()); signs[i] = new Traza.Paso(n.thing, n.count, p.offset(by)); });
+        for (int i = 0; i < signs.length; i++) if (signs[i] == null) { Solver.Node n = i < steps.size() ? steps.get(i).node : farms.get(i - steps.size()); signs[i] = new Traza.Paso(n.thing, n.count, new BlockPos(z.getX() / 2, z.getY() + 1, z.getZ() / 2)); }
         List<BlockPos> e = new ArrayList<>();
         for (BlockPos p : ends) e.add(p.offset(by));
         for (BlockPos p : loose) e.add(p.offset(by));
         List<Thing> hand = new ArrayList<>();
         for (Step s : steps) if (s.kind == Kind.HAND) hand.add(s.node.thing);
+        // No se pudo armar con almacen: la materia prima se trae
+        for (int i = 0; i < farms.size(); i++) if (!marks.containsKey(steps.size() + i)) hand.add(farms.get(i).thing);
         return new Traza.Dibujo(parts, List.of(signs), cut, new Giro.Red(Map.of(), e, idle), z, floors, fits, d,
                 barrels.stream().map(q -> new Traza.Barril(q.pos().offset(by), q.thing(), q.use())).toList(), hand, share, extra);
     }

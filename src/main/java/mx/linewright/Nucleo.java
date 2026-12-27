@@ -227,7 +227,9 @@ final class Nucleo {
     private final List<Bandas.Step> steps;
     /** Cada piso, de arriba hacia abajo. */
     private final List<List<Unidad>> floors = new ArrayList<>();
-    private int top;
+    private int top, rpm;
+    /** El barril que llena cada granja. */
+    private final Map<Solver.Node, BlockPos> farms = new LinkedHashMap<>();
 
     private Nucleo(Bandas b, int length) { this.b = b; this.L = length; steps = b.steps.stream().filter(s -> s.kind != Bandas.Kind.HAND).toList(); }
 
@@ -244,12 +246,13 @@ final class Nucleo {
     }
 
     /** El arreglo que menos terreno ocupa de los que caben; null si ninguno se pudo. */
-    static Bandas best(java.util.function.Supplier<Bandas> fresh, Espacio e) {
+    static Bandas best(java.util.function.Supplier<Bandas> fresh, Espacio e, int rpm) {
         Bandas best = null;
         double cost = 0;
         for (int l = 1; l <= LONGEST; l++) {
             Bandas b = fresh.get();
             Nucleo n = new Nucleo(b, l);
+            n.rpm = rpm;
             if (!n.plan()) { com.mojang.logging.LogUtils.getLogger().debug("Linewright: hub layout {} does not fit", l); continue; }
             n.build();
             if (b.clash != null) { com.mojang.logging.LogUtils.getLogger().debug("Linewright: hub layout {} discarded: {}", l, b.clash); continue; }
@@ -292,7 +295,7 @@ final class Nucleo {
 
     /** Lo que se trae y solo usa una maquina que lo puede recibir de un barril encima: no pasa por el almacen. */
     private boolean near(Bandas.Step s, Bandas.Net n) {
-        if (!raw(n) || steps.stream().filter(q -> q.in.contains(n)).count() != 1) return false;
+        if (!raw(n) || b.farmed(n.thing) || steps.stream().filter(q -> q.in.contains(n)).count() != 1) return false;
         return s.kind == Bandas.Kind.SAW || s.kind == Bandas.Kind.MILL || pair(s) && feeds(s).get(1) == n;
     }
     /** No lo hace ninguna maquina de la linea: se trae, o sale de un paso a mano. */
@@ -310,7 +313,9 @@ final class Nucleo {
         List<Unidad> l = new ArrayList<>();
         List<Bandas.Step> mine = steps.subList(from, to);
         for (Bandas.Step s : mine) if (s.kind == Bandas.Kind.SEQUENCE && use(s) != null) l.add(new Unidad(s, use(s), s.node.thing));
-        for (Bandas.Step s : mine) { Unidad u = machine(s); if (s.mixed && s.kind == Bandas.Kind.CRAFTER && u.wall == null) return null; l.add(u); }
+        for (Bandas.Step s : mine) { Unidad u = machine(s); if (s.mixed && s.kind == Bandas.Kind.CRAFTER && u.wall == null) return null; l.add(u); for (int i = 1; i < b.copies(s); i++) l.add(machine(s)); }
+        // La materia prima que ademas es un producto
+        if (from == 0) for (Solver.Node n : b.farms) if (n.want > 0) l.add(new Unidad(null, Bandas.Uso.END, n.thing));
         if (mine.stream().anyMatch(s -> s.node.extra() && (use(s) == null || s.kind == Bandas.Kind.SEQUENCE))) l.add(new Unidad(null, Bandas.Uso.EXTRA, mine.get(0).node.thing));
         // Lo que ademas se lleva a un paso a mano
         for (Bandas.Step s : mine) if (use(s) == null && b.steps.stream().anyMatch(q -> q.kind == Bandas.Kind.HAND && q.index > s.index && q.in.contains(s.out))) l.add(new Unidad(s, Bandas.Uso.HAND, s.node.thing));
@@ -497,6 +502,7 @@ final class Nucleo {
         b.step = -1;
         glass();
         riser();
+        Granja.build(b, farms, rpm, top * PITCH + 3, b::sign);
         apart();
     }
 
@@ -638,6 +644,7 @@ final class Nucleo {
     private List<Thing> known() {
         Set<Thing> l = new LinkedHashSet<>();
         for (Bandas.Step s : steps) { for (Bandas.Net n : s.in) l.add(n.thing); l.add(s.node.thing); if (s.kind == Bandas.Kind.SEQUENCE) l.add(s.node.partial); }
+        for (Solver.Node n : b.farms) l.add(n.thing);
         return List.copyOf(l);
     }
 
@@ -655,11 +662,15 @@ final class Nucleo {
     private void fill() {
         Set<Thing> l = new LinkedHashSet<>();
         for (Bandas.Step s : steps) for (Bandas.Net n : s.in) if (raw(n) && !near(s, n)) l.add(n.thing);
+        // Los que se llenan solos al final, y la piedra despues de la madera: asi sus tolvas no se estorban
+        for (int k = b.farms.size() - 1; k >= 0; k--) { Thing t = b.farms.get(k).thing; if (b.farms.get(k).type.toString().equals(Granja.TREES)) { l.remove(t); l.add(t); } }
+        for (Solver.Node n : b.farms) if (n.type.toString().equals(Granja.DRILL)) { l.remove(n.thing); l.add(n.thing); }
         int y = top * PITCH + 4;
         cells(List.copyOf(l), y, (t, p) -> {
+            for (Solver.Node n : b.farms) if (n.thing.equals(t)) farms.put(n, new BlockPos(p.getX(), y + 1, p.getZ()));
             b.put(p.getX(), y, p.getZ(), "minecraft:hopper", "facing", "down");
             b.put(p.getX(), y + 1, p.getZ(), "minecraft:barrel", "facing", "up");
-            b.barrels.add(new Traza.Barril(new BlockPos(p.getX(), y + 1, p.getZ()), t, "raw"));
+            if (!b.farmed(t)) b.barrels.add(new Traza.Barril(new BlockPos(p.getX(), y + 1, p.getZ()), t, "raw"));
         });
     }
     /** Encima del almacen, para cada cosa una entrada y junto el interruptor que la apaga, sin que uno apague la de otro. */

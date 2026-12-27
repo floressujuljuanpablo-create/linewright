@@ -254,6 +254,23 @@ public class Solver {
         gather.forEach((it, g) -> cost.merge(it, g, Math::min));
         relax();
         byOutput.values().forEach(l -> l.sort(Comparator.<Rec>comparingDouble(this::costOf).thenComparing(Rec::id)));
+        materia();
+    }
+
+    /** Lo que se junta del mundo tambien se puede hacer con maquinas. Van al final: nunca salen solas, solo si se piden. */
+    private void materia() {
+        ResourceLocation picar = ResourceLocation.parse(Granja.DRILL), talar = ResourceLocation.parse(Granja.TREES), moler = ResourceLocation.parse("create:crushing"), juntar = ResourceLocation.parse("linewright:compactar");
+        late(new Rec("linewright:materia/cobblestone", picar, Thing.of(Items.COBBLESTONE), 1, 1, 1, List.of(picar), List.of(), ""));
+        late(new Rec("linewright:materia/gravel", moler, Thing.of(Items.GRAVEL), 1, 1, 1, List.of(moler), List.of(new In(List.of(Thing.of(Items.COBBLESTONE)), 1, false)), "", 250, 0, Map.of()));
+        late(new Rec("minecraft:iron_ingot_from_nuggets", ResourceLocation.parse("minecraft:crafting"), Thing.of(Items.IRON_INGOT), 1, 1, 1, List.of(juntar), List.of(new In(List.of(Thing.of(Items.IRON_NUGGET)), 9, false)), ""));
+        for (String w : Granja.WOOD) {
+            Item log = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(w + "_log")), sapling = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(w + "_sapling"));
+            late(new Rec("linewright:materia/" + w + "_log", talar, Thing.of(log), 1, 1, 1, List.of(talar), List.of(new In(List.of(Thing.of(sapling)), Granja.SPOTS, true)), ""));
+        }
+    }
+    private void late(Rec r) {
+        List<Rec> l = byOutput.computeIfAbsent(r.out(), k -> new ArrayList<>());
+        if (l.stream().noneMatch(q -> q.id().equals(r.id()))) l.add(r);
     }
 
     /** Pasos que se hacen a mano en el mundo o con recetas especiales, que el juego no publica como receta normal. */
@@ -750,9 +767,9 @@ public class Solver {
             n.crafts = crafts(n.count, n.yield);
             for (int i = 0; i < n.children.size(); i++) {
                 Node c = n.children.get(i);
-                long per = n.per.get(i), a = per == 0 ? 1 : per < 0 ? Math.ceilDiv(n.crafts, -per) : n.crafts * per;
+                long per = n.per.get(i), a = per == 0 ? n.type.toString().equals(Granja.TREES) ? Granja.SPOTS : 1 : per < 0 ? Math.ceilDiv(n.crafts, -per) : n.crafts * per;
                 n.amounts.add(a);
-                c.count = per == 0 ? Math.max(1, c.count) : c.count + a;
+                c.count = per == 0 ? Math.max(a, c.count) : c.count + a;
                 c.depth = Math.max(c.depth, n.depth + 1);
             }
         }
@@ -777,7 +794,7 @@ public class Solver {
         return m;
     }
 
-    public static void pace(List<Node> all, PlanSpec p) { for (Node n : all) Ritmo.apply(n, p.minutes(), p.rpm(), p.mini()); }
+    public static void pace(List<Node> all, PlanSpec p) { boolean one = p.mini() || all.stream().anyMatch(Granja::is); for (Node n : all) Ritmo.apply(n, p.minutes(), p.rpm(), one); }
 
     /** La sierra de Create hace las recetas del cortapiedras, salvo que el servidor lo tenga apagado. */
     static boolean sawsStone() {
@@ -801,6 +818,8 @@ public class Solver {
             case "linewright:crafter" -> "create:mechanical_crafter";
             case "linewright:sin_forma" -> "create:mechanical_mixer";
             case "linewright:compactar" -> "create:mechanical_press";
+            case Granja.DRILL -> "create:mechanical_drill";
+            case Granja.TREES -> "create:mechanical_saw";
             case "linewright:ventilador_lava", "linewright:ventilador_fuego" -> "create:encased_fan";
             case "minecraft:smelting" -> "minecraft:furnace";
             case "minecraft:blasting" -> "minecraft:blast_furnace";
