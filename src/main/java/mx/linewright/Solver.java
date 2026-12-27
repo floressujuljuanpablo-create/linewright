@@ -68,6 +68,33 @@ public class Solver {
         /** Que casillas usa la receta en los ensambladores mecanicos, de izquierda a derecha y de arriba a abajo; vacio si no importa. */
         public boolean[] shape = {};
         public int shapeWide;
+        /** Armado en secuencia: cada proceso con lo que agrega (null = nada), y como se llama lo que va a medias. */
+        public record Paso(ResourceLocation stage, Thing with) {}
+        public List<Paso> passes = List.of();
+        public Thing partial;
+        /** Lee la secuencia; se queda vacia si algo no se reconoce o si la herramienta no se gasta. */
+        public void passes(JsonObject json, DynamicOps<JsonElement> ops) {
+            Item mid = json.get("transitional_item") instanceof JsonObject t ? resultItem(t) : null;
+            if (mid == null || !(json.get("sequence") instanceof JsonArray seq)) return;
+            List<Paso> l = new ArrayList<>();
+            for (JsonElement e : seq) {
+                if (!(e instanceof JsonObject step) || step.has("keep_held_item") && step.get("keep_held_item").getAsBoolean()) return;
+                Thing with = null;
+                List<In> wet = new ArrayList<>();
+                readFluids(step.get("ingredients"), wet);
+                for (In i : wet) with = children.stream().map(c -> c.thing).filter(i.options()::contains).findFirst().orElse(null);
+                if (!wet.isEmpty() && with == null) return;
+                if (step.get("ingredients") instanceof JsonArray ings) for (JsonElement i : ings) {
+                    Ingredient x = parseIngredient(i, ops).orElse(null);
+                    if (x == null || x.isEmpty() || x.test(new ItemStack(mid))) continue;
+                    if (with != null) return;
+                    with = children.stream().filter(c -> !c.thing.isFluid() && x.test(new ItemStack(c.thing.item()))).map(c -> c.thing).findFirst().orElse(null);
+                    if (with == null) return;
+                }
+                l.add(new Paso(ResourceLocation.parse(step.get("type").getAsString()), with));
+            }
+            passes = l; partial = Thing.of(mid);
+        }
         /** Que lleva cada casilla (null = vacia); no hay si alguna no se reconoce. */
         public Thing[] cells = {};
         /** Reparte en las casillas lo que de verdad usa la linea: primero las que admiten una sola cosa. */
@@ -453,7 +480,7 @@ public class Solver {
     }
 
     @SuppressWarnings("unchecked")
-    static JsonObject encode(Recipe<?> r, DynamicOps<JsonElement> ops) {
+    public static JsonObject encode(Recipe<?> r, DynamicOps<JsonElement> ops) {
         MapCodec<Recipe<?>> codec = (MapCodec<Recipe<?>>) r.getSerializer().codec();
         return codec.codec().encodeStart(ops, r).result().filter(JsonElement::isJsonObject).map(JsonElement::getAsJsonObject).orElse(null);
     }

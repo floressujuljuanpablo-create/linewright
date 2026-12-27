@@ -170,6 +170,52 @@ final class Nucleo {
         if (u.paused) pause(f, 3, u.slot(u.depots - 1), s);
         basin(u, z, z1, use);
     }
+    /** Una banda pegada al almacen que pasa bajo todas las maquinas. Lo que sale a medias regresa al almacen y vuelve a entrar, hasta completar las vueltas. */
+    private void sequence(Unidad u) {
+        Bandas.Step s = u.s;
+        List<Solver.Node.Paso> l = s.node.passes;
+        int f = u.side, a = u.paused ? 3 : 2, last = a + l.size() + 1;
+        BlockPos head = at(f, 1, 2, u.slot(1));
+        for (int k = 1; k <= last; k++) {
+            CompoundTag c = new CompoundTag();
+            c.putString("id", "create:belt");
+            c.putBoolean("IsController", k == 1);
+            c.putInt("Length", last);
+            c.putInt("Index", k - 1);
+            c.put("Controller", new IntArrayTag(new int[]{head.getX(), head.getY(), head.getZ()}));
+            set(f, 1, 2, u.slot(k), Traza.block("create:belt", "facing", ahead(u.way).getName(), "slope", "horizontal", "part", k == 1 ? "start" : k == last ? "end" : "middle"), PlanData.stackOf(ResourceLocation.parse("create:belt_connector")), c);
+        }
+        // Con varias a medias ya no entra otra: si no, se juntan mas de las que alcanza a terminar
+        set(f, 1, 3, u.slot(0), "create:stockpile_switch", "facing", "west", "target", "wall");
+        nbt(f, 1, 3, u.slot(0), gauge(s.node.partial, 4));
+        take(f, 3, u.slot(1), List.of(Bandas.first(s)), true);
+        if (u.paused) pause(f, 3, u.slot(2), s);
+        take(f, 3, u.slot(a), List.of(s.node.partial), true);
+        give(f, 3, u.slot(last));
+        List<Thing> hold = l.stream().filter(p -> p.with() != null && !p.with().isFluid()).map(Solver.Node.Paso::with).distinct().toList();
+        int turn = armed(u);
+        BlockPos arm = at(f, 2, 1, u.slot(turn + 1));
+        ListTag points = new ListTag();
+        for (int i = 0; i < hold.size(); i++) points.add(depot(f, u, new int[]{i + 1, 0}, hold.get(i), 1, arm));
+        for (int i = 0; i < l.size(); i++) {
+            int z = u.slot(a + 1 + i);
+            switch (l.get(i).stage().getPath()) {
+                case "deploying" -> {
+                    set(f, 1, 4, z, "create:deployer", "facing", "down", "axis_along_first", "true");
+                    CompoundTag c = Bandas.only("create:deployer", l.get(i).with());
+                    // Sin esto se lee como si golpeara
+                    c.putString("Mode", "USE");
+                    nbt(f, 1, 4, z, c);
+                    points.add(point("create:deployer", "DEPOSIT", at(f, 1, 4, z).subtract(arm)));
+                }
+                case "filling" -> set(f, 1, 4, z, "create:spout");
+                default -> set(f, 1, 4, z, "create:mechanical_press", "facing", "east");
+            }
+        }
+        if (!hold.isEmpty()) arm(f, u.slot(turn + 1), points);
+    }
+    /** En que lugar de una secuencia baja el giro para el brazo: bajo la ultima maquina que lo lleva. */
+    private static int armed(Unidad u) { return u.taps[u.taps.length - 1][0]; }
     private static CompoundTag point(String type, String mode, BlockPos p) {
         CompoundTag c = new CompoundTag();
         c.putString("Type", type); c.putString("Mode", mode); c.put("Pos", new IntArrayTag(new int[]{p.getX(), p.getY(), p.getZ()}));
@@ -263,8 +309,9 @@ final class Nucleo {
     private List<Unidad> units(int from, int to) {
         List<Unidad> l = new ArrayList<>();
         List<Bandas.Step> mine = steps.subList(from, to);
+        for (Bandas.Step s : mine) if (s.kind == Bandas.Kind.SEQUENCE && use(s) != null) l.add(new Unidad(s, use(s), s.node.thing));
         for (Bandas.Step s : mine) { Unidad u = machine(s); if (s.mixed && s.kind == Bandas.Kind.CRAFTER && u.wall == null) return null; l.add(u); }
-        if (mine.stream().anyMatch(s -> s.node.extra() && use(s) == null)) l.add(new Unidad(null, Bandas.Uso.EXTRA, mine.get(0).node.thing));
+        if (mine.stream().anyMatch(s -> s.node.extra() && (use(s) == null || s.kind == Bandas.Kind.SEQUENCE))) l.add(new Unidad(null, Bandas.Uso.EXTRA, mine.get(0).node.thing));
         // Lo que ademas se lleva a un paso a mano
         for (Bandas.Step s : mine) if (use(s) == null && b.steps.stream().anyMatch(q -> q.kind == Bandas.Kind.HAND && q.index > s.index && q.in.contains(s.out))) l.add(new Unidad(s, Bandas.Uso.HAND, s.node.thing));
         return l;
@@ -299,6 +346,17 @@ final class Nucleo {
             case BASIN -> { u.wide = pair(s) ? 3 : 2; u.taps = wet ? new int[][]{{0, 0}, {1, 0}} : new int[][]{{pair(s) ? 1 : 0, 0}}; }
             case DEPOT -> { u.wide = 2; u.taps = wet ? new int[][]{{1, 0}} : new int[][]{{0, 0}}; }
             case DEPLOYER -> { u.wide = 3; u.taps = s.in.size() > 1 ? new int[][]{{0, 0}, {1, 2}, {2, 0}} : new int[][]{{0, 0}, {2, 0}}; u.first = Cara.NADA; u.last = s.in.size() > 1 ? Cara.EMBUDO : Cara.NADA; }
+            case SEQUENCE -> {
+                // Interruptor, lo que empieza, interruptor si regresa, lo que va a medias, las maquinas, y la vuelta al almacen
+                int n = s.node.passes.size(), a = u.paused ? 3 : 2;
+                u.wide = a + n + 2;
+                List<int[]> l = new ArrayList<>(List.of(new int[]{1, 4}));
+                if (wet) l.add(new int[]{a, 0});
+                for (int i = wet ? 1 : 0; i < n; i++) l.add(new int[]{a + 1 + i, 0});
+                u.taps = l.toArray(int[][]::new);
+                u.first = Cara.INTERRUPTOR; u.last = Cara.EMBUDO;
+                return u;
+            }
             case WHEELS -> { u.wide = 3; u.taps = new int[][]{{0, 3}, {2, 0}}; u.first = u.last = Cara.RUEDA; }
             default -> {}
         }
@@ -351,10 +409,10 @@ final class Nucleo {
             for (int k = 0; k < u.taps.length && ok; k++) {
                 int[] t = u.taps[way > 0 ? k : u.taps.length - 1 - k];
                 // Cada caja de engranes invierte el giro de lo que sigue: 1 = hacia adelante, 2 = hacia donde mira, 3 = la primera al reves
-                int s = u.slot(t[0]), want = switch (t[1]) { case 1 -> 1; case 2 -> way; default -> 0; };
+                int s = u.slot(t[0]), want = switch (t[1]) { case 1 -> 1; case 2 -> way; case 4 -> -way; default -> 0; };
                 if (u.first == Cara.RUEDA) want = k == 0 ? -1 : 1;
                 boolean free = s - 1 > last;
-                if (u.s != null && (u.s.kind == Bandas.Kind.DEPOT || u.s.kind == Bandas.Kind.BASIN) && low.contains(ground(side, s))) ok = false;
+                if (u.s != null && (u.s.kind == Bandas.Kind.DEPOT || u.s.kind == Bandas.Kind.BASIN || u.s.kind == Bandas.Kind.SEQUENCE) && low.contains(ground(side, s))) ok = false;
                 if (want != 0 && now != want) { if (!free) ok = false; else { u.turn.put(s - 1, 0); now = -now; } }
                 u.turn.put(s, now);
                 if (t.length == 2) now = -now;
@@ -454,6 +512,7 @@ final class Nucleo {
         Bandas.Step s = u.s;
         b.marks.put(s.index, at(f, s.mixed && s.kind == Bandas.Kind.CRAFTER ? 4 : 3, 2, z));
         if (s.mixed) { if (s.kind == Bandas.Kind.BASIN) mix(u, use(s)); else wall(u, use(s)); return; }
+        if (s.kind == Bandas.Kind.SEQUENCE) { sequence(u); return; }
         List<Bandas.Net> l = pair(s) ? feeds(s) : s.in;
         List<Thing> raw = l.stream().map(n -> n.thing).toList();
         Bandas.Uso use = use(s);
@@ -577,7 +636,7 @@ final class Nucleo {
 
     private List<Thing> known() {
         Set<Thing> l = new LinkedHashSet<>();
-        for (Bandas.Step s : steps) { for (Bandas.Net n : s.in) l.add(n.thing); l.add(s.node.thing); }
+        for (Bandas.Step s : steps) { for (Bandas.Net n : s.in) l.add(n.thing); l.add(s.node.thing); if (s.kind == Bandas.Kind.SEQUENCE) l.add(s.node.partial); }
         return List.copyOf(l);
     }
 
@@ -679,15 +738,19 @@ final class Nucleo {
             }
             case MILL -> { gearbox(f, 2, 3, s, "x"); cog(f, 2, 2, s, "y"); }
             case SAW, WHEELS -> { gearbox(f, 2, 3, s, "x"); gearbox(f, 2, 2, s, "z"); }
+            case SEQUENCE -> {
+                int a = u.paused ? 3 : 2;
+                if (k == a) { pump(f, s, u.slot(a + 1), 4, u.s); return; }
+                gearbox(f, 2, 3, s, "x");
+                if (k == 1) { gearbox(f, 2, 2, s, "z"); return; }
+                gearbox(f, 2, 4, s, "z");
+                if (k == armed(u) && u.s.node.passes.stream().anyMatch(p -> p.with() != null && !p.with().isFluid())) { shaft(f, 2, 2, s, "y"); cog(f, 2, 1, s, "y"); }
+            }
             case DEPOT, BASIN -> {
                 if (u.s.mixed && k == 1) { armed(f, s); return; }
                 if (wet && k == 1) {
                     // La bomba: un engrane junto al suyo, a la altura de lo que surte
-                    int y = u.s.kind == Bandas.Kind.BASIN ? 2 : 4, z = u.slot(0);
-                    gearbox(f, 2, 3, s, "y"); gearbox(f, 3, 3, s, "z"); gearbox(f, 3, y, s, "z"); cog(f, 2, y, s, "x");
-                    set(f, 2, y, z, "create:mechanical_pump", "facing", "west");
-                    set(f, 3, y, z, "create:fluid_tank", "top", "true", "bottom", "true", "shape", "window");
-                    b.barrels.add(new Traza.Barril(at(f, 3, y, z), u.s.fluids.get(0), "raw"));
+                    pump(f, s, u.slot(0), u.s.kind == Bandas.Kind.BASIN ? 2 : 4, u.s);
                     return;
                 }
                 gearbox(f, 2, 3, s, "x");
@@ -705,6 +768,12 @@ final class Nucleo {
         }
     }
 
+    private void pump(int f, int s, int z, int y, Bandas.Step q) {
+        gearbox(f, 2, 3, s, "y"); gearbox(f, 3, 3, s, "z"); gearbox(f, 3, y, s, "z"); cog(f, 2, y, s, "x");
+        set(f, 2, y, z, "create:mechanical_pump", "facing", "west");
+        set(f, 3, y, z, "create:fluid_tank", "top", "true", "bottom", "true", "shape", "window");
+        b.barrels.add(new Traza.Barril(at(f, 3, y, z), q.fluids.get(0), "raw"));
+    }
     /** El engrane que mueve el brazo de junto. */
     private void armed(int f, int s) { gearbox(f, 2, 3, s, "x"); shaft(f, 2, 2, s, "y"); cog(f, 2, 1, s, "y"); }
 

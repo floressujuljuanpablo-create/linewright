@@ -114,6 +114,11 @@ public class PlannerScreen extends Screen {
         Solver.pace(l, p);
         var recipes = Minecraft.getInstance().level.getRecipeManager();
         for (Solver.Node n : l) {
+            if (n.stages.size() > 1 || n.loops > 1) recipes.byKey(ResourceLocation.parse(n.recipe)).ifPresent(h -> {
+                var ops = Minecraft.getInstance().level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+                var json = Solver.encode(h.value(), ops);
+                if (json != null) n.passes(json, ops);
+            });
             ResourceLocation id = n.need.containsKey(ResourceLocation.parse("create:mechanical_crafter")) ? ResourceLocation.tryParse(n.recipe) : null;
             if (id == null || !(recipes.byKey(id).map(h -> (Object) h.value()).orElse(null) instanceof net.minecraft.world.item.crafting.ShapedRecipe r)) continue;
             n.shapeWide = r.getWidth();

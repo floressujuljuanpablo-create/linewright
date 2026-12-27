@@ -24,7 +24,7 @@ final class Bandas {
 
     private static final int REACH = 10, LONG = 20;
     private static final int[] EDGES = {5, 7, 9, 12, 15, 19, 25, 32, 40};
-    enum Kind { DEPOT, BASIN, SAW, MILL, FAN, DEPLOYER, WHEELS, CRAFTER, HAND }
+    enum Kind { DEPOT, BASIN, SAW, MILL, FAN, DEPLOYER, WHEELS, CRAFTER, SEQUENCE, HAND }
 
     static final class Net {
         final Thing thing; final int from;
@@ -272,6 +272,7 @@ final class Bandas {
     private void kind(Step s) {
         s.kind = Kind.HAND;
         s.mixed = false;
+        if (hub && sequence(s)) { s.kind = Kind.SEQUENCE; s.stage = s.all.get(0).stage(); s.machine = s.all.get(0).machine(); s.many = 1; return; }
         if (s.all.size() != 1 || s.node.stages.size() != 1 || s.node.loops > 1 || s.node.thing.isFluid() && (!flow || !s.fluids.isEmpty())) return;
         Traza.Etapa e = s.all.get(0);
         s.stage = e.stage(); s.machine = e.machine(); s.many = e.many();
@@ -292,6 +293,21 @@ final class Bandas {
         };
         if (k != null && (!s.node.thing.isFluid() || k == Kind.BASIN)) s.kind = k;
     }
+
+    /** Armado en secuencia con maquinas que trabajan sobre una banda. El liquido solo cabe en la primera. */
+    private static boolean sequence(Step s) {
+        List<Solver.Node.Paso> l = s.node.passes;
+        if (l.isEmpty() || l.size() > 5 || s.node.thing.isFluid() || s.fluids.size() > 1) return false;
+        for (int i = 0; i < l.size(); i++) switch (l.get(i).stage().toString()) {
+            case "create:deploying" -> { if (l.get(i).with() == null || l.get(i).with().isFluid()) return false; }
+            case "create:pressing" -> {}
+            case "create:filling" -> { if (i > 0 || l.get(i).with() == null) return false; }
+            default -> { return false; }
+        }
+        return first(s) != null;
+    }
+    /** La pieza con que empieza una secuencia: la que no agrega ningun paso. */
+    static Thing first(Step s) { return s.in.stream().map(n -> n.thing).filter(t -> s.node.passes.stream().noneMatch(p -> t.equals(p.with()))).findFirst().orElse(null); }
 
     /** Mezclas de tres cosas o mas. */
     private boolean many(Step s) { return hub && s.fluids.isEmpty() && s.in.size() > 2 && s.in.size() <= 6 && !s.node.thing.isFluid(); }
