@@ -71,6 +71,7 @@ final class Guia {
         Map<String, Map.Entry<Component, Integer>> need = new LinkedHashMap<>();
         for (int i = 0; i < n; i++) if (miss[i] && stage[i] == now) {
             Traza.Pieza p = d.parts().get(i);
+            if ("upper".equals(value(p.state(), "half"))) continue;       // la puerta es un solo objeto
             // De una banda se pide el conector, no cada bloque
             if (path(p.state()).equals("belt") && !"start".equals(value(p.state(), "part"))) continue;
             Component c = name(p);
@@ -102,7 +103,7 @@ final class Guia {
         if (want.getBlock() != now.getBlock() || want == now) return null;
         String id = path(want);
         // A estos les da igual hacia donde miren, o se acomodan solos
-        if (Set.of("basin", "blaze_burner", "barrel", "campfire", "soul_campfire", "depot", "mechanical_arm").contains(id)) return null;
+        if (Set.of("basin", "blaze_burner", "glowstone", "barrel", "campfire", "soul_campfire", "depot", "mechanical_arm").contains(id)) return null;
         for (String k : List.of("facing", "axis", "axis_along_first", "pointing", "target", "receiver", "extracting", "shape")) {
             String a = value(want, k), b = value(now, k);
             if (a == null || a.equals(b)) continue;

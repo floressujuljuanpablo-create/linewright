@@ -22,7 +22,7 @@ public final class Codigo {
     private Codigo() {}
     private static final String MARK = "LW1-";
     /** El tamano maximo y las bandas van como la eleccion de un objeto que no existe: una version anterior las salta y abre la linea igual. */
-    private static final String SPACE = "i:linewright:space", BELTS = "i:linewright:belts", MINI = "i:linewright:mini", SOURCE = "i:linewright:source", KEEP = "i:linewright:keep";
+    private static final String SPACE = "i:linewright:space", BELTS = "i:linewright:belts", MINI = "i:linewright:mini", SOURCE = "i:linewright:source", KEEP = "i:linewright:keep", STYLE = "i:linewright:style";
     /** Largo del texto pegado, del codigo, y de lo que sale al descomprimirlo. */
     static final int MAX_PASTE = 20_000, MAX_CODE = 12_000, MAX_RAW = 64 * 1024;
     private static final Pattern CODE = Pattern.compile("LW1-([A-Za-z0-9+/]{8," + MAX_CODE + "}+)");
@@ -48,6 +48,7 @@ public final class Codigo {
         if (p.mini()) b.append('\n').append(MINI).append(" 1");
         if (p.source()) b.append('\n').append(SOURCE).append(" 1");
         if (p.keep() > 0) b.append('\n').append(KEEP).append(' ').append(p.keep());
+        if (!p.style().isEmpty()) b.append('\n').append(STYLE).append(' ').append(p.style());
         Deflater d = new Deflater(9);
         try {
             d.setInput(b.toString().getBytes(StandardCharsets.UTF_8));
@@ -65,7 +66,7 @@ public final class Codigo {
         if (!m.find()) throw new Malo("codigo_no", "");
         byte[] zip;
         try { zip = Base64.getDecoder().decode(m.group(1)); } catch (IllegalArgumentException e) { throw new Malo("codigo_roto", ""); }
-        String[] l = new String(inflate(zip), StandardCharsets.UTF_8).split("\n", PlanSpec.MAX_CHOICES + 13);
+        String[] l = new String(inflate(zip), StandardCharsets.UTF_8).split("\n", PlanSpec.MAX_CHOICES + 14);
         if (l.length < 6) throw new Malo("codigo_roto", "");
         ResourceLocation target = l[0].length() > 200 ? null : ResourceLocation.tryParse(l[0]);
         if (target == null) throw new Malo("codigo_roto", "");
@@ -77,7 +78,8 @@ public final class Codigo {
         Espacio space = Espacio.FREE;
         boolean belts = false, mini = false, source = false;
         int keep = 0;
-        for (int i = 6; i < Math.min(l.length, 11 + PlanSpec.MAX_CHOICES); i++) {
+        String style = "";
+        for (int i = 6; i < Math.min(l.length, 12 + PlanSpec.MAX_CHOICES); i++) {
             int cut = l[i].indexOf(' ');
             if (cut < 3 || l[i].length() > 401) throw new Malo("codigo_roto", "");
             String key = l[i].substring(0, cut), recipe = l[i].substring(cut + 1);
@@ -91,12 +93,13 @@ public final class Codigo {
             if (key.equals(MINI)) { mini = recipe.equals("1"); continue; }
             if (key.equals(SOURCE)) { source = recipe.equals("1"); continue; }
             if (key.equals(KEEP)) { keep = number(recipe, 1_000_000); continue; }
+            if (key.equals(STYLE)) { style = Estilo.clean(recipe); continue; }
             ResourceLocation id = ResourceLocation.tryParse(key.substring(2));
             boolean fluid = key.startsWith("f:");
             if (id == null || !fluid && !key.startsWith("i:") || !recipe.isEmpty() && ResourceLocation.tryParse(recipe) == null) throw new Malo("codigo_roto", "");
             if (fluid ? BuiltInRegistries.FLUID.containsKey(id) : item(id)) choices.put(key, recipe); else missing++;
         }
-        return new Leido(new PlanSpec(target, qty, clean(l[5]), minutes, rpm, l[4].equals("1"), choices, space, belts, mini, source, keep).sanitized(), missing);
+        return new Leido(new PlanSpec(target, qty, clean(l[5]), minutes, rpm, l[4].equals("1"), choices, space, belts, mini, source, keep, style).sanitized(), missing);
     }
 
     private static boolean item(ResourceLocation id) { return BuiltInRegistries.ITEM.containsKey(id) && !id.toString().equals("minecraft:air"); }

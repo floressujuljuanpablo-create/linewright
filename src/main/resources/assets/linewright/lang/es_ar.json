@@ -533,5 +533,19 @@
   "linewright.gui.leer_maquinas": "Máquinas: %s, a %s rpm",
   "linewright.gui.leer_faltan": "Todavía no han trabajado: %s. Pueden faltar sus pasos.",
   "linewright.gui.leer_abrir": "Abrirla como línea",
-  "linewright.gui.leer_listo": "Fábrica leída. Guárdala para conservarla"
+  "linewright.gui.leer_listo": "Fábrica leída. Guárdala para conservarla",
+  "linewright.gui.edificio": "Piso y paredes",
+  "linewright.gui.edificio_no": "Sin edificio",
+  "linewright.gui.edificio_stone": "Piedra",
+  "linewright.gui.edificio_wood": "Madera",
+  "linewright.gui.edificio_brick": "Ladrillo",
+  "linewright.gui.edificio_industrial": "Industrial",
+  "linewright.gui.edificio_deepslate": "Pizarra profunda",
+  "linewright.gui.edificio_nivel1": "Solo el piso",
+  "linewright.gui.edificio_nivel2": "Piso y paredes",
+  "linewright.gui.edificio_nivel3": "Con techo",
+  "linewright.gui.edificio_ayuda": "Haz clic para cambiar el material",
+  "linewright.gui.edificio_nivel_ayuda": "Las paredes llevan ventanas y una puerta al frente. Donde tiene que entrar un eje queda un hueco",
+  "linewright.gui.edificio_lleva": "El edificio lleva: %s",
+  "linewright.gui.edificio_grande": "Esta línea es demasiado grande para ponerle edificio, así que sale sin él"
 }

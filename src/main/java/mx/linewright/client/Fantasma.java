@@ -122,10 +122,10 @@ final class Fantasma {
         int[] left = new int[d.steps().size()], all = new int[left.length];
         for (int i = 0; i < d.parts().size(); i++) {
             Traza.Pieza p = d.parts().get(i);
-            all[p.step()]++;
+            if (p.step() >= 0) all[p.step()]++;
             BlockState now = mc.level.getBlockState(p.pos());
             if (Guia.here(p, now)) continue;
-            left[p.step()]++;
+            if (p.step() >= 0) left[p.step()]++;
             if (steps && guide.stage()[i] != guide.now()) continue;
             if (p.pos().distToCenterSqr(c) > FAR * FAR) continue;
             ps.pushPose();
@@ -229,7 +229,7 @@ final class Fantasma {
         long done = d.parts().stream().filter(p -> Guia.here(p, mc.level.getBlockState(p.pos()))).count();
         Guia.Estado guide = Guia.look(d);
         l.add(Map.entry(Component.translatable("linewright.fantasma.van", name, done, d.parts().size()), Theme.ACCENT));
-        if (t != null) l.add(Map.entry(Component.translatable("linewright.fantasma.aqui", t.icon().isEmpty() ? t.state().getBlock().getName() : t.icon().getHoverName(), d.steps().get(t.step()).thing().name()), Theme.TEXT));
+        if (t != null) l.add(Map.entry(Component.translatable("linewright.fantasma.aqui", t.icon().isEmpty() ? t.state().getBlock().getName() : t.icon().getHoverName(), t.step() < 0 ? Component.translatable("linewright.gui.edificio") : d.steps().get(t.step()).thing().name()), Theme.TEXT));
         if (t != null) {
             Component fix = guide.bad().containsKey(t.pos()) ? Guia.fix(t, guide.bad().get(t.pos())) : null;
             if (fix != null) l.add(Map.entry(fix, Theme.WARN));

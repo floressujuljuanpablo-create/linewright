@@ -533,5 +533,19 @@
   "linewright.gui.leer_maquinas": "Machines: %s, at %s rpm",
   "linewright.gui.leer_faltan": "Have not worked yet: %s. Their steps may be missing.",
   "linewright.gui.leer_abrir": "Open it as a line",
-  "linewright.gui.leer_listo": "Factory read. Save it to keep it"
+  "linewright.gui.leer_listo": "Factory read. Save it to keep it",
+  "linewright.gui.edificio": "Floor and walls",
+  "linewright.gui.edificio_no": "None",
+  "linewright.gui.edificio_stone": "Stone",
+  "linewright.gui.edificio_wood": "Wood",
+  "linewright.gui.edificio_brick": "Brick",
+  "linewright.gui.edificio_industrial": "Industrial",
+  "linewright.gui.edificio_deepslate": "Deepslate",
+  "linewright.gui.edificio_nivel1": "Floor only",
+  "linewright.gui.edificio_nivel2": "Floor and walls",
+  "linewright.gui.edificio_nivel3": "With a roof",
+  "linewright.gui.edificio_ayuda": "Click to change the material",
+  "linewright.gui.edificio_nivel_ayuda": "Walls have windows and a door in front. Where a shaft must come in, there is a gap",
+  "linewright.gui.edificio_lleva": "The building takes: %s",
+  "linewright.gui.edificio_grande": "This line is too large for a building, so it comes without one"
 }

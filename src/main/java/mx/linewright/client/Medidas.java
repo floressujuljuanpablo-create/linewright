@@ -2,6 +2,7 @@ package mx.linewright.client;
 
 import mx.linewright.Ajustes;
 import mx.linewright.Espacio;
+import mx.linewright.Estilo;
 import mx.linewright.PlanSpec;
 import mx.linewright.Solver;
 import mx.linewright.Traza;
@@ -44,7 +45,7 @@ final class Medidas extends Cajon {
         d = Traza.draw(PlannerScreen.nodes(now), now);
         whole = 0;
         if (now.mini() || !now.belts() || d.hand().isEmpty()) return;
-        PlanSpec small = new PlanSpec(now.target(), now.qty(), now.name(), now.minutes(), now.rpm(), now.manual(), now.choices(), now.space(), true, true, false, 0);
+        PlanSpec small = new PlanSpec(now.target(), now.qty(), now.name(), now.minutes(), now.rpm(), now.manual(), now.choices(), now.space(), true, true, false, 0, now.style());
         Traza.Dibujo m = Traza.draw(PlannerScreen.nodes(small), small);
         if (m.belts() && m.hand().isEmpty()) whole = copies(m);
     }
@@ -83,6 +84,22 @@ final class Medidas extends Cajon {
             if (over(x + 8 + half, y + 11, half, 18)) p.tip = List.of(t("mantener_ayuda"));
             y += 34;
         }
+        // El edificio: de que es, y que tanto lleva
+        float half0 = (w - 18) / 2f;
+        Ui.fit(g, f, s("edificio"), x + 8, y, w - 18, Theme.MUTED);
+        String now = p.style;
+        boolean none = now.isEmpty(), a = zone(x + 8, y + 11, half0 - 5, 18, () -> p.style = Estilo.next(now));
+        Ui.box(g, x + 8, y + 11, half0 - 5, 18, 1, 1, !none || a ? Theme.COPPER : Theme.EDGE, none ? Theme.FIELD : Theme.PICKED);
+        if (!none && seen(y + 11, 18)) g.renderItem(new net.minecraft.world.item.ItemStack(Estilo.icon(now)), x + 11, Math.round(y) + 12);
+        Ui.fit(g, f, s(none ? "edificio_no" : "edificio_" + Estilo.material(now)), x + (none ? 14 : 30), y + 16, (int) half0 - (none ? 14 : 30), none ? Theme.MUTED : Theme.TEXT);
+        if (a) p.tip = List.of(t("edificio_ayuda"));
+        if (!none) {
+            boolean b = zone(x + 8 + half0, y + 11, half0, 18, () -> p.style = Estilo.of(Estilo.material(now), Estilo.level(now) % 3 + 1));
+            Ui.box(g, x + 8 + half0, y + 11, half0, 18, 1, 1, b ? Theme.COPPER : Theme.EDGE, Theme.FIELD);
+            Ui.fit(g, f, s("edificio_nivel" + Estilo.level(now)), x + 13 + half0, y + 16, (int) half0 - 8, Theme.TEXT);
+            if (b) p.tip = List.of(t("edificio_nivel_ayuda"));
+        }
+        y += 34;
         if (d.parts().isEmpty()) return text(g, t("fantasma_nada"), y, Theme.MUTED);
 
         Ui.box(g, x + 8, y, w - 18, 34, 1, 1, d.fits() ? Theme.EDGE : Theme.WARN, Theme.FIELD);
@@ -97,6 +114,12 @@ final class Medidas extends Cajon {
         if (spec.mini() && d.belts()) y = text(g, makes(spec, d), y, Theme.TEXT) + 3;
         if (d.wheels() != 0) y = text(g, d.wheels() > 0 ? t("ruedas", d.wheels()) : t("ruedas_no"), y, d.wheels() > 0 ? Theme.TEXT : Theme.WARN) + 3;
         if (spec.keep() > 0 && d.belts()) y = text(g, d.keep() > 0 ? t("mantiene", d.keep(), d.keep() - Math.max(1, d.keep() / 4)) : t("mantiene_no"), y, d.keep() > 0 ? Theme.TEXT : Theme.WARN) + 3;
+        if (!spec.style().isEmpty()) {
+            var l = Component.empty();
+            int i = 0;
+            for (var e : Estilo.count(d).entrySet()) if (i++ < 7) l.append(i == 1 ? "" : ", ").append(e.getValue() + " × ").append(e.getKey().getName());
+            y = text(g, d.built() ? t("edificio_lleva", l) : t("edificio_grande"), y, d.built() ? Theme.TEXT : Theme.WARN) + 3;
+        }
         if (d.cut()) y = text(g, t("espacio_corta", Traza.MAX), y, Theme.WARN) + 3;
         if (spec.belts() && !d.belts()) y = text(g, t("espacio_sin_bandas"), y, Theme.WARN) + 3;
         if (!d.hand().isEmpty()) y = text(g, t("espacio_mano", Fantasma.names(d.hand())), y, Theme.WARN) + 3;
@@ -153,11 +176,18 @@ final class Medidas extends Cajon {
         Map<Cell, Traza.Pieza> seen = new HashMap<>();
         Set<Cell> shafts = new HashSet<>();
         for (BlockPos q : d.gears().parts().keySet()) if (q.getY() >= low && q.getY() < top) shafts.add(new Cell(q.getX(), q.getZ()));
-        for (Traza.Pieza q : d.parts()) if (q.pos().getY() >= low && q.pos().getY() < top) seen.merge(new Cell(q.pos().getX(), q.pos().getZ()), q, (a, b) -> tower && way(a.state()) == 0 != (way(b.state()) == 0) ? way(a.state()) == 0 ? a : b : a.pos().getY() > b.pos().getY() ? a : b);
+        for (Traza.Pieza q : d.parts()) if (q.step() >= 0 && q.pos().getY() >= low && q.pos().getY() < top) seen.merge(new Cell(q.pos().getX(), q.pos().getZ()), q, (a, b) -> tower && way(a.state()) == 0 != (way(b.state()) == 0) ? way(a.state()) == 0 ? a : b : a.pos().getY() > b.pos().getY() ? a : b);
         int right = z.getX() / 2;
         for (Cell c : shafts) { float cx = left + (right - c.x) * u, cy = y + h - (c.z + 1) * u; Ui.rect(g, cx + u * 0.3f, cy + u * 0.3f, cx + u * 0.7f, cy + u * 0.7f, Theme.MUTED); }
         Map<Cell, Traza.Barril> barrels = new HashMap<>();
         for (Traza.Barril q : d.barrels()) if (q.pos().getY() >= low && q.pos().getY() < top) barrels.put(new Cell(q.pos().getX(), q.pos().getZ()), q);
+        // Del edificio solo se ve la pared, y su puerta
+        if (floor == 0) for (Traza.Pieza q : d.parts()) if (q.step() < 0 && q.pos().getY() == 1) {
+            float cx = left + (right - q.pos().getX()) * u, cy = y + h - (q.pos().getZ() + 1) * u;
+            boolean door = q.state().getBlock() instanceof net.minecraft.world.level.block.DoorBlock;
+            Ui.rect(g, cx, door ? cy + u * 0.6f : cy, cx + u, cy + u, door ? Theme.COPPER : Theme.EDGE);
+            if (over(cx, cy, u, u)) p.tip = List.of(q.state().getBlock().getName());
+        }
         float[][] mid = new float[d.steps().size()][3];
         for (var e : seen.entrySet()) {
             float cx = left + (right - e.getKey().x) * u, cy = y + h - (e.getKey().z + 1) * u;

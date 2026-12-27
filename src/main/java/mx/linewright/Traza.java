@@ -22,7 +22,7 @@ public final class Traza {
     private Traza() {}
     public static final int MAX = 1200;
 
-    /** icon = se dibuja como objeto porque el bloque no tiene un modelo que se vea quieto (lava, ruedas trituradoras). */
+    /** step = -1 si es del edificio. icon = se dibuja como objeto porque el bloque no tiene un modelo que se vea quieto (lava, ruedas trituradoras). */
     public record Pieza(BlockPos pos, BlockState state, ItemStack icon, int step) {
         /** Un deposito puede ser una banda: sirve para lo mismo. */
         public boolean is(BlockState s) {
@@ -42,6 +42,8 @@ public final class Traza {
         public int keep() { return extra.keep(); }
         /** Con las bandas puestas. */
         public boolean belts() { return !barrels.isEmpty(); }
+        /** Con piso o paredes puestos. */
+        public boolean built() { return parts.stream().anyMatch(p -> p.step < 0); }
         /** En torre, alrededor de un almacen por piso. */
         public boolean tower() { return parts.stream().anyMatch(p -> BuiltInRegistries.BLOCK.getKey(p.state.getBlock()).toString().equals("create:item_vault")); }
     }
@@ -71,7 +73,14 @@ public final class Traza {
     }
     private static <T extends Comparable<T>> BlockState set(BlockState s, Property<T> p, String v) { return p.getValue(v).map(x -> s.setValue(p, x)).orElse(s); }
 
+    /** La linea acomodada, con su edificio si lleva. */
     public static Dibujo draw(List<Solver.Node> nodes, PlanSpec spec) {
+        Espacio space = spec.space().sanitized();
+        String style = Estilo.clean(spec.style());
+        return Estilo.around(line(nodes, spec, Estilo.inner(space, style)), style, space);
+    }
+    static String id(BlockState s) { return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(); }
+    private static Dibujo line(List<Solver.Node> nodes, PlanSpec spec, Espacio space) {
         List<Acomodo.Etapas> steps = new ArrayList<>();
         Map<Solver.Node, Integer> index = new IdentityHashMap<>();
         int room = MAX;
@@ -101,7 +110,6 @@ public final class Traza {
         List<int[]> links = new ArrayList<>();
         index.forEach((n, to) -> { for (Solver.Node c : n.children) { Integer from = index.get(c); if (from != null && !from.equals(to)) links.add(new int[]{from, to}); } });
         links.sort(Comparator.<int[]>comparingInt(l -> l[0]).thenComparingInt(l -> l[1]));
-        Espacio space = spec.space().sanitized();
         Dibujo d = spec.belts() && !steps.isEmpty() ? Bandas.de(steps, space, cut, spec) : null;
         if (d == null) return Acomodo.de(steps, links, space, cut);
         // Si lo ultimo se hace a mano sin maquina, lo que sale de la linea es para ese paso y no el resultado
