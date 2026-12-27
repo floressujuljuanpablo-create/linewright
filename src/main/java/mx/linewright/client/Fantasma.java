@@ -117,15 +117,17 @@ final class Fantasma {
         if (d == null) return;
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
         RenderType glass = RenderType.entityTranslucentCull(TextureAtlas.LOCATION_BLOCKS);
-        List<Traza.Pieza> bad = new ArrayList<>();
+        Guia.Estado guide = placing ? null : Guia.look(d);
+        boolean steps = guide != null && Ajustes.CAPAS.get();
         int[] left = new int[d.steps().size()], all = new int[left.length];
-        for (Traza.Pieza p : d.parts()) {
+        for (int i = 0; i < d.parts().size(); i++) {
+            Traza.Pieza p = d.parts().get(i);
             all[p.step()]++;
             BlockState now = mc.level.getBlockState(p.pos());
-            if (p.is(now)) continue;
+            if (Guia.here(p, now)) continue;
             left[p.step()]++;
+            if (steps && guide.stage()[i] != guide.now()) continue;
             if (p.pos().distToCenterSqr(c) > FAR * FAR) continue;
-            if (!now.canBeReplaced()) bad.add(p);
             ps.pushPose();
             ps.translate(p.pos().getX() - c.x, p.pos().getY() - c.y, p.pos().getZ() - c.z);
             // Un poco mas chica: no parpadea contra los bloques de al lado
@@ -146,7 +148,12 @@ final class Fantasma {
         }
         buf.endBatch(glass);
         var lines = buf.getBuffer(RenderType.lines());
-        for (Traza.Pieza p : bad) LevelRenderer.renderLineBox(ps, lines, new AABB(p.pos()).inflate(0.02).move(-c.x, -c.y, -c.z), 0.88f, 0.3f, 0.2f, 1);
+        if (guide != null) guide.bad().forEach((p, m) -> {
+            if (p.distToCenterSqr(c) > FAR * FAR) return;
+            // Rojo lo que hay que quitar o girar; amarillo lo que solo falta ajustar
+            boolean soft = m == Guia.Mal.AJUSTE;
+            LevelRenderer.renderLineBox(ps, lines, new AABB(p).inflate(0.02).move(-c.x, -c.y, -c.z), 0.88f, soft ? 0.7f : 0.3f, soft ? 0.25f : 0.2f, 1);
+        });
         // Mientras se coloca se ve todo lo que va a ocupar, con lugar para los ejes
         if (placing && aim() != null) LevelRenderer.renderLineBox(ps, lines, box(d.size(), aim(), mc.player.getDirection()).move(-c.x, -c.y, -c.z), 0.94f, 0.54f, 0.3f, 0.8f);
         Traza.Pieza t = target(d);
@@ -189,8 +196,13 @@ final class Fantasma {
         Vec3 a = mc.player.getEyePosition(), b = a.add(mc.player.getViewVector(1).scale(8));
         double best = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK ? mc.hitResult.getLocation().distanceToSqr(a) + 0.01 : 64;
         Traza.Pieza r = null;
-        for (Traza.Pieza p : d.parts()) {
-            if (p.pos().distToCenterSqr(a) > 81 || p.is(mc.level.getBlockState(p.pos()))) continue;
+        Guia.Estado guide = Guia.look(d);
+        // Un bloque ya puesto pero mal tambien se puede mirar, para saber que le falta
+        if (mc.hitResult instanceof BlockHitResult q && guide.bad().containsKey(q.getBlockPos()))
+            for (Traza.Pieza p : d.parts()) if (p.pos().equals(q.getBlockPos())) return p;
+        for (int i = 0; i < d.parts().size(); i++) {
+            Traza.Pieza p = d.parts().get(i);
+            if (p.pos().distToCenterSqr(a) > 81 || Guia.here(p, mc.level.getBlockState(p.pos())) || Ajustes.CAPAS.get() && guide.stage()[i] != guide.now()) continue;
             Vec3 h = new AABB(p.pos()).clip(a, b).orElse(null);
             if (h != null && h.distanceToSqr(a) < best) { best = h.distanceToSqr(a); r = p; }
         }
@@ -214,14 +226,31 @@ final class Fantasma {
         }
         Traza.Pieza t = target(d);
         if (!tube && t == null || at == null || at.pos().distToCenterSqr(mc.player.position()) > FAR * FAR) return List.of();
-        long done = d.parts().stream().filter(p -> p.is(mc.level.getBlockState(p.pos()))).count();
+        long done = d.parts().stream().filter(p -> Guia.here(p, mc.level.getBlockState(p.pos()))).count();
+        Guia.Estado guide = Guia.look(d);
         l.add(Map.entry(Component.translatable("linewright.fantasma.van", name, done, d.parts().size()), Theme.ACCENT));
         if (t != null) l.add(Map.entry(Component.translatable("linewright.fantasma.aqui", t.icon().isEmpty() ? t.state().getBlock().getName() : t.icon().getHoverName(), d.steps().get(t.step()).thing().name()), Theme.TEXT));
         if (t != null) {
+            Component fix = guide.bad().containsKey(t.pos()) ? Guia.fix(t, guide.bad().get(t.pos())) : null;
+            if (fix != null) l.add(Map.entry(fix, Theme.WARN));
             for (Component b : barrels(d, t.pos())) l.add(Map.entry(b, Theme.MUTED));
             Component filter = filter(d.data().get(t.pos()));
-            if (filter != null) l.add(Map.entry(filter, Theme.MUTED));
-        } else if (done == d.parts().size()) l.add(Map.entry(Component.translatable("linewright.fantasma.lista"), Theme.OK));
+            if (filter != null) l.add(Map.entry(filter, guide.bad().get(t.pos()) == Guia.Mal.AJUSTE ? Theme.WARN : Theme.MUTED));
+            return l;
+        }
+        if (Ajustes.CAPAS.get() && guide.now() < guide.stages()) {
+            l.add(Map.entry(guide.fluid() ? Component.translatable("linewright.guia.liquidos", guide.done(), guide.all()) : Component.translatable("linewright.guia.capa", guide.now() + 1, guide.stages(), guide.done(), guide.all()), Theme.TEXT));
+            var need = Component.empty();
+            for (var e : guide.need().subList(0, Math.min(6, guide.need().size()))) need.append(need.getSiblings().isEmpty() ? "" : ", ").append(e.getValue() + " × ").append(e.getKey());
+            if (guide.need().size() > 6) need.append(", …");
+            if (!guide.need().isEmpty()) l.add(Map.entry(Component.translatable("linewright.guia.faltan", need), Theme.MUTED));
+        }
+        long set = guide.bad().values().stream().filter(m -> m == Guia.Mal.AJUSTE).count(), wrong = guide.bad().size() - set;
+        if (wrong > 0) l.add(Map.entry(Component.translatable("linewright.guia.mal", wrong), Theme.WARN));
+        if (set > 0) l.add(Map.entry(Component.translatable("linewright.guia.ajustar", set), Theme.WARN));
+        guide.bad().keySet().stream().min(Comparator.comparingDouble(q -> q.distToCenterSqr(mc.player.position()))).ifPresent(q ->
+                d.parts().stream().filter(p -> p.pos().equals(q)).findFirst().ifPresent(p -> l.add(Map.entry(Component.translatable("linewright.guia.cerca", Guia.name(p), q.toShortString()), Theme.MUTED))));
+        if (guide.ready()) l.add(Map.entry(Component.translatable("linewright.fantasma.lista"), Theme.OK));
         return l;
     }
 

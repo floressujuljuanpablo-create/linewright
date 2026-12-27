@@ -9,6 +9,9 @@ import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity
 import com.simibubi.create.content.kinetics.crafter.RecipeGridHandler;
 import com.simibubi.create.content.kinetics.crusher.CrushingWheelControllerBlockEntity;
 import com.simibubi.create.content.kinetics.deployer.DeployerBlockEntity;
+import com.simibubi.create.content.kinetics.fan.EncasedFanBlockEntity;
+import com.simibubi.create.content.kinetics.fan.processing.AllFanProcessingTypes;
+import com.simibubi.create.content.kinetics.fan.processing.FanProcessingType;
 import com.simibubi.create.content.kinetics.millstone.MillstoneBlockEntity;
 import com.simibubi.create.content.kinetics.press.MechanicalPressBlockEntity;
 import com.simibubi.create.content.kinetics.saw.SawBlockEntity;
@@ -18,9 +21,11 @@ import com.simibubi.create.content.processing.basin.BasinOperatingBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinRecipe;
 import com.simibubi.create.content.processing.recipe.ProcessingInventory;
 import com.simibubi.create.content.processing.recipe.ProcessingRecipe;
+import com.simibubi.create.content.processing.sequenced.SequencedAssemblyRecipe;
 import com.simibubi.create.foundation.blockEntity.behaviour.fluid.SmartFluidTankBehaviour;
 import mx.linewright.net.AvisoPayload;
 import mx.linewright.net.FabricaPayload;
+import mx.linewright.net.LecturaPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -61,7 +66,7 @@ public final class Vigia {
     private Vigia() {}
     /** Cada cuantos ticks se mira. Impar, para no caer siempre en el mismo punto del ciclo de una maquina. */
     private static final int EVERY = 7, REFRESH = 140, WAIT = 400, MAX_GAP = 2400, MAX_NET = 4096, MAX_WATCH = 2 * EstucheData.MAX_FACTORIES;
-    public static final int MAX_MACHINES = 128;
+    public static final int MAX_MACHINES = 128, MAX_KINDS = 24;
 
     enum Causa { NADA, GIRO, SOBRECARGA, LENTO, BANDA, FALTA, LLENO, MANO, CALOR }
 
@@ -78,6 +83,9 @@ public final class Vigia {
         ItemStack asked = ItemStack.EMPTY;
         Thing answer;
         final Set<Thing> ins = new HashSet<>();
+        /** Todo lo que se le ha visto entregar y usar, para poder leer la fabrica. */
+        final Set<String> gave = new LinkedHashSet<>(), used = new LinkedHashSet<>();
+        int size = 1;
         final Map<BlockPos, Thing> slots = new HashMap<>();
         Maq(BlockPos pos, Block block) { this.pos = pos; this.block = block; }
 
@@ -91,6 +99,8 @@ public final class Vigia {
     private static final class Fabrica {
         final Map<BlockPos, Maq> machines = new LinkedHashMap<>();
         Set<BlockPos> net = Set.of();
+        /** Ventiladores vistos en su red; siguen contando aunque ahora no tengan giro. */
+        final Set<BlockPos> fans = new LinkedHashSet<>();
         int age = REFRESH, seen, down;
         boolean told;
         final Set<ServerPlayer> watchers = new LinkedHashSet<>();
@@ -168,6 +178,7 @@ public final class Vigia {
             x0 = Math.min(x0, p.getX()); y0 = Math.min(y0, p.getY()); z0 = Math.min(z0, p.getZ());
             x1 = Math.max(x1, p.getX()); y1 = Math.max(y1, p.getY()); z1 = Math.max(z1, p.getZ());
             if (known(l, k)) found.add(k);
+            if (k instanceof EncasedFanBlockEntity && f.fans.size() < MAX_MACHINES) f.fans.add(p.immutable());
         }
         // Surtidores y ruedas trituradoras no son parte de la red de giro: se buscan entre las demas piezas
         if (!all.isEmpty()) for (int cx = x0 - 3 >> 4; cx <= x1 + 3 >> 4 && cx - (x0 >> 4) < 12; cx++) for (int cz = z0 - 3 >> 4; cz <= z1 + 3 >> 4 && cz - (z0 >> 4) < 12; cz++) {
@@ -256,6 +267,8 @@ public final class Vigia {
             m.busy = false;
             m.stop(Causa.NADA, null);
             look(l, m, be);
+            if (m.out != null && m.gave.size() < MAX_KINDS) m.gave.add(Solver.key(m.out));
+            for (Thing t : m.ins) if (m.used.size() < MAX_KINDS) m.used.add(Solver.key(t));
             m.samples++;
             m.load += ((m.busy ? 1 : 0) - m.load) / Math.min(m.samples, 170);      // promedio del ultimo minuto
             if (m.busy) {
@@ -360,6 +373,60 @@ public final class Vigia {
         }
         Maq m = slow.isEmpty() ? null : slow.get(0);
         return new FabricaPayload(at.pos(), l, say, m == null ? "" : BuiltInRegistries.BLOCK.getKey(m.block).toString(), m == null || m.out == null ? "" : Solver.key(m.out), slow.size());
+    }
+
+    // ---------- leer la fabrica como plano ----------
+
+    /** Que hace cada maquina de las fabricas que ese jugador trae marcadas y estan cargadas. */
+    public static List<LecturaPayload.Respuesta> read(ServerPlayer player) {
+        List<LecturaPayload.Respuesta> l = new ArrayList<>();
+        ServerLevel level = player.serverLevel();
+        // Lo que va a medias en un armado en secuencia cuenta como el resultado
+        Map<String, String> half = new HashMap<>();
+        for (var h : level.getRecipeManager().getRecipes()) if (h.value() instanceof SequencedAssemblyRecipe r && !r.getTransitionalItem().isEmpty())
+            half.put(Solver.key(Thing.of(r.getTransitionalItem().getItem())), Solver.key(Thing.of(r.getResultItem(level.registryAccess()).getItem())));
+        for (var e : ALL.entrySet()) {
+            if (e.getKey().dimension() != level.dimension() || !holds(player, e.getKey()) || !level.isLoaded(e.getKey().pos())) continue;
+            Map<String, LecturaPayload.Grupo> groups = new LinkedHashMap<>();
+            for (Maq m : e.getValue().machines.values()) {
+                if (m.gone) continue;
+                boolean wheels = m.block == com.simibubi.create.AllBlocks.CRUSHING_WHEEL_CONTROLLER.get();
+                String block = BuiltInRegistries.BLOCK.getKey(wheels ? com.simibubi.create.AllBlocks.CRUSHING_WHEEL.get() : m.block).toString();
+                Set<String> outs = new TreeSet<>(), ins = new TreeSet<>();
+                for (String k : m.gave) outs.add(half.getOrDefault(k, k));
+                for (String k : m.used) if (!half.containsKey(k)) ins.add(k);
+                add(groups, block, "", wheels ? 2 : m.size, m.rpm, outs, ins);
+            }
+            e.getValue().fans.removeIf(p -> level.isLoaded(p) && !(level.getBlockEntity(p) instanceof EncasedFanBlockEntity));
+            for (BlockPos p : e.getValue().fans) {
+                if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof EncasedFanBlockEntity fan)) continue;
+                String stage = blows(level, fan);
+                if (stage != null) add(groups, "create:encased_fan", stage, 1, Math.round(Math.abs(fan.getSpeed())), Set.of(), Set.of());
+            }
+            l.add(new LecturaPayload.Respuesta(e.getKey().pos(), List.copyOf(groups.values())));
+        }
+        return l;
+    }
+    private static void add(Map<String, LecturaPayload.Grupo> to, String block, String stage, int n, int rpm, Set<String> outs, Set<String> ins) {
+        to.merge(block + stage + outs, new LecturaPayload.Grupo(block, stage, n, rpm, List.copyOf(outs), List.copyOf(ins)), (a, b) -> {
+            Set<String> all = new TreeSet<>(a.ins());
+            for (String k : b.ins()) if (all.size() < MAX_KINDS) all.add(k);
+            return new LecturaPayload.Grupo(block, stage, a.count() + b.count(), Math.max(a.rpm(), b.rpm()), a.outs(), List.copyOf(all));
+        });
+    }
+    /** Que proceso hace un ventilador, segun lo que tiene enfrente. */
+    private static String blows(ServerLevel l, EncasedFanBlockEntity fan) {
+        Direction d = fan.getBlockState().getValue(BlockStateProperties.FACING);
+        for (int i = 1; i <= 4; i++) {
+            BlockPos p = fan.getBlockPos().relative(d, i);
+            if (!l.isLoaded(p)) return null;
+            FanProcessingType t = FanProcessingType.getAt(l, p);
+            if (t == AllFanProcessingTypes.SPLASHING) return "create:splashing";
+            if (t == AllFanProcessingTypes.HAUNTING) return "create:haunting";
+            if (t == AllFanProcessingTypes.BLASTING) return "linewright:ventilador_lava";
+            if (t == AllFanProcessingTypes.SMOKING) return "linewright:ventilador_fuego";
+        }
+        return null;
     }
 
     // ---------- cada maquina ----------
@@ -509,6 +576,7 @@ public final class Vigia {
     private static void crafter(Maq m, MechanicalCrafterBlockEntity root) {
         List<MechanicalCrafterBlockEntity> chain = RecipeGridHandler.getAllCraftersOfChain(root);
         if (chain == null) chain = List.of(root);
+        m.size = chain.size();
         String phase = String.valueOf(field(MechanicalCrafterBlockEntity.class, "phase", root));
         for (var c : chain) {
             // Lo que ya junto: antes de armar son los ingredientes, al entregar es el resultado

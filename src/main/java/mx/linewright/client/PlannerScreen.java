@@ -255,6 +255,9 @@ public class PlannerScreen extends Screen {
         }
         statusUntil = Util.getMillis() + 7000;
     }
+    List<net.minecraft.core.GlobalPos> factories() { return book && hand != null ? data().factories() : List.of(); }
+    /** Lo leido de una fabrica abre una linea nueva, sin guardar. */
+    void take(PlanSpec p) { shut(); index = -1; load(p); fill(); setFocused(null); say("leer_listo"); }
     /** Lo pegado abre una linea nueva, sin guardar: nada de lo que ya estaba se pierde. */
     private void paste() {
         try {
@@ -443,7 +446,11 @@ public class PlannerScreen extends Screen {
         boolean whole = d.plans().size() > 1;
         if (whole) button(g, x, cy0 + 20, w, 17, Ui.PLAN, Component.translatable("linewright.base.boton").getString(), false, () -> minecraft.setScreen(new BaseScreen(this, hand)), Component.translatable("linewright.base.boton_ayuda"));
 
-        float by = fy1 - 24, y0 = cy0 + (whole ? 42 : 22);
+        // Una fabrica marcada se puede leer y abrir como plano
+        boolean read = !d.factories().isEmpty() && Leer.supported();
+        if (read) button(g, x, cy0 + (whole ? 40 : 20), w, 17, Ui.GHOST, s("leer"), false, () -> show(new Leer(this)), t("leer_ayuda"));
+
+        float by = fy1 - 24, y0 = cy0 + (whole ? 42 : 22) + (read ? 20 : 0);
         int rows = Math.max(1, (int) ((by - y0 - 4) / 26));
         planScroll = Mth.clamp(planScroll, 0, Math.max(0, d.plans().size() - rows));
         for (int r = 0; r < rows && r + planScroll < d.plans().size(); r++) {

@@ -3,6 +3,7 @@ package mx.linewright;
 import mx.linewright.net.AvisoPayload;
 import mx.linewright.net.EstuchePayload;
 import mx.linewright.net.FabricaPayload;
+import mx.linewright.net.LecturaPayload;
 import mx.linewright.net.ExistenciasPayload;
 import mx.linewright.net.SavePlanPayload;
 import mx.linewright.net.UpdateWallPayload;
@@ -75,6 +76,8 @@ public class Linewright {
         PayloadRegistrar o = e.registrar("1").optional();
         o.playToServer(ExistenciasPayload.TYPE, ExistenciasPayload.STREAM_CODEC, ExistenciasPayload::handle);
         o.playToClient(ExistenciasPayload.Respuesta.TYPE, ExistenciasPayload.Respuesta.STREAM_CODEC, ExistenciasPayload.Respuesta::handle);
+        o.playToServer(LecturaPayload.TYPE, LecturaPayload.STREAM_CODEC, LecturaPayload::handle);
+        o.playToClient(LecturaPayload.Respuesta.TYPE, LecturaPayload.Respuesta.STREAM_CODEC, LecturaPayload.Respuesta::handle);
         o.playToClient(FabricaPayload.TYPE, FabricaPayload.STREAM_CODEC, FabricaPayload::handle);
         o.playToClient(AvisoPayload.TYPE, AvisoPayload.STREAM_CODEC, AvisoPayload::handle);
     }

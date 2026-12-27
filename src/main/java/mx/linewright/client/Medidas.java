@@ -1,5 +1,6 @@
 package mx.linewright.client;
 
+import mx.linewright.Ajustes;
 import mx.linewright.Espacio;
 import mx.linewright.PlanSpec;
 import mx.linewright.Solver;
@@ -105,6 +106,12 @@ final class Medidas extends Cajon {
         button(g, x + 8, y, half, Ui.GHOST, "espacio_fantasma", p::ghost);
         button(g, x + 12 + half, y, half, Ui.SHEET, "espacio_esquema", p::schematic);
         y += 25;
+        boolean by = Ajustes.CAPAS.get(), on = zone(x + 8, y, w - 18, 14, () -> Ajustes.flip(Ajustes.CAPAS));
+        Ui.box(g, x + 8, y + 1, 11, 11, 1, 1, on || by ? Theme.COPPER : Theme.EDGE, by ? Theme.PICKED : Theme.FIELD);
+        if (by) Ui.icon(g, Ui.CHECK, x + 9.5f, y + 2.5f, 8, Theme.OK);
+        Ui.fit(g, f, s("por_capas"), x + 24, y + 3, w - 40, Theme.TEXT);
+        if (on) p.tip = List.of(t("por_capas_ayuda"));
+        y += 20;
 
         for (int i = 0; i < d.floors().size(); i++) {
             y = text(g, d.floors().size() == 1 ? t("espacio_arriba") : t("espacio_piso", i + 1, d.floors().get(i)), y, Theme.ACCENT) + 2;

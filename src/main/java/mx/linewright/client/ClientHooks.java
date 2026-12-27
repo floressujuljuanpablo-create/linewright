@@ -15,6 +15,7 @@ public final class ClientHooks {
     public static void openLog(InteractionHand hand) { Minecraft.getInstance().setScreen(new PlannerScreen(hand, null)); }
     public static void stock(mx.linewright.net.ExistenciasPayload.Respuesta p) { Existencias.answer(p); }
     public static void factory(mx.linewright.net.FabricaPayload p) { Fabricas.answer(p); }
+    public static void read(mx.linewright.net.LecturaPayload.Respuesta p) { Leer.answer(p); }
     public static void alert(mx.linewright.net.AvisoPayload p) { Fabricas.alert(p); }
     /** Abre el plano de un objeto desde JEI o desde un inventario. Si hay un portaplanos en la barra, lo toma para poder guardar. */
     public static void openItem(Item item) {
