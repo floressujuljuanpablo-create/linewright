@@ -50,6 +50,7 @@ final class Guia {
         int n = d.parts().size(), stages = order.size() + (wet ? 1 : 0);
         int[] stage = new int[n], left = new int[stages], all = new int[stages];
         boolean[] miss = new boolean[n];
+        turning = sails(d);
         Map<BlockPos, Mal> bad = new LinkedHashMap<>();
         for (int i = 0; i < n; i++) {
             Traza.Pieza p = d.parts().get(i);
@@ -89,7 +90,24 @@ final class Guia {
     }
     private static boolean fluid(Traza.Pieza p) { return p.state().liquid(); }
     /** Ya esta puesta, mire a donde mire. El agua cuenta si es una fuente. */
-    static boolean here(Traza.Pieza p, BlockState now) { return p.is(now) && (!fluid(p) || now.getFluidState().isSource()); }
+    static boolean here(Traza.Pieza p, BlockState now) { return p.is(now) && (!fluid(p) || now.getFluidState().isSource()) || now.isAir() && turning.contains(p.pos()); }
+    /** Las velas de los molinos que ya giran: dejan de ser bloques, pero estan puestas. */
+    private static Set<BlockPos> turning = Set.of();
+    private static Set<BlockPos> sails(Traza.Dibujo d) {
+        List<BlockPos> mills = new ArrayList<>();
+        for (Traza.Pieza p : d.parts()) if (path(p.state()).equals("windmill_bearing")) mills.add(p.pos());
+        if (mills.isEmpty()) return Set.of();
+        var level = Minecraft.getInstance().level;
+        Set<BlockPos> on = new HashSet<>(), r = new HashSet<>();
+        for (BlockPos p : mills) {
+            BlockEntity be = level.isLoaded(p) ? level.getBlockEntity(p) : null;
+            try { if (be != null && be.saveWithoutMetadata(level.registryAccess()).getBoolean("Running")) on.add(p); } catch (RuntimeException e) { /* sin leerlo, cuenta como parado */ }
+        }
+        if (on.isEmpty()) return Set.of();
+        for (Traza.Pieza p : d.parts()) if (path(p.state()).equals("sail_frame")
+                && on.contains(Collections.min(mills, Comparator.comparingDouble(m -> m.above().distSqr(p.pos()))))) r.add(p.pos());
+        return r;
+    }
 
     private static String path(BlockState s) { return BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(); }
     private static String value(BlockState s, String prop) {

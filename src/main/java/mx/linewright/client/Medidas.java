@@ -155,7 +155,8 @@ class Medidas extends Cajon {
     /** El motor que trae la linea, y como se arranca. */
     static Component engine(Traza.Dibujo d) {
         if (d.engine() == Motor.Tipo.WHEELS) return d.wheels() > 0 ? t("ruedas", d.wheels()) : t("ruedas_no");
-        return d.wheels() <= 0 ? t("motor_linea_no") : t("motor_linea", t("motor_" + d.engine().key()), d.wheels()).append(" ").append(Component.translatable("linewright.motor.arranca_" + d.engine().key()));
+        return d.wheels() <= 0 ? t("motor_linea_no") : t("motor_linea", t("motor_" + d.engine().key()), d.wheels()).append(" ").append(Component.translatable("linewright.motor.arranca_" + d.engine().key()))
+                .append(Motor.coal(d.engine(), d.wheels()) > 0 ? Component.literal(" ").append(t("motor_gasta_linea", String.format(java.util.Locale.ROOT, "%,d", Motor.coal(d.engine(), d.wheels())))) : Component.empty());
     }
     /** Cuanto hace la version mini en el tiempo pedido. */
     static Component makes(PlanSpec p, Traza.Dibujo d) {

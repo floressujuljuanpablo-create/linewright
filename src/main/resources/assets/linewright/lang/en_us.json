@@ -604,5 +604,6 @@
   "linewright.msg.motor_dentro": "Engine marked: open the Plan Tube to expand it",
   "linewright.fabrica.motor": "Marked engine",
   "linewright.fabrica.fuerza": "%s of %s SU · %s rpm",
-  "linewright.gui.motor_ampliar_otro": "Expand one you marked"
+  "linewright.gui.motor_ampliar_otro": "Expand one you marked",
+  "linewright.gui.motor_gasta_linea": "It burns %s coal an hour."
 }

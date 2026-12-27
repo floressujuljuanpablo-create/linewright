@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.0
+
+- **Engines made to order.** Write the SU you need, pick the speed and what drives it (water wheels, windmill, steam or, with Create Aeronautics, portable engines) and get the engine as a ghost factory or a schematic, with its list of blocks.
+- **Compare types.** The four side by side: size, blocks, coal per hour and materials.
+- **They feed themselves.** Steam and portable engines come with the barrel and the arms that hand out the fuel, and steam with its water pump. The drawer says how much coal they burn in an hour.
+- **Pick the engine of a line.** The power source of a line can now be any of the four, already joined. Before, it was always water wheels.
+- **Expand an engine you have.** Mark it, write how much it must hold in total and get only what is missing.
+- **An engine room.** Engines can have a floor, walls and a roof, like the lines.
+- With the tube in your hand, the corner says how much stress a marked factory uses and how much it can hold.
+
 ## 1.8.0
 
 - **Build it layer by layer.** The ghost factory shows the layer you are on, from the ground up, and what it still needs. Turn it off to see the whole ghost, as before.

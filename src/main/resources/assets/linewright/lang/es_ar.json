@@ -604,5 +604,6 @@
   "linewright.msg.motor_dentro": "Motor marcado: abrí el portaplanos para ampliarlo",
   "linewright.fabrica.motor": "Motor marcado",
   "linewright.fabrica.fuerza": "%s de %s SU · %s rpm",
-  "linewright.gui.motor_ampliar_otro": "Ampliar uno que ya marqué"
+  "linewright.gui.motor_ampliar_otro": "Ampliar uno que ya marqué",
+  "linewright.gui.motor_gasta_linea": "Gasta %s de carbón por hora."
 }

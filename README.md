@@ -42,6 +42,25 @@ Turn on **Add what the machines need** and the list also asks for the materials 
 
 Click the SU figure to see what can move the line: how many water wheels, large water wheels, windmills with their sails, or steam engines with their boiler.
 
+### Build an engine
+
+![An engine made to order](docs/engine.png)
+
+Need more stress and not a line? Press **Build an engine**, write the SU it must hold and pick its speed and what drives it:
+
+- **Water wheels:** no fuel, just water.
+- **Windmill:** no fuel either, but it needs the most room.
+- **Steam:** the most SU in the least ground. A barrel holds the coal, and its own water wheels move the pump and the arm that feeds the burners.
+- **Portable engines:** small, and they burn any furnace fuel. Mechanical arms feed them from a barrel. You need Create Aeronautics for this one.
+
+It comes out like a line: as a ghost factory, as a schematic, saved in the tube or as a code, with its list of blocks and, if you want, a building of its own. The drawer says how much coal it burns in an hour, how long full barrels last and what to do to start it. If the shaft turns against yours, tick **Turn the other way**.
+
+![The four types side by side](docs/compare.png)
+
+**Compare types** shows the four side by side for the SU you asked: size, blocks, coal per hour and materials. Click one to use it.
+
+**Expand an engine you have.** Mark it with the tube (sneak and right-click a part that turns) and press **Expand its engine**. Write how much it must hold in total and Linewright builds only what is missing. Check that both turn the same way before you join them.
+
 ### See where each machine goes
 
 ![A ghost factory](docs/ghost.png)
@@ -132,7 +151,7 @@ Choose **Mini** in the space of the line when room matters more than speed. It i
 
 Two more choices in the space of a line with belts or Mini:
 
-- **Power source.** Click it to add large water wheels in front of the line, already geared to the speed you chose. Pour water in the marked spots, over the stone floor between the glass, and everything turns. If the line needs too many wheels, it says so and you connect your own source.
+- **Power source.** Click it to put an engine in front of the line, already joined and geared to the speed you chose. Each click changes the type: water wheels, windmill, steam or portable engines. The drawer says how to start it and how much coal it burns. If the line needs too much, it says so and you connect your own source.
 - **Keep in the barrel.** Write an amount, up to 1,536 of an item that stacks to 64. The line stops when the barrel of the result has it and starts again when a quarter is gone. It uses a clutch and a pair of redstone links; if you build two factories of the same item close together, change the frequency of one.
 
 ### Build it with the Schematicannon
@@ -178,6 +197,10 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 
 **Energía:** haz clic en los SU para ver cuántas ruedas hidráulicas, molinos o motores de vapor mueven la línea.
 
+**Hacer un motor:** si lo que te falta es estrés y no una línea, oprime **Hacer un motor**, escribe los SU que tiene que aguantar y elige la velocidad y el tipo: ruedas hidráulicas, molino, vapor o motores portátiles (estos piden Create Aeronautics). Sale como una línea: en fábrica fantasma, en esquema, guardado o en código, con sus materiales y hasta con edificio. Te dice cuánto carbón quema por hora, cuánto duran los barriles llenos y cómo arrancarlo. Si gira al revés que tu eje, prende **Que gire al otro lado**. **Comparar tipos** los pone lado a lado con su tamaño, sus bloques, su carbón y sus materiales.
+
+**Ampliar un motor:** marca el que ya tienes con el portaplanos, oprime **Ampliar su motor** y escribe cuánto debe aguantar en total. Linewright arma solo lo que falta. Antes de unirlos revisa que los dos giren al mismo lado.
+
 **Fábrica fantasma:** el botón del cubo muestra las máquinas en el mundo, transparentes, cada una en su lugar. Clic derecho para fijarlas. Cada una desaparece cuando pones el bloque correcto. El giro va por tu cuenta, y también las bandas y los tubos si no los prendes en el espacio de la línea.
 
 **Qué frena tu fábrica:** agáchate y haz clic derecho en cualquier pieza que gire con el portaplanos para marcar su fábrica (caben 8). Con el portaplanos en la mano verás en verde la máquina que trabaja, en amarillo la que espera, en rojo la parada y con contorno grueso naranja la más lenta. Mientras lo traigas contigo, te avisa en el chat cuando una máquina se para y por qué. Se puede apagar en la configuración del mod. No vigila ventiladores ni máquinas de otros mods.
@@ -196,7 +219,7 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 
 **Mini:** en el espacio de la línea, elige **Mini** cuando importa más el lugar que la velocidad. Es la misma línea automática con una sola máquina por paso, en pisos alrededor de una bóveda, y te dice cuánto hace así. Llena los barriles de materiales, casi todos en el piso de arriba; el resultado sale en un barril de la planta baja y un solo eje mueve todo. Si pones un alto máximo, usa menos pisos y más terreno. Pide embudos de latón e interruptores de umbral, que detienen cada material cuando ya hay bastante en la bóveda. Si un paso hace un líquido o pide más de dos renglones de ensambladores, usa un acomodo compacto con bandas. Unos brazos mecánicos reparten los ingredientes de las recetas con varios materiales, las mezclas grandes y el ensamblaje secuencial, así que un mecanismo de precisión sale sin nada a mano.
 
-**Una fábrica que trabaja sola:** en el espacio de una línea con bandas o Mini hay dos opciones más. **Fuente de giro** agrega ruedas hidráulicas grandes al frente, con los engranes para llegar a la velocidad que elegiste: echa agua en los lugares marcados y todo se mueve. **Mantener en el barril** para la línea cuando el barril del resultado junta la cantidad que escribas y la arranca otra vez cuando falta una cuarta parte. Usa un embrague y un par de enlaces de redstone; si pones cerca dos fábricas de lo mismo, cambia la frecuencia de una.
+**Una fábrica que trabaja sola:** en el espacio de una línea con bandas o Mini hay dos opciones más. **Fuente de giro** pone un motor al frente, ya unido y con los engranes para llegar a la velocidad que elegiste. Cada clic cambia el tipo: ruedas hidráulicas, molino, vapor o motores portátiles. Te dice cómo arrancarlo y cuánto carbón quema. **Mantener en el barril** para la línea cuando el barril del resultado junta la cantidad que escribas y la arranca otra vez cuando falta una cuarta parte. Usa un embrague y un par de enlaces de redstone; si pones cerca dos fábricas de lo mismo, cambia la frecuencia de una.
 
 **Construir con el esquematicañón:** el botón de la hoja, abajo del cubo, guarda la línea como esquema de Create. Cárgalo en una tabla de esquemas y el esquematicañón pone las máquinas, ya unidas con ejes. Conecta tu fuente de giro al eje suelto de cada grupo, si la línea no trae la suya. La lava, el agua y las flechas de los ensambladores van por tu cuenta, y también las bandas y los tubos si no los prendes.
 

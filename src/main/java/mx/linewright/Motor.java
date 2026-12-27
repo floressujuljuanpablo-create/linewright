@@ -153,18 +153,18 @@ public final class Motor {
             Set<Integer> cogs = new HashSet<>();
             for (int c = 0; c < cols && put < mills; c++, put++) {
                 int x = pitch * c;
-                large(b, x - 1, 1, z, "x");
+                large(b, x - 1, 0, z, "x");
                 cogs.add(x - 1);
-                large(b, x, 2, z, "y");
-                b.put(x, 3, z, "create:windmill_bearing", "facing", "up");
-                for (int[] s : plate) b.put(x + s[0], 4, z + s[1], "create:sail_frame", "facing", "up");
+                large(b, x, 1, z, "y");
+                b.put(x, 2, z, "create:windmill_bearing", "facing", "up");
+                for (int[] s : plate) b.put(x + s[0], 3, z + s[1], "create:sail_frame", "facing", "up");
             }
             int to = rows > 1 ? last : cogs.stream().mapToInt(q -> q).max().orElse(-1);
-            if (rows > 1) { large(b, last, 1, z, "x"); large(b, last + 1, 1, z + 1, "z"); }
-            for (int x = -1; x <= to; x++) if (!cogs.contains(x) && (rows == 1 || x != last)) shaft(b, x, 1, z, "x");
+            if (rows > 1) { large(b, last, 0, z, "x"); large(b, last + 1, 0, z + 1, "z"); }
+            for (int x = -1; x <= to; x++) if (!cogs.contains(x) && (rows == 1 || x != last)) shaft(b, x, 0, z, "x");
         }
-        if (rows > 1) for (int z = 2; z <= pitch * (rows - 1); z++) if (b.free(last + 1, 1, z)) shaft(b, last + 1, 1, z, "z");
-        gears(b, new BlockPos(-2, 1, 0), Direction.WEST, Direction.SOUTH);
+        if (rows > 1) for (int z = 2; z <= pitch * (rows - 1); z++) if (b.free(last + 1, 0, z)) shaft(b, last + 1, 0, z, "z");
+        gears(b, new BlockPos(-2, 0, 0), Direction.WEST, Direction.SOUTH);
     }
 
     // ---------- vapor ----------
@@ -291,7 +291,8 @@ public final class Motor {
     // ---------- combustible ----------
 
     /** Carbon que quema en una hora: cada quemador o motor portatil gasta uno cada 80 segundos. */
-    public int coal() { return type == Tipo.STEAM || type == Tipo.PORTABLE ? units() * 45 : 0; }
+    public int coal() { return coal(type, units()); }
+    public static int coal(Tipo t, int units) { return t == Tipo.STEAM || t == Tipo.PORTABLE ? units * 45 : 0; }
     /** Horas que aguanta con sus barriles llenos de carbon; 0 si no lleva. */
     public int hours(int barrels) { return coal() == 0 ? 0 : (int) Math.floor(barrels * 27.0 * 64 / coal()); }
 
