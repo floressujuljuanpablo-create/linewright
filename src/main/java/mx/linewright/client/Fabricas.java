@@ -59,7 +59,7 @@ final class Fabricas {
         var pl = Minecraft.getInstance().player;
         if (pl == null) return null;
         var st = pl.getMainHandItem().is(Linewright.ESTUCHE.get()) ? pl.getMainHandItem() : pl.getOffhandItem();
-        return st.is(Linewright.ESTUCHE.get()) ? st.get(Linewright.ESTUCHE_DATA.get()) : null;
+        return st.is(Linewright.ESTUCHE.get()) ? st.getOrDefault(Linewright.ESTUCHE_DATA.get(), EstucheData.EMPTY) : null;
     }
     private static List<Vista> now() {
         EstucheData d = tube();

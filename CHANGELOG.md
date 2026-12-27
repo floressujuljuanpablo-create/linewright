@@ -4,8 +4,9 @@
 
 - **Build it layer by layer.** The ghost factory shows the layer you are on, from the ground up, and what it still needs. Turn it off to see the whole ghost, as before.
 - **It marks mistakes.** Red outline for a block that is wrong or turned, yellow for one without its filter, its amount or its frequency. Look at it to read how to fix it. Before, a block facing the wrong way counted as placed.
-- **Read a factory.** Mark a factory you already have, let it run for a minute, and open it as a line with its recipes and the most it can make.
+- **Read a factory.** Mark a factory you already have, let it run until the result comes out, and open it as a line with its recipes and the most it can make.
 - **Floor, walls and roof.** Put the line in a building of stone, wood, brick, industrial iron or deepslate, in the ghost factory and in the schematic. Off by default.
+- Fixed: with a new tube, before saving any line in it, the corner said nothing about the ghost factory.
 - Works with 1.7.0 on the other side. The building is only saved, and factories are only read, when the server has 1.8.0.
 
 ## 1.7.0

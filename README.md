@@ -52,7 +52,7 @@ The cube button shows the machines of the line in the world, see-through, each o
 
 ![The layer guide](docs/guide.png)
 
-A ghost factory shows one layer at a time, from the ground up, and the corner says which blocks that layer still needs. Liquids come last. A red outline marks a block that is wrong or turned, a yellow one marks a block without its filter or its numbers; look at it to read how to fix it. The switch **Build it layer by layer**, in the space of the line, brings back the whole ghost at once.
+A ghost factory shows one layer at a time, from the ground up. With the tube in your hand, the corner says which blocks that layer still needs. Liquids come last. A red outline marks a block that is wrong or turned, a yellow one marks a block without its filter or its numbers; look at it to read how to fix it. The switch **Build it layer by layer**, in the space of the line, brings back the whole ghost at once.
 
 Some blocks of a layer have nothing under them yet, so bring something to stand on and to place them against.
 
@@ -70,7 +70,7 @@ It knows Create's presses, mixers, millstones, crushing wheels, saws, deployers,
 
 ![Reading a marked factory](docs/read.png)
 
-Mark a factory, let it run for a minute and press **Read a factory** on the drawing board. Linewright opens it as a line: what it makes, the recipe of each step and the most those machines can do in 10 minutes. Then you can change it, share it or build another one. It copies what the factory does, not where each block is.
+Mark a factory, let it run until the result comes out and press **Read a factory** on the drawing board. Linewright opens it as a line: what it makes, the recipe of each step and the most those machines can do in 10 minutes. Then you can change it, share it or build another one. It copies what the factory does, not where each block is.
 
 What arrives from outside is left as a material. If a machine has not worked yet, it names it, because its step may be missing. Fans are read by what they blow through. It cannot read machines from other mods or steps done by hand.
 
@@ -182,9 +182,9 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 
 **Qué frena tu fábrica:** agáchate y haz clic derecho en cualquier pieza que gire con el portaplanos para marcar su fábrica (caben 8). Con el portaplanos en la mano verás en verde la máquina que trabaja, en amarillo la que espera, en rojo la parada y con contorno grueso naranja la más lenta. Mientras lo traigas contigo, te avisa en el chat cuando una máquina se para y por qué. Se puede apagar en la configuración del mod. No vigila ventiladores ni máquinas de otros mods.
 
-**Construir por capas:** la fábrica fantasma enseña una capa a la vez, de abajo hacia arriba, y la esquina dice qué bloques faltan en ella. Los líquidos van al final. En rojo sale el bloque equivocado o mal girado, y en amarillo el que no tiene su filtro o sus números; míralo para saber qué hacer. Si prefieres verla completa, apaga **Construir por capas** en el espacio de la línea. Algunos bloques no tienen nada abajo todavía, así que lleva con qué apoyarlos.
+**Construir por capas:** la fábrica fantasma enseña una capa a la vez, de abajo hacia arriba. Con el portaplanos en la mano, la esquina dice qué bloques faltan en ella. Los líquidos van al final. En rojo sale el bloque equivocado o mal girado, y en amarillo el que no tiene su filtro o sus números; míralo para saber qué hacer. Si prefieres verla completa, apaga **Construir por capas** en el espacio de la línea. Algunos bloques no tienen nada abajo todavía, así que lleva con qué apoyarlos.
 
-**Leer una fábrica que ya tienes:** márcala, déjala trabajar un minuto y oprime **Leer una fábrica** en la mesa de dibujo. Se abre como línea: qué produce, con qué receta cada paso y lo más que alcanzan a hacer esas máquinas en 10 minutos. Después la puedes cambiar, compartir o volver a construir. Copia lo que hace la fábrica, no dónde está cada bloque. Lo que llega de fuera queda como material, y si una máquina no ha trabajado te dice cuál. No lee máquinas de otros mods ni pasos hechos a mano.
+**Leer una fábrica que ya tienes:** márcala, déjala trabajar hasta que salga el resultado y oprime **Leer una fábrica** en la mesa de dibujo. Se abre como línea: qué produce, con qué receta cada paso y lo más que alcanzan a hacer esas máquinas en 10 minutos. Después la puedes cambiar, compartir o volver a construir. Copia lo que hace la fábrica, no dónde está cada bloque. Lo que llega de fuera queda como material, y si una máquina no ha trabajado te dice cuál. No lee máquinas de otros mods ni pasos hechos a mano.
 
 **Piso, paredes y techo:** en el espacio de la línea, **Piso y paredes** la mete en un edificio de piedra, madera, ladrillo, industrial o pizarra profunda. Puede ser solo el piso, con paredes o también con techo. Lleva ventanas, luz y una puerta al frente, y deja un hueco donde entra un eje. Te dice cuántos bloques pide, y el tamaño máximo ya lo cuenta.
 
