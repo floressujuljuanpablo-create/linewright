@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0
+
+- **Mini lines.** A third choice in the space drawer builds the same automatic line with one machine for each step, stacked in floors around an item vault, and says how much it makes that way. The cogwheel line takes 9 × 7 blocks of ground instead of 22 × 32.
+- Set a largest height and the tower uses fewer floors. The map shows each floor.
+- Materials that go through the vault stop coming in when there is enough of them, so one that is left over does not fill it.
+- Lines with pipes made by a step, or with more than two rows of mechanical crafters in it, use a compact layout with belts instead of the tower.
+- Fixed: with belts on, 24 items (for example the Redstone Link) had a cogwheel that turned against a belt, and parts of the line broke when you powered it. If you built one with 1.5.0, save the schematic again.
+- Fixed: in very large lines with several fans, a glass block took the place of a shaft and some belts did not move.
+- Fixed: saws were counted as if they cut five items at once. Lines that cut a lot now ask for the saws they need. The times of presses and spouts are closer to the game too.
+- Fixed: a barrel could say "the result comes out here" when it held a material for a step done by hand.
+
 ## 1.5.0
 
 - **Belts and pipes.** A switch in the space drawer joins the machines of a line: belts, funnels, chutes, filters, pipes and pumps, in the ghost factory and in the schematic. Each material travels on its own belt, from the barrels in front to the barrel with the result, and a single shaft moves everything.

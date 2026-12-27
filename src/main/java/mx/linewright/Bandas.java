@@ -187,7 +187,9 @@ final class Bandas {
             if (Nucleo.knows(fresh.get())) best = Nucleo.best(fresh, e);
             if (best != null) return best.draw(cut, best.fits);
         }
-        for (int way = wet ? 0 : 1; way < 2 && best == null; way++) for (int edge : mini ? new int[]{EDGES[0]} : EDGES) {
+        for (int way = wet ? 0 : 1; way < 2 && best == null; way++) for (int edge : EDGES) {
+            // La mini se queda con el primer ancho que se pueda
+            if (mini && best != null) break;
             Bandas b = new Bandas(steps, way == 0, mini);
             b.share = share;
             b.nets(of, minutes);
@@ -382,7 +384,7 @@ final class Bandas {
             todo.addAll(apart);
             for (Net n : todo) {
                 for (n.k = -2; ; n.k--) if (n.k % REACH != 0 && (n.k + 1) % REACH != 0 && set.stream().noneMatch(q -> q.k == n.k ? q.z0 <= n.z1 + 2 && n.z0 <= q.z1 + 2
-                        : q.k == n.k + 1 ? n.outs.stream().anyMatch(o -> o >= q.z0 && o <= q.z1 + 1) : q.k == n.k - 1 && q.outs.stream().anyMatch(o -> o >= n.z0 && o <= n.z1 + 1))) break;
+                        : q.k == n.k + 1 ? drops(n, rows).stream().anyMatch(o -> o >= q.z0 && o <= q.z1 + 1) : q.k == n.k - 1 && drops(q, rows).stream().anyMatch(o -> o >= n.z0 && o <= n.z1 + 1))) break;
                 set.add(n);
             }
             cols.add(new int[]{set.stream().mapToInt(n -> n.k).min().orElse(-2), 0});
@@ -419,6 +421,12 @@ final class Bandas {
         draw(tubes);
     }
 
+    /** Donde algo ocupa el lado derecho de una troncal: el embudo por donde le llega material y la tolva que baja al desplegador. */
+    private static List<Integer> drops(Net n, List<Row> rows) {
+        List<Integer> l = new ArrayList<>(n.outs);
+        for (Row r : rows) if (r.s.kind == Kind.DEPLOYER && r.s.in.get(0) == n) l.add(r.lane(0));
+        return l;
+    }
     /** La banda que entra a un renglon, desde su troncal hasta b. */
     private void lane(Net n, int z, int b, TreeSet<Integer> spines) {
         while (spines.contains(b + 1)) b++;
@@ -515,7 +523,7 @@ final class Bandas {
                 put(x, 2, z - 1, c.state(), c.icon());
                 if (c.state().getBlock() instanceof LiquidBlock) {
                     put(x, 1, z - 1, "minecraft:glass");
-                    for (int d = -1; d <= 1; d += 2) if (free(x + d, 2, z - 1)) put(x + d, 2, z - 1, "minecraft:glass");
+                    for (int d = -1; d <= 1; d += 2) if (free(x + d, 2, z - 1) && !spines.contains(x + d)) put(x + d, 2, z - 1, "minecraft:glass");     // ahi va el eje, que tambien detiene la lava
                 }
             }
             case DEPLOYER -> {

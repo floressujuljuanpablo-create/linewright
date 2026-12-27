@@ -92,6 +92,18 @@ Choose **With belts** in the space of the line and the machines come already joi
 - Sequenced assembly, crafting recipes with more than one material or with gaps in their shape, and mixtures of more than two ingredients are not joined yet. Their ingredients wait in barrels, next to the machines, and there is another barrel to put back what they make.
 - Placing it by hand, look at each ghost to see its filter or what goes in its barrel. The Schematicannon sets the filters itself.
 
+### Mini lines
+
+Choose **Mini** in the space of the line when room matters more than speed. It is the same automatic line with a single machine for each step, stacked in floors around an item vault, and it tells you how much it makes in that time.
+
+![A mini line](docs/mini.png)
+
+- Fill the material barrels, most of them on the top floor. The first steps are at the top and the result comes out in a barrel on the ground floor. One shaft moves everything.
+- Set the largest height to get fewer floors on more ground.
+- It needs brass funnels and threshold switches. The switches stop each material when the vault has enough of it. Placing it by hand, look at each ghost to see its filter and its numbers; the Schematicannon sets them itself.
+- When a step makes a liquid, or needs more than two rows of mechanical crafters, it uses a compact layout with belts instead.
+- The steps that are not joined with belts are not joined here either: they get their machines on one side.
+
 ### Build it with the Schematicannon
 
 ![A line placed by the Schematicannon](docs/schematic.png)
@@ -144,6 +156,8 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 **Comparar recetas:** haz clic en una ficha con varias recetas y verás los materiales, las máquinas y los SU de toda la línea con cada una. En verde sale lo más bajo.
 
 **Toda la base:** con dos o más líneas en el portaplanos, suma los materiales, las máquinas y la energía de las que elijas. Lo que ya tienes se cuenta una sola vez.
+
+**Mini:** en el espacio de la línea, elige **Mini** cuando importa más el lugar que la velocidad. Es la misma línea automática con una sola máquina por paso, en pisos alrededor de una bóveda, y te dice cuánto hace así. Llena los barriles de materiales, casi todos en el piso de arriba; el resultado sale en un barril de la planta baja y un solo eje mueve todo. Si pones un alto máximo, usa menos pisos y más terreno. Pide embudos de latón e interruptores de umbral, que detienen cada material cuando ya hay bastante en la bóveda. Si un paso hace un líquido o pide más de dos renglones de ensambladores, usa un acomodo compacto con bandas.
 
 **Construir con el esquematicañón:** el botón de la hoja, abajo del cubo, guarda la línea como esquema de Create. Cárgalo en una tabla de esquemas y el esquematicañón pone las máquinas, ya unidas con ejes. Conecta tu fuente de giro al eje suelto de cada grupo. La lava, el agua y las flechas de los ensambladores van por tu cuenta, y también las bandas y los tubos si no los prendes.
 
