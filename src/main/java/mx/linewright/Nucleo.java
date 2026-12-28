@@ -789,7 +789,9 @@ final class Nucleo {
         for (int y = high; y >= high - 1; y--) b.put(1, y, 0, "create:chute", "facing", "down", "shape", "normal");
         piece(4, high - 1, -2, "create:shaft", "y");
         piece(4, high, -2, "create:gearbox", "z");
-        for (int x = 2; x <= 3; x++) piece(x, high, -2, "create:shaft", "x");
+        piece(2, high, -2, "create:shaft", "x");
+        // Cada piso invierte el giro que sube: con un numero non de cajas de mas, otra lo endereza
+        piece(3, high, -2, top % 2 == 0 ? "create:shaft" : "create:gearbox", top % 2 == 0 ? "x" : "z");
     }
     private void piece(int x, int y, int z, String id, String axis) { b.put(x, y, z, id, "axis", axis); }
     /** Una banda desde head hacia way. pulley = la x o la z donde ademas recibe giro. */

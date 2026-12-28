@@ -82,6 +82,8 @@ public final class Bandas {
     int copies(Step s) { return farms.isEmpty() || s.kind != Kind.FAN ? 1 : copies(s.rate); }
     static int copies(double rate) { return (int) Math.max(1, Math.min(FANS, Math.ceil(rate / FAN - 1e-6))); }
     static final int FANS = 3;
+    /** Lo que tarda un brazo en llevar una cosa y volver, en ticks: ida, vuelta y lo que se detiene a buscar. */
+    private static double trip(int rpm) { return 2 * Math.ceil(1024.0 / Math.clamp(rpm, 1, 256)) + 8; }
     /** Donde va el letrero de cada paso. */
     final Map<Integer, BlockPos> marks = new HashMap<>();
     List<Integer> floors = List.of(0);
@@ -239,6 +241,12 @@ public final class Bandas {
             for (Solver.Node n : farms) share = Math.min(share, 1 / Math.max(1, n.load));
         }
         if (mini) {
+            // Pegado al almacen se sabe que pasos reparte un brazo, que lleva las cosas de una en una
+            Bandas t = new Bandas(steps, wet, true);
+            t.hub = true;
+            t.farms = farms;
+            t.nets(of, minutes);
+            for (Step s : steps) if (s.mixed) share = Math.min(share, minutes * 1200.0 / Math.max(1, (double) s.node.crafts * s.in.size() * trip(spec.rpm())));
             final double part = share;
             final List<Step> all = steps;
             java.util.function.Supplier<Bandas> fresh = () -> { Bandas b = new Bandas(all, wet, true); b.hub = true; b.share = part; b.farms = farms; b.nets(of, minutes); return b; };

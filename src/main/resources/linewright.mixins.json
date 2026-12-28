@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "mx.linewright.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["EnsambladorEntrada", "EnsambladorMixin"],
+  "mixins": ["EnsambladorEntrada", "EnsambladorMixin", "VaporMixin"],
   "injectors": { "defaultRequire": 1 }
 }
