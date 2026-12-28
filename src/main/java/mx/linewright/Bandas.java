@@ -328,6 +328,9 @@ public final class Bandas {
                 if (c.thing.isFluid()) { if (!s.fluids.contains(c.thing)) s.fluids.add(c.thing); }
                 else need.merge(c.thing, i < s.node.amounts.size() ? (double) s.node.amounts.get(i) : c.count, Double::sum);
             }
+            // Lo que el desplegador trae en la mano sin gastarlo tambien le llega: con uno basta
+            if (s.all.size() == 1 && s.all.get(0).machine().equals("create:deployer") && need.size() == 1)
+                for (Solver.Node c : s.node.children) if (c.keep && !c.thing.isFluid() && !need.containsKey(c.thing)) { need.put(c.thing, 1.0); break; }
             need.forEach((t, n) -> {
                 Step from = steps.stream().filter(q -> q.index < s.index && q.node.thing.equals(t)).findFirst().orElse(null);
                 Net net = nets.computeIfAbsent(t, k -> new Net(k, from == null ? -1 : from.index));
@@ -367,8 +370,8 @@ public final class Bandas {
         // El liquido entra por el lado que deja libre el segundo material
         boolean one = solid == 1 && wet == 0, basin = solid + wet > 0 && solid + wet <= 2 && wet <= 1;
         Kind k = switch (s.machine) {
-            case "create:mechanical_press" -> s.stage.equals("create:pressing") ? one ? Kind.DEPOT : null : basin || (s.mixed = many(s)) ? Kind.BASIN : null;
-            case "create:mechanical_mixer" -> basin || (s.mixed = many(s)) ? Kind.BASIN : null;
+            case "create:mechanical_press" -> s.stage.equals("create:pressing") ? one ? Kind.DEPOT : null : (s.mixed = many(s)) || basin ? Kind.BASIN : null;
+            case "create:mechanical_mixer" -> (s.mixed = many(s)) || basin ? Kind.BASIN : null;
             case "create:mechanical_saw" -> one ? Kind.SAW : null;
             case "create:millstone", Addon.MILL -> one ? Kind.MILL : null;
             case Addon.SLICER -> one ? Kind.DEPOT : null;
@@ -399,8 +402,11 @@ public final class Bandas {
     /** La pieza con que empieza una secuencia: la que no agrega ningun paso. */
     static Thing first(Step s) { return s.in.stream().map(n -> n.thing).filter(t -> s.node.passes.stream().noneMatch(p -> t.equals(p.with()))).findFirst().orElse(null); }
 
-    /** Mezclas de tres cosas o mas. */
-    private boolean many(Step s) { return hub && s.fluids.size() < 2 && s.in.size() + s.fluids.size() > 2 && s.in.size() > 1 && s.in.size() <= 8 && !s.node.thing.isFluid(); }
+    /** Lleva algo que tambien usa otro paso. La tolva de una cuenca junta cinco pilas antes de llenarse, y mientras a los demas no les llega nada; un brazo solo toma lo de una tanda. */
+    private boolean shared(Step s) { return s.in.stream().anyMatch(n -> steps.stream().anyMatch(q -> q != s && q.node.children.stream().anyMatch(c -> !c.keep && c.thing.equals(n.thing)))); }
+
+    /** Mezclas de tres cosas o mas, o con algo compartido. */
+    private boolean many(Step s) { return hub && s.fluids.size() < 2 && (s.in.size() + s.fluids.size() > 2 || shared(s)) && s.in.size() > 1 && s.in.size() <= 8 && !s.node.thing.isFluid(); }
 
     /** Cada casilla con lo suyo, hasta de tres por tres. */
     private static boolean mixed(Step s) {

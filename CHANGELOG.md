@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.0.0
+
+- **Plug and play factories.** A new line starts connected and compact (the old Mini). Every material goes in a row of barrels at the front and belts carry it inside; the result comes out in its own barrel. With normal belts, the line changes to compact by itself when that leaves fewer steps by hand.
+- **Signs on the barrels.** The schematic says on each barrel what to put in, where the result comes out and where to pour water or lava, in your language.
+- **Far fewer steps by hand.** Compact lines now hold twice the materials between floors, mix up to eight ingredients, also with a liquid, and craft with up to nine different ones. What only another kind of machine can make (AE2's inscriber, a cooking pot, a smithing table) is asked for ready-made with the other materials, and its card says where to make it. So are the liquids another step would make: pour them in, like water. Click the card and pick the recipe if you want its steps drawn.
+- **More machines from Create addons:** the fans of the dye, freezing and sanding addons, the slicer of Slice & Dice, the rolling mill of Crafts & Additions and assemblies such as the portable engine of Create Aeronautics.
+- **Factories that make their own raw materials.** A cobblestone generator, iron from washed gravel and a tree farm that cuts and replants itself, joined to the line, so you gather less. One button turns them on.
+- **Several products in one factory,** up to 8. Shared parts are made once, with one storage and one engine, and each product has its own barrel. **Whole base** can also turn your saved lines into one factory.
+- **Build as a team.** Share your ghost factory on the server: each layer is split among those who join, and you see in each one's color what the others are building.
+- **Control Board.** A new wall screen that shows live what each marked factory makes, how many machines work and which one stopped. Boards side by side join into a larger screen.
+- **The ghost fits itself.** It shows in red the blocks in the way and how many have no ground under them. Sneak and right-click, and it arranges itself in the free space there is.
+- **The ghost factory is the same as the schematic.** Saving the schematic removes an old ghost of that item with another layout.
+- A deployer that keeps its tool, such as a honeycomb block, also gets it from the front barrels.
+- **Its own creative tab.**
+- The box in the corner is sharp at any interface scale.
+- Water wheels leave room to pour their water without breaking blocks.
+- Fixed: steam engines pasted from a schematic did not join their shaft and never started.
+- Fixed: one-block-wide crafters at the end of a line had their barrel in the way of a cogwheel, so the whole line lost its compact layout.
+- Fixed: a deployer next to a crafter could turn a cogwheel the wrong way and stop the line.
+- Fixed: lines with many arm trips promised more than they could make.
+
 ## 1.9.0
 
 - **Engines made to order.** Write the SU you need, pick the speed and what drives it (water wheels, windmill, steam or, with Create Aeronautics, portable engines) and get the engine as a ghost factory or a schematic, with its list of blocks.

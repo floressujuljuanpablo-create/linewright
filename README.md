@@ -65,7 +65,9 @@ It comes out like a line: as a ghost factory, as a schematic, saved in the tube 
 
 ![A ghost factory](docs/ghost.png)
 
-The cube button shows the machines of the line in the world, see-through, each one in its place. Right-click to fix them there. Each ghost goes away when you place the right block, and it is still there the next time you join. It places the machines; the power source is up to you, and so are belts and pipes unless you turn them on in the space of the line.
+The cube button shows the machines of the line in the world, see-through, each one in its place. Right-click to fix them there. Each ghost goes away when you place the right block, and it is still there the next time you join. It is the same factory as the schematic, block by block.
+
+Before you fix it, the corner says how many blocks are in the way, in red, and how many have no ground under them. Sneak and right-click, and the ghost arranges itself in the free space there is.
 
 ### Build it layer by layer
 
@@ -74,6 +76,10 @@ The cube button shows the machines of the line in the world, see-through, each o
 A ghost factory shows one layer at a time, from the ground up. With the tube in your hand, the corner says which blocks that layer still needs. Liquids come last. A red outline marks a block that is wrong or turned, a yellow one marks a block without its filter or its numbers; look at it to read how to fix it. The switch **Build it layer by layer**, in the space of the line, brings back the whole ghost at once.
 
 Some blocks of a layer have nothing under them yet, so bring something to stand on and to place them against.
+
+### Build it with friends
+
+Place the ghost factory, press **Build as a team** on the drawing board and share it. Everyone who joins sees the same ghost, each layer is split among them, and what is not yours takes the color of the player who builds it.
 
 ### Find what slows a factory down
 
@@ -84,6 +90,10 @@ Sneak and right-click any spinning part of a factory with the tube to mark it (u
 While you carry the tube, Linewright also tells you in chat when a machine stops and why, for example "Mechanical Press 3 stopped: no Iron Ingot arrives". It gives one message per stop, and only for the factories you marked. You can turn it off in the mod settings.
 
 It knows Create's presses, mixers, millstones, crushing wheels, saws, deployers, spouts and mechanical crafters. It does not watch fans or machines from other mods.
+
+### Control Board
+
+Craft a **Control Board** (andesite alloy in the corners, glass panes on the sides, redstone in the center), put it on a wall and right-click it with a tube that has marked factories. It shows live what each factory makes per minute, how many machines work and which one stopped. Boards side by side join into a larger screen.
 
 ### Read a factory you already have
 
@@ -107,7 +117,15 @@ Click a card with several recipes and press **Compare recipes**: you see the mat
 
 ![Several lines together](docs/base.png)
 
-With two or more lines in the tube, **Whole base** adds them up: materials, machines and power. Pick which lines count. What you already have is counted only once.
+With two or more lines in the tube, **Whole base** adds them up: materials, machines and power. Pick which lines count. What you already have is counted only once. **Build them together** turns them into a single factory.
+
+### Several products in one factory
+
+A line can make up to 8 products. Parts they have in common are made once, everything shares one storage and one engine, and each product comes out in its own barrel.
+
+### Make the raw materials too
+
+**Make raw materials** adds a cobblestone generator, iron from washed gravel and a tree farm that cuts and replants itself, so there is less to gather by hand.
 
 ### Fit it in your base
 
@@ -121,35 +139,39 @@ The last button on the left opens the space of the line. Write the most it can t
 
 In the space of the line, **Floor and walls** puts the line in a building of stone, wood, brick, industrial iron or deepslate. Choose the floor only, the floor with walls, or a roof too. The walls have windows and a door in front, there is light in the floor and the roof, and a gap where a shaft has to come in. The drawer says how many blocks it takes. The line sits one block higher, on its floor, and the largest size counts the building.
 
-### Belts and pipes
+### Plug and play
 
-Choose **With belts** in the space of the line and the machines come already joined, both in the ghost factory and in the schematic. Each material has its own belt, so one that is left over never blocks another. Fill the barrels in front, light the blaze burners, turn the shaft in front, and the result comes out in the barrel at the back. It takes a while to start: the belts fill up first.
+A new line starts already joined and compact (**Mini**, in the space of the line): one machine for each step, stacked in floors around an item vault. There is little to do by hand:
+
+1. Fill the barrels in the row at the front. Each one has a sign with what goes in it, and belts carry it inside.
+2. Pour water or lava where the signs say.
+3. Turn the shaft, or choose a power source and let the factory turn itself.
+4. Take the result from its barrel. That one has a sign too.
+
+![A compact line](docs/mini.png)
+
+- Mechanical arms hand out the ingredients of crafting recipes, big mixtures and sequenced assembly, so a precision mechanism comes out with nothing by hand.
+- What only another kind of machine can make, such as AE2's inscriber or a cooking pot, is asked for ready-made in the front barrels with the other materials, and so are the liquids another step would make. Click its card and pick the recipe if you want its steps drawn.
+- A few steps are still by hand, such as smithing or mechanical crafting larger than 3 × 3 when they make the item you asked for. Their machines go on one side with barrels, and the drawer tells you.
+- It needs brass funnels and threshold switches. The switches stop each material when the vault has enough of it. Placing it by hand, look at each ghost to see its filter and its numbers; the Schematicannon sets them itself.
+- Set the largest height to get fewer floors on more ground.
+
+### With belts
+
+Choose **With belts** in the space of the line when speed matters more than room: it uses all the machines the line needs, and each material has its own belt, so one that is left over never blocks another.
 
 ![A line with its belts](docs/belts.png)
 
-- It needs a lot more ground than the machines alone. The map shows it before you build, and the size you set still counts.
+- It needs a lot more ground. The map shows it before you build, and the size you set still counts. It takes a while to start: the belts fill up first.
 - What a step makes besides its product goes to a barrel of its own. Empty it now and then: if it fills up, that step stops.
 - A liquid you bring goes in the tank at the end of its pipe. A liquid made by a step goes by pipe to the next one when it is close enough.
-- Sequenced assembly, crafting recipes with more than one material or with gaps in their shape, and mixtures of more than two ingredients are not joined here; Mini does join them, and the drawer tells you when it leaves nothing by hand. Their ingredients wait in barrels, next to the machines, and there is another barrel to put back what they make.
-- Placing it by hand, look at each ghost to see its filter or what goes in its barrel. The Schematicannon sets the filters itself.
-
-### Mini lines
-
-Choose **Mini** in the space of the line when room matters more than speed. It is the same automatic line with a single machine for each step, stacked in floors around an item vault, and it tells you how much it makes in that time.
-
-![A mini line](docs/mini.png)
-
-- Fill the material barrels, most of them on the top floor. The first steps are at the top and the result comes out in a barrel on the ground floor. One shaft moves everything.
-- Set the largest height to get fewer floors on more ground.
-- It needs brass funnels and threshold switches. The switches stop each material when the vault has enough of it. Placing it by hand, look at each ghost to see its filter and its numbers; the Schematicannon sets them itself.
-- When a step makes a liquid, or needs more than two rows of mechanical crafters, it uses a compact layout with belts instead.
-- Mechanical arms hand out the ingredients of crafting recipes with several materials, big mixtures and sequenced assembly, so a precision mechanism comes out with nothing by hand. The few steps that are left, such as smithing or mechanical crafting larger than 3 × 3, get their machines on one side.
+- If long belts would leave steps by hand that the compact layout can join, the line changes to compact by itself and tells you.
 
 ### A factory that runs by itself
 
-![A mini line with its water wheels](docs/wheels.png)
+![A compact line with its water wheels](docs/wheels.png)
 
-Two more choices in the space of a line with belts or Mini:
+Two more choices in the space of the line:
 
 - **Power source.** Click it to put an engine in front of the line, already joined and geared to the speed you chose. Each click changes the type: water wheels, windmill, steam or portable engines. The drawer says how to start it and how much coal it burns. If the line needs too much, it says so and you connect your own source.
 - **Keep in the barrel.** Write an amount, up to 1,536 of an item that stacks to 64. The line stops when the barrel of the result has it and starts again when a quarter is gone. It uses a clutch and a pair of redstone links; if you build two factories of the same item close together, change the frequency of one.
@@ -158,7 +180,7 @@ Two more choices in the space of a line with belts or Mini:
 
 ![A line placed by the Schematicannon](docs/schematic.png)
 
-The sheet button under the cube saves the line as a Create schematic. Load it at a Schematic Table and let the Schematicannon place the machines, already joined by shafts: connect your power source to the loose shaft of each group (the purple motors in the picture), unless the line brings its own. Lava, water and the arrows of the mechanical crafters are up to you, and so are belts and pipes unless the line has them on.
+The sheet button under the cube saves the line as a Create schematic. Load it at a Schematic Table and let the Schematicannon place the machines, already joined by shafts: connect your power source to the loose shaft of each group (the purple motors in the picture), unless the line brings its own. Lava, water and the arrows of the mechanical crafters are up to you.
 
 ### Open a line from JEI
 
@@ -201,7 +223,11 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 
 **Ampliar un motor:** marca el que ya tienes con el portaplanos, oprime **Ampliar su motor** y escribe cuánto debe aguantar en total. Linewright arma solo lo que falta. Antes de unirlos revisa que los dos giren al mismo lado.
 
-**Fábrica fantasma:** el botón del cubo muestra las máquinas en el mundo, transparentes, cada una en su lugar. Clic derecho para fijarlas. Cada una desaparece cuando pones el bloque correcto. El giro va por tu cuenta, y también las bandas y los tubos si no los prendes en el espacio de la línea.
+**Fábrica fantasma:** el botón del cubo muestra las máquinas en el mundo, transparentes, cada una en su lugar. Clic derecho para fijarlas. Cada una desaparece cuando pones el bloque correcto. Es la misma fábrica que la del esquema, bloque por bloque. Antes de fijarla, la esquina dice cuántos bloques estorban, en rojo, y cuántos no tienen piso abajo. Agáchate y haz clic derecho, y se acomoda sola en el espacio libre que hay.
+
+**Construir en equipo:** pon la fábrica fantasma, oprime **Construir en equipo** en la mesa de dibujo y compártela. Todos los que se unan ven la misma, cada capa se reparte y lo que no te toca se ve del color de quien lo construye.
+
+**Tablero de control:** se fabrica con aleación de andesita en las esquinas, paneles de cristal a los lados y redstone en el centro. Ponlo en una pared y hazle clic derecho con un portaplanos que tenga fábricas marcadas. Enseña en vivo lo que hace cada una por minuto, cuántas máquinas trabajan y cuál se paró. Varios juntos forman una pantalla más grande.
 
 **Qué frena tu fábrica:** agáchate y haz clic derecho en cualquier pieza que gire con el portaplanos para marcar su fábrica (caben 8). Con el portaplanos en la mano verás en verde la máquina que trabaja, en amarillo la que espera, en rojo la parada y con contorno grueso naranja la más lenta. Mientras lo traigas contigo, te avisa en el chat cuando una máquina se para y por qué. Se puede apagar en la configuración del mod. No vigila ventiladores ni máquinas de otros mods.
 
@@ -215,17 +241,21 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 
 **Comparar recetas:** haz clic en una ficha con varias recetas y verás los materiales, las máquinas y los SU de toda la línea con cada una. En verde sale lo más bajo.
 
-**Toda la base:** con dos o más líneas en el portaplanos, suma los materiales, las máquinas y la energía de las que elijas. Lo que ya tienes se cuenta una sola vez.
+**Toda la base:** con dos o más líneas en el portaplanos, suma los materiales, las máquinas y la energía de las que elijas. Lo que ya tienes se cuenta una sola vez. **Armarlas juntas** las convierte en una sola fábrica.
 
-**Mini:** en el espacio de la línea, elige **Mini** cuando importa más el lugar que la velocidad. Es la misma línea automática con una sola máquina por paso, en pisos alrededor de una bóveda, y te dice cuánto hace así. Llena los barriles de materiales, casi todos en el piso de arriba; el resultado sale en un barril de la planta baja y un solo eje mueve todo. Si pones un alto máximo, usa menos pisos y más terreno. Pide embudos de latón e interruptores de umbral, que detienen cada material cuando ya hay bastante en la bóveda. Si un paso hace un líquido o pide más de dos renglones de ensambladores, usa un acomodo compacto con bandas. Unos brazos mecánicos reparten los ingredientes de las recetas con varios materiales, las mezclas grandes y el ensamblaje secuencial, así que un mecanismo de precisión sale sin nada a mano.
+**Varios productos en la misma fábrica:** una línea puede hacer hasta 8. Las piezas en común se hacen una sola vez, con un solo almacén y un solo motor, y cada producto sale en su barril.
 
-**Una fábrica que trabaja sola:** en el espacio de una línea con bandas o Mini hay dos opciones más. **Fuente de giro** pone un motor al frente, ya unido y con los engranes para llegar a la velocidad que elegiste. Cada clic cambia el tipo: ruedas hidráulicas, molino, vapor o motores portátiles. Te dice cómo arrancarlo y cuánto carbón quema. **Mantener en el barril** para la línea cuando el barril del resultado junta la cantidad que escribas y la arranca otra vez cuando falta una cuarta parte. Usa un embrague y un par de enlaces de redstone; si pones cerca dos fábricas de lo mismo, cambia la frecuencia de una.
+**Hacer materia prima:** agrega un generador de piedra, hierro de grava lavada y una granja de árboles que tala y replanta sola, para juntar menos cosas a mano.
 
-**Construir con el esquematicañón:** el botón de la hoja, abajo del cubo, guarda la línea como esquema de Create. Cárgalo en una tabla de esquemas y el esquematicañón pone las máquinas, ya unidas con ejes. Conecta tu fuente de giro al eje suelto de cada grupo, si la línea no trae la suya. La lava, el agua y las flechas de los ensambladores van por tu cuenta, y también las bandas y los tubos si no los prendes.
+**Conectar y listo:** una línea nueva ya empieza unida y compacta (**Mini**, en el espacio de la línea), con una sola máquina por paso, en pisos alrededor de una bóveda. Llena los barriles de la fila del frente: cada uno tiene un cartel con lo que lleva y unas bandas lo meten. Echa agua o lava donde dicen los carteles, gira el eje o elige una fuente de giro, y saca el resultado de su barril. Unos brazos mecánicos reparten los ingredientes, así que un mecanismo de precisión sale sin nada a mano. Lo que solo hace otro tipo de máquina, como el inscriptor de AE2 o la olla, y los líquidos que haría otro paso, se piden ya hechos; haz clic en su ficha y elige la receta si quieres ver sus pasos. Quedan a mano unos pocos pasos, como la mesa de herrería o los ensambles de más de 3 × 3 cuando hacen el objeto que pediste: van a un lado con sus barriles y la pantalla te avisa. Pide embudos de latón e interruptores de umbral, que detienen cada material cuando ya hay bastante en la bóveda. Si pones un alto máximo, usa menos pisos y más terreno.
+
+**Una fábrica que trabaja sola:** en el espacio de la línea hay dos opciones más. **Fuente de giro** pone un motor al frente, ya unido y con los engranes para llegar a la velocidad que elegiste. Cada clic cambia el tipo: ruedas hidráulicas, molino, vapor o motores portátiles. Te dice cómo arrancarlo y cuánto carbón quema. **Mantener en el barril** para la línea cuando el barril del resultado junta la cantidad que escribas y la arranca otra vez cuando falta una cuarta parte. Usa un embrague y un par de enlaces de redstone; si pones cerca dos fábricas de lo mismo, cambia la frecuencia de una.
+
+**Construir con el esquematicañón:** el botón de la hoja, abajo del cubo, guarda la línea como esquema de Create. Cárgalo en una tabla de esquemas y el esquematicañón pone las máquinas, ya unidas con ejes. Conecta tu fuente de giro al eje suelto de cada grupo, si la línea no trae la suya. La lava, el agua y las flechas de los ensambladores van por tu cuenta.
 
 **Que quepa en tu base:** el último botón de la izquierda abre el espacio de la línea. Escribe lo más que puede ocupar, en bloques: ancho, largo y alto. Lo que dejes vacío no tiene límite. Las máquinas quedan lo más juntas que se pueda, con lugar para pasar, y si hace falta en un segundo piso; el mapa enseña dónde va cada paso. Si no caben, te dice cuánto lugar necesitan. Cuenta máquinas y ejes, y también las bandas, los tubos y la fuente de giro que prendas: deja lugar aparte para lo que pongas tú. Guarda la línea para conservar el tamaño.
 
-**Bandas y tubos:** elige **Con bandas** en el espacio de la línea y las máquinas salen ya unidas, en la fábrica fantasma y en el esquema. Cada material va en su propia banda. Llena los barriles del frente, prende los quemadores, gira el eje del frente y el resultado sale en el barril del fondo. Tarda en arrancar porque primero se llenan las bandas, y ocupa bastante más que las máquinas solas. Vacía de vez en cuando los barriles de lo que sale de más: si se llenan, ese paso se detiene. El ensamblaje secuencial, las recetas de mesa de crafteo con varios materiales o con huecos y las mezclas de más de dos ingredientes se conectan a mano aquí, con sus barriles al lado. En Mini sí salen unidas, y la pantalla te avisa cuando así no queda nada a mano.
+**Con bandas:** elígelo en el espacio de la línea cuando importa más la velocidad que el lugar. Usa todas las máquinas que hacen falta y cada material va en su propia banda. Ocupa bastante más y tarda en arrancar porque primero se llenan las bandas. Vacía de vez en cuando los barriles de lo que sale de más: si se llenan, ese paso se detiene. Si con bandas largas quedaran pasos a mano que en compacto sí se unen, la línea se cambia sola a compacta y te avisa.
 
 **Recetas que no entiende:** si otro mod trae una receta que Linewright no sabe leer, la mesa te avisa abajo y el panel de ese objeto te dice que falta una forma de hacerlo.
 
