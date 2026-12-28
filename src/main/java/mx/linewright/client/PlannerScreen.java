@@ -196,7 +196,7 @@ public class PlannerScreen extends Screen {
     Espacio space() { return space; }
     void space(Espacio e) { space = e; }
     /** Con bandas entre las maquinas, o solo las maquinas. */
-    private boolean belts, mini;
+    private boolean belts = true, mini = true;
     /** Con sus ruedas hidraulicas, y cuantas piezas mantener (0 = no parar). */
     boolean source;
     int keep;
@@ -264,7 +264,8 @@ public class PlannerScreen extends Screen {
         return null;
     }
 
-    private void fresh() { index = -1; target = null; name = ""; qty = 64; minutes = 10; rpm = 128; manual = false; space = Espacio.FREE; belts = mini = source = false; keep = 0; style = ""; choices.clear(); detail = null; fill(); setFocused(search); }
+    /** Un plano nuevo empieza conectado y compacto: lista para pegarse y usarse. */
+    private void fresh() { index = -1; target = null; name = ""; qty = 64; minutes = 10; rpm = 128; manual = source = false; space = Espacio.FREE; belts = mini = true; keep = 0; style = ""; choices.clear(); detail = null; fill(); setFocused(search); }
     private void open(int i) { index = i; load(data().plans().get(i)); fill(); }
     private void fill() {
         search.setValue(target == null ? "" : new ItemStack(target).getHoverName().getString());
@@ -274,7 +275,7 @@ public class PlannerScreen extends Screen {
         recompute();
         fitted = false;
     }
-    private void pick(Item it) { target = it; built = null; choices.clear(); detail = null; fill(); setFocused(null); }
+    private void pick(Item it) { if (target != null && Motor.de(spec()) != null) belts = mini = true; target = it; built = null; choices.clear(); detail = null; fill(); setFocused(null); }
 
     void save() {
         if (target == null) { say("elige"); return; }
