@@ -147,7 +147,7 @@ final class Nucleo {
         Bandas.Step s = u.s;
         int f = u.side;
         set(f, 1, 2, z, "create:basin", "facing", ahead(u.way).getName());
-        nbt(f, 1, 2, z, Bandas.only("create:basin", s.node.thing));
+        nbt(f, 1, 2, z, Bandas.only("create:basin", s.node.lead()));
         set(f, 1, 4, z, s.machine, "facing", "east");
         if (!s.node.heat.isEmpty() && !s.node.heat.equals("none")) set(f, 1, 1, z, "create:blaze_burner");
         if (use != null) { chute(f, 1, 1, z1); barrel(f, 1, 0, z1, List.of(s.node.thing), use); }

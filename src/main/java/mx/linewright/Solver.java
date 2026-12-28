@@ -124,8 +124,13 @@ public class Solver {
         /** Lo que sale de mas, por operacion. */
         private Map<Thing, Double> others = Map.of();
         public boolean extra() { return !others.isEmpty(); }
-        /** Las cosas que salen de mas. */
-        public Set<Thing> leftovers() { return others.keySet(); }
+        /** Las cosas que salen de mas; un liquido no cae en un barril. */
+        public List<Thing> leftovers() { return others.keySet().stream().filter(t -> !t.isFluid()).toList(); }
+        /** Ademas del objeto sale un liquido, que se queda en la cuenca hasta taparla. */
+        boolean spills() { return !thing.isFluid() && others.keySet().stream().anyMatch(Thing::isFluid); }
+        /** Lo primero que da la receta, que es en lo que se fija el filtro de una cuenca. */
+        Thing lead;
+        Thing lead() { return lead == null ? thing : lead; }
         public List<Opcion> options = List.of();
         /** Id de la receta elegida. */
         public String recipe = "";
@@ -279,6 +284,8 @@ public class Solver {
         }
     }
     private static boolean raw(Rec r) { return r.id().startsWith("linewright:materia/"); }
+    /** Lo primero que da cada receta con varias salidas. */
+    private final Map<String, Thing> leads = new HashMap<>();
     private void late(Rec r) {
         List<Rec> l = byOutput.computeIfAbsent(r.out(), k -> new ArrayList<>());
         if (l.stream().noneMatch(q -> q.id().equals(r.id()))) l.add(r);
@@ -422,6 +429,7 @@ public class Solver {
             boolean any = false;
             Map<Thing, Double> all = new LinkedHashMap<>();
             for (JsonElement e : arr) if (e instanceof JsonObject o && resultThing(o) != null) all.merge(resultThing(o), (resultThing(o).isFluid() ? o.get("amount").getAsInt() : resultCount(o)) * Math.min(1, o.has("chance") ? o.get("chance").getAsDouble() : 1), Double::sum);
+            all.keySet().stream().filter(t -> !t.isFluid()).findFirst().ifPresent(t -> leads.put(id, t));
             for (JsonElement e : arr) {
                 if (!(e instanceof JsonObject o)) continue;
                 Thing t = resultThing(o);
@@ -752,7 +760,7 @@ public class Solver {
         Rec r = alts.get(idx);
         n.recipe = r.id(); n.type = r.type(); n.altIndex = idx; n.altCount = alts.size();
         n.stages = r.stages(); n.loops = r.loops(); n.chance = r.chance(); n.heat = r.heat();
-        n.yield = r.yield(); n.duration = r.duration(); n.slots = r.slots(); n.others = r.others();
+        n.yield = r.yield(); n.duration = r.duration(); n.slots = r.slots(); n.others = r.others(); n.lead = leads.get(r.id());
         n.crafts = crafts(count, r.yield());
         LinkedHashMap<Thing, Long> occ = new LinkedHashMap<>();
         Set<Thing> tools = new HashSet<>();

@@ -383,6 +383,8 @@ public final class Bandas {
             case "create:mechanical_crafter" -> one && grid(s) && (!hub || s.high < 3) || hub && wet == 0 && mixed(s) ? Kind.CRAFTER : null;
             default -> null;
         };
+        // Nadie saca el liquido que sobra: la cuenca se llenaria y dejaria de trabajar
+        if (k == Kind.BASIN && s.node.spills()) { s.mixed = false; return; }
         if (k != null && (!s.node.thing.isFluid() || k == Kind.BASIN)) s.kind = k;
     }
 
@@ -578,11 +580,11 @@ public final class Bandas {
         belt(from, n.k + 1, 0, z, true, spines);
         funnel(n.k + 1, 1, z, "east", false, brass(n));
         if (direct(n)) barrel(n.k, 1, z, "up", n.thing, Uso.END);
-        if (r.s.kind != Kind.HAND && r.s.node.extra()) {
+        List<Thing> over = r.s.node.leftovers();
+        if (r.s.kind != Kind.HAND && !over.isEmpty()) {
             put(1, 1, z, "create:brass_belt_funnel", "facing", "south", "shape", "retracted");
             data(1, 1, z, except("create:funnel", List.of(n.thing)));
             // Un solo barril, con el nombre de todo lo que le puede caer
-            List<Thing> over = List.copyOf(r.s.node.leftovers());
             barrel(1, 1, z - 1, "up", over.get(0), Uso.EXTRA);
             for (Thing t : over.subList(1, over.size())) barrels.add(new Traza.Barril(new BlockPos(1, 1, z - 1), t, "extra"));
         }
@@ -622,7 +624,7 @@ public final class Bandas {
                 boolean wet = s.node.thing.isFluid();
                 put(x, 3, z, "create:basin", "facing", wet ? "down" : "east");
                 // Con lo mismo a veces sale otra cosa (cuatro lingotes son una trampilla): que solo haga lo que toca
-                if (!wet) data(x, 3, z, only("create:basin", s.node.thing));
+                if (!wet) data(x, 3, z, only("create:basin", s.node.lead()));
                 put(x, 5, z, s.machine, "facing", "east");
                 if (!s.node.heat.isEmpty() && !s.node.heat.equals("none")) put(x, 2, z, "create:blaze_burner");
                 if (!wet) { chute(x + 1, 2, z); chute(x + 1, 1, z); }
