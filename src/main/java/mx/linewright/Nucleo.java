@@ -94,7 +94,7 @@ final class Nucleo {
         String go = u.way > 0 ? "right" : "left";
         BlockPos arm = at(f, 2, 1, z);
         ListTag points = new ListTag();
-        for (int i = 0; i < m.all.size(); i++) points.add(depot(f, u, m.depots.get(i), m.all.get(i), m.many.get(i), arm));
+        for (int i = 0; i < m.all.size(); i++) points.add(depot(f, u, m.depots.get(i), m.all.get(i), m.many.get(i), true, arm));
         CompoundTag[][] nbt = new CompoundTag[w][3];
         for (List<int[]> g : m.groups) {
             int[] c = g.get(0);
@@ -128,12 +128,12 @@ final class Nucleo {
         }
     }
     /** Un deposito con lo que el brazo se lleva de un viaje, y como lo ve el. */
-    private CompoundTag depot(int f, Unidad u, int[] d, Thing t, int many, BlockPos arm) {
+    private CompoundTag depot(int f, Unidad u, int[] d, Thing t, int many, boolean upTo, BlockPos arm) {
         int z = u.slot(d[0]);
         set(f, 1, d[1], z, "create:depot");
         set(f, 1, d[1] + 1, z, "create:brass_belt_funnel", "facing", "east", "shape", "pushing");
         CompoundTag c = Bandas.only("create:funnel", t);
-        c.putInt("FilterAmount", Math.clamp(many, 1, 64)); c.putBoolean("UpTo", true);
+        c.putInt("FilterAmount", Math.clamp(many, 1, 64)); c.putBoolean("UpTo", upTo);
         nbt(f, 1, d[1] + 1, z, c);
         return point("create:depot", "TAKE", at(f, 1, d[1], z).subtract(arm));
     }
@@ -163,10 +163,12 @@ final class Nucleo {
             Thing t = s.in.get(i).thing;
             long n = 1;
             for (int k = 0; k < s.node.children.size(); k++) if (s.node.children.get(k).thing.equals(t) && k < s.node.amounts.size()) n = (s.node.amounts.get(k) + Math.max(1, s.node.crafts) - 1) / Math.max(1, s.node.crafts);
-            points.add(depot(f, u, new int[]{i / 2, i % 2 * 2}, t, (int) Math.min(64, n), arm));
+            points.add(depot(f, u, new int[]{i / 2, i % 2 * 2}, t, (int) Math.min(64, n), false, arm));
         }
         points.add(point("create:basin", "DEPOSIT", at(f, 1, 2, z).subtract(arm)));
         arm(f, u.slot(0), points);
+        // Uno de cada uno, en orden: si uno falta no junta de los demas, que otras maquinas pueden estar esperando
+        b.data().get(at(f, 2, 1, u.slot(0))).putInt("ScrollValue", 1);
         if (u.paused) pause(f, 3, u.slot(u.depots - 1), s);
         basin(u, z, z1, use);
     }
@@ -203,7 +205,7 @@ final class Nucleo {
         int turn = armed(u);
         BlockPos arm = at(f, 2, 1, u.slot(turn + 1));
         ListTag points = new ListTag();
-        for (int i = 0; i < hold.size(); i++) points.add(depot(f, u, new int[]{i + 1, 0}, hold.get(i), 16, arm));
+        for (int i = 0; i < hold.size(); i++) points.add(depot(f, u, new int[]{i + 1, 0}, hold.get(i), 16, true, arm));
         for (int i = 0; i < l.size(); i++) {
             int z = u.slot(spots[i]);
             switch (l.get(i).stage().getPath()) {
