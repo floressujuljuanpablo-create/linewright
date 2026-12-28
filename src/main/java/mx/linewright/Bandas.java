@@ -581,7 +581,10 @@ public final class Bandas {
         if (r.s.kind != Kind.HAND && r.s.node.extra()) {
             put(1, 1, z, "create:brass_belt_funnel", "facing", "south", "shape", "retracted");
             data(1, 1, z, except("create:funnel", List.of(n.thing)));
-            for (Thing t : r.s.node.leftovers()) barrel(1, 1, z - 1, "up", t, Uso.EXTRA);
+            // Un solo barril, con el nombre de todo lo que le puede caer
+            List<Thing> over = List.copyOf(r.s.node.leftovers());
+            barrel(1, 1, z - 1, "up", over.get(0), Uso.EXTRA);
+            for (Thing t : over.subList(1, over.size())) barrels.add(new Traza.Barril(new BlockPos(1, 1, z - 1), t, "extra"));
         }
     }
     /** Un embudo de andesita pasa de uno en uno; si no alcanza se pone el de laton, que pasa pilas. */
