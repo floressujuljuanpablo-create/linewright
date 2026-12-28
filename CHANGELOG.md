@@ -19,7 +19,9 @@
 - **Its own creative tab.**
 - The box in the corner is sharp at any interface scale.
 - Water wheels leave room to pour their water without breaking blocks.
-- Compact lines leave an open trapdoor in front of each spot that needs water or lava, so you can pour it with a bucket.
+- Compact lines leave an open trapdoor in front of each spot that needs water or lava, so you can pour it with a bucket. Its sign points at it.
+- What a line leaves over goes to a barrel of its own, and its sign says what it is.
+- The labels of the ghost can be read whole, also with shaders.
 - Fixed: steam engines pasted from a schematic did not join their shaft and never started.
 - Fixed: one-block-wide crafters at the end of a line had their barrel in the way of a cogwheel, so the whole line lost its compact layout.
 - Fixed: a deployer next to a crafter could turn a cogwheel the wrong way and stop the line.
