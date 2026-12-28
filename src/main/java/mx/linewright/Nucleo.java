@@ -898,7 +898,7 @@ final class Nucleo {
             case CRAFTER -> {
                 // El ultimo giro es el del brazo
                 if (k < u.s.wide) { gearbox(f, 2, 3, s, "y"); cog(f, 3, 3, s, "x"); }
-                else armed(f, s);
+                else armed(f, s, turn);
             }
             case MILL -> { gearbox(f, 2, 3, s, "x"); if (Addon.mill(u.s)) gearbox(f, 2, 2, s, "z"); else cog(f, 2, 2, s, "y"); }
             case SAW, WHEELS -> { gearbox(f, 2, 3, s, "x"); gearbox(f, 2, 2, s, "z"); }
@@ -911,10 +911,10 @@ final class Nucleo {
                 for (int i = 0; i < spots.length; i++) if (cuts(u.s.node.passes.get(i)) && (k == spots[i] || k == spots[i] + 1)) flat = true;
                 if (flat) { gearbox(f, 2, 2, s, "z"); return; }
                 gearbox(f, 2, 4, s, "z");
-                if (k == armed(u) && u.s.node.passes.stream().anyMatch(p -> p.with() != null && !p.with().isFluid())) { shaft(f, 2, 2, s, "y"); cog(f, 2, 1, s, "y"); }
+                if (k == armed(u) && u.s.node.passes.stream().anyMatch(p -> p.with() != null && !p.with().isFluid())) down(f, s, turn);
             }
             case DEPOT, BASIN -> {
-                if (u.s.mixed && k == 1) { armed(f, s); return; }
+                if (u.s.mixed && k == 1) { armed(f, s, turn); return; }
                 if (wet && k == (u.s.mixed ? u.depots + 1 : 1)) {
                     // La bomba: un engrane junto al suyo, a la altura de lo que surte
                     pump(f, s, u.slot(k - 1), u.s.kind == Bandas.Kind.BASIN ? 2 : 4, u.s);
@@ -943,7 +943,12 @@ final class Nucleo {
         b.barrels.add(new Traza.Barril(at(f, 3, y, z), q.fluids.get(0), "raw"));
     }
     /** El engrane que mueve el brazo de junto. */
-    private void armed(int f, int s) { gearbox(f, 2, 3, s, "x"); shaft(f, 2, 2, s, "y"); cog(f, 2, 1, s, "y"); }
+    private void armed(int f, int s, int turn) { gearbox(f, 2, 3, s, "x"); down(f, s, turn); }
+    /** Un brazo tambien engrana con el engrane del paso de junto: los de casillas pares giran a un lado y los de nones al otro, y asi nunca se traban. */
+    private void down(int f, int s, int turn) {
+        if (turn == ((s & 1) == 0 ? 1 : -1)) shaft(f, 2, 2, s, "y"); else gearbox(f, 2, 2, s, "z");
+        cog(f, 2, 1, s, "y");
+    }
 
     /** La esquina del frente por donde sube el giro, y la punta que se mueve. */
     private void riser() {

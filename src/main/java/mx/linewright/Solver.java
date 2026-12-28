@@ -215,6 +215,10 @@ public class Solver {
     private boolean belts, dry;
     private int nodes;
 
+    /** Las que no llevan filtro ni molde que diga cual de dos recetas toca, y lo que ya tiene dueno en cada una. */
+    private static final Set<String> ONE = Set.of("create:pressing", "create:milling", "create:crushing", "create:splashing", "create:haunting", "createaddition:rolling");
+    private final Map<ResourceLocation, Set<Thing>> taken = new HashMap<>();
+
     public Solver(RecipeManager manager, RegistryAccess access) {
         this.access = access;
         DynamicOps<JsonElement> ops = access.createSerializationContext(JsonOps.INSTANCE);
@@ -399,6 +403,15 @@ public class Solver {
         }
         if (inputs.isEmpty()) { skip(type); return; }
 
+        // Dos mods que le hacen cosas distintas al mismo objeto en la misma maquina: la maquina siempre usa la primera
+        if (ONE.contains(type.toString()) && inputs.size() == 1 && !inputs.get(0).options().get(0).isFluid()) {
+            Set<Thing> used = taken.computeIfAbsent(type, k -> new HashSet<>());
+            List<Thing> left = inputs.get(0).options().stream().filter(t -> !used.contains(t)).toList();
+            if (left.isEmpty()) return;
+            used.addAll(left);
+            inputs.set(0, new In(left, inputs.get(0).count(), inputs.get(0).keep()));
+        }
+
         // Recetas con varias salidas o con probabilidad (triturar, lavar, cortar...)
         JsonArray arr = json == null ? null : json.get("results") instanceof JsonArray a ? a : json.get("result") instanceof JsonArray a2 ? a2 : null;
         if (arr != null) {
@@ -511,7 +524,26 @@ public class Solver {
     @SuppressWarnings("unchecked")
     public static JsonObject encode(Recipe<?> r, DynamicOps<JsonElement> ops) {
         MapCodec<Recipe<?>> codec = (MapCodec<Recipe<?>>) r.getSerializer().codec();
-        return codec.codec().encodeStart(ops, r).result().filter(JsonElement::isJsonObject).map(JsonElement::getAsJsonObject).orElse(null);
+        return codec.codec().encodeStart(ops, r).result().filter(JsonElement::isJsonObject).map(JsonElement::getAsJsonObject).orElseGet(() -> CREATE ? rebuilt(r, ops) : null);
+    }
+    /** Las que Slice & Dice convierte con sobras no pasan su propia revision y no se pueden escribir: se arman con lo que traen. */
+    private static JsonObject rebuilt(Recipe<?> r, DynamicOps<JsonElement> ops) {
+        if (!(r instanceof com.simibubi.create.content.processing.recipe.ProcessingRecipe<?, ?> p) || !p.getFluidIngredients().isEmpty() || !p.getFluidResults().isEmpty()) return null;
+        JsonObject o = new JsonObject();
+        JsonArray in = new JsonArray(), out = new JsonArray();
+        for (Ingredient i : p.getIngredients()) Ingredient.CODEC.encodeStart(ops, i).result().ifPresent(in::add);
+        for (var x : p.getRollableResults()) {
+            JsonObject e = new JsonObject();
+            e.addProperty("id", BuiltInRegistries.ITEM.getKey(x.getStack().getItem()).toString()); e.addProperty("count", x.getStack().getCount());
+            if (x.getChance() < 1) e.addProperty("chance", x.getChance());
+            out.add(e);
+        }
+        o.add("ingredients", in); o.add("results", out);
+        try {
+            Object q = r.getClass().getMethod("getParams").invoke(r);
+            Ingredient.CODEC.encodeStart(ops, (Ingredient) q.getClass().getMethod("getTool").invoke(q)).result().ifPresent(t -> o.add("tool", t));
+        } catch (ReflectiveOperationException | ClassCastException e) { /* no lleva herramienta */ }
+        return o;
     }
 
     private static Optional<Ingredient> parseIngredient(JsonElement e, DynamicOps<JsonElement> ops) {
