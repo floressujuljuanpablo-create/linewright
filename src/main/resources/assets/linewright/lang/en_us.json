@@ -677,5 +677,12 @@
   "linewright.base.junta_nombre": "Whole base",
   "linewright.base.junta_ayuda": "Turns the checked lines into one single factory: they share storage, engine and the parts they have in common.",
   "linewright.base.junta_muchas": "They make more than %s different products. Uncheck some.",
-  "linewright.fantasma.filtro_dentro": "A filter only holds 18 things: put the rest in more filters and place those inside this one"
+  "linewright.fantasma.filtro_dentro": "A filter only holds 18 things: put the rest in more filters and place those inside this one",
+  "linewright.gui.materia": "Make raw materials",
+  "linewright.gui.materia_ayuda": "Add a cobblestone generator, washed gravel for iron and a tree farm, so there is less to gather",
+  "linewright.gui.materia_quitar": "Gather it yourself again",
+  "linewright.gui.materia_nada": "Nothing here can be made from cobblestone or trees",
+  "linewright.gui.materia_lista": "The factory now makes its own raw materials, around one storage",
+  "linewright.proc.linewright.picar": "Cobblestone generator with drills",
+  "linewright.proc.linewright.talar": "Tree farm that cuts and replants by itself"
 }

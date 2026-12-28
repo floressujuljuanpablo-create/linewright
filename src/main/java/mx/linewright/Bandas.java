@@ -79,8 +79,9 @@ public final class Bandas {
     List<Solver.Node> farms = List.of();
     boolean farmed(Thing t) { return farms.stream().anyMatch(n -> n.thing.equals(t)); }
     /** Cuantas veces se repite un paso para no frenar a los demas: solo el ventilador, que es el mas lento de los que limpian materia prima. */
-    int copies(Step s) { return farms.isEmpty() || s.kind != Kind.FAN ? 1 : (int) Math.max(1, Math.min(FANS, Math.ceil(s.rate / FAN - 1e-6))); }
-    private static final int FANS = 3;
+    int copies(Step s) { return farms.isEmpty() || s.kind != Kind.FAN ? 1 : copies(s.rate); }
+    static int copies(double rate) { return (int) Math.max(1, Math.min(FANS, Math.ceil(rate / FAN - 1e-6))); }
+    static final int FANS = 3;
     /** Donde va el letrero de cada paso. */
     final Map<Integer, BlockPos> marks = new HashMap<>();
     List<Integer> floors = List.of(0);
@@ -275,7 +276,7 @@ public final class Bandas {
     }
 
     /** Las piezas por minuto que seca, lava o funde un ventilador con tandas de dieciseis. */
-    private static final double FAN = 75;
+    static final double FAN = 75;
     /** Cada paso justo despues de lo que necesita, empezando por la rama mas larga: asi las troncales son cortas y comparten columna. */
     private static List<Step> near(List<Step> l, Map<Solver.Node, Step> of) {
         List<Step> r = new ArrayList<>();

@@ -37,6 +37,8 @@ public final class Granja {
     }
     private static void route(String item, String recipe) { ROUTES.put(ResourceLocation.withDefaultNamespace(item), recipe); }
 
+    /** Los materiales de un plano que la fabrica tambien sabria hacer. */
+    public static boolean can(Solver.Node n) { return ROUTES.containsKey(n.thing.id()) && !n.thing.isFluid(); }
     static boolean is(Solver.Node n) { return n.type != null && (n.type.toString().equals(DRILL) || n.type.toString().equals(TREES)); }
     private static boolean trees(Solver.Node n) { return n.type.toString().equals(TREES); }
 

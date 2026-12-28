@@ -28,6 +28,8 @@ public final class Traza {
         public boolean is(BlockState s) {
             // Un eje junto a un motor de vapor se cambia solo por uno que recibe su fuerza
             if (Traza.id(s).equals("create:powered_shaft")) return Traza.id(state).equals("create:shaft");
+            // A la tierra le crece pasto
+            if (state.is(Blocks.DIRT) && s.is(Blocks.GRASS_BLOCK)) return true;
             return s.is(state.getBlock()) || BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("depot") && BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().equals("belt");
         }
     }

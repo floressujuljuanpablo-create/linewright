@@ -794,7 +794,17 @@ public class Solver {
         return m;
     }
 
-    public static void pace(List<Node> all, PlanSpec p) { boolean one = p.mini() || all.stream().anyMatch(Granja::is); for (Node n : all) Ritmo.apply(n, p.minutes(), p.rpm(), one); }
+    public static void pace(List<Node> all, PlanSpec p) { boolean one = p.mini() || all.stream().anyMatch(Granja::is); for (Node n : all) Ritmo.apply(n, p.minutes(), p.rpm(), one);
+        if (all.stream().noneMatch(Granja::is)) return;
+        // Lavar la grava es lo mas lento: lleva hasta tres ventiladores, los mismos que pone Bandas
+        double share = 1;
+        ResourceLocation fan = ResourceLocation.parse("create:encased_fan");
+        for (Node n : all) if (!n.isBase()) share = Math.min(share, 1 / Math.max(1, n.need.containsKey(fan) ? n.crafts / (Bandas.FAN * Bandas.FANS * p.minutes()) : n.load));
+        for (Node n : all) if (n.stages.size() == 1 && n.need.containsKey(fan)) {
+            int many = Bandas.copies(n.crafts * share / p.minutes());
+            n.need.replaceAll((id, c) -> many);
+        }
+    }
 
     /** La sierra de Create hace las recetas del cortapiedras, salvo que el servidor lo tenga apagado. */
     static boolean sawsStone() {

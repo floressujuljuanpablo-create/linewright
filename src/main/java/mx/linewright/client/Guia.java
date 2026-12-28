@@ -96,7 +96,7 @@ final class Guia {
     private static Set<BlockPos> turning = Set.of();
     private static Set<BlockPos> sails(Traza.Dibujo d) {
         List<BlockPos> mills = new ArrayList<>();
-        for (Traza.Pieza p : d.parts()) if (path(p.state()).equals("windmill_bearing")) mills.add(p.pos());
+        for (Traza.Pieza p : d.parts()) if (path(p.state()).endsWith("_bearing")) mills.add(p.pos());
         if (mills.isEmpty()) return Set.of();
         var level = Minecraft.getInstance().level;
         Set<BlockPos> on = new HashSet<>(), r = new HashSet<>();
@@ -105,6 +105,11 @@ final class Guia {
             try { if (be != null && be.saveWithoutMetadata(level.registryAccess()).getBoolean("Running")) on.add(p); } catch (RuntimeException e) { /* sin leerlo, cuenta como parado */ }
         }
         if (on.isEmpty()) return Set.of();
+        // Lo que da vueltas en la granja de arboles
+        for (Traza.Pieza p : d.parts()) if (Set.of("slime_block", "mechanical_saw", "deployer", "barrel", "portable_storage_interface").contains(path(p.state()))) for (BlockPos m : on) {
+            BlockPos q = p.pos().subtract(m);
+            if (q.getY() >= 1 && q.getY() <= 2 && Math.abs(q.getX()) + Math.abs(q.getZ()) <= (q.getY() == 1 ? 4 : 0)) r.add(p.pos());
+        }
         for (Traza.Pieza p : d.parts()) if (path(p.state()).equals("sail_frame")
                 && on.contains(Collections.min(mills, Comparator.comparingDouble(m -> m.above().distSqr(p.pos()))))) r.add(p.pos());
         return r;

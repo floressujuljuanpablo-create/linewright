@@ -677,5 +677,12 @@
   "linewright.base.junta_nombre": "Toda la base",
   "linewright.base.junta_ayuda": "Convierte las líneas marcadas en una sola fábrica: comparten almacén, motor y las piezas que tengan en común.",
   "linewright.base.junta_muchas": "Hacen más de %s productos distintos. Desmarcá algunas.",
-  "linewright.fantasma.filtro_dentro": "En un filtro solo entran 18 cosas: poné las demás en otros filtros y metelos dentro de este"
+  "linewright.fantasma.filtro_dentro": "En un filtro solo entran 18 cosas: poné las demás en otros filtros y metelos dentro de este",
+  "linewright.gui.materia": "Hacer materia prima",
+  "linewright.gui.materia_ayuda": "Agregá un generador de piedra, lavado de grava para el hierro y una granja de árboles, para juntar menos cosas",
+  "linewright.gui.materia_quitar": "Volver a juntarla a mano",
+  "linewright.gui.materia_nada": "Nada de esto sale de piedra ni de árboles",
+  "linewright.gui.materia_lista": "La fábrica ya hace su materia prima, alrededor de un almacén",
+  "linewright.proc.linewright.picar": "Generador de piedra con taladros",
+  "linewright.proc.linewright.talar": "Granja de árboles que tala y replanta sola"
 }

@@ -313,6 +313,29 @@ public class PlannerScreen extends Screen {
         for (int i = 0; i < data().plans().size(); i++) { PlanSpec s = data().plans().get(i); if (i != index && Motor.de(s) == null && BuiltInRegistries.ITEM.containsKey(s.target())) l.add(s); }
         return l;
     }
+    private static String ore(ResourceLocation id) { return "i:" + id; }
+    /** La fabrica tambien hace su materia prima. */
+    private boolean own() { return Granja.ROUTES.entrySet().stream().anyMatch(e -> e.getValue().equals(choices.get(ore(e.getKey())))); }
+    /** Elige para cada material que se junta la receta que lo hace desde piedra, o lo planta; o la quita. */
+    private void materia() {
+        if (own()) { Granja.ROUTES.forEach((id, r) -> choices.remove(ore(id), r)); recompute(); fitted = false; return; }
+        for (int i = 0; i < 12; i++) {
+            boolean more = false;
+            for (Solver.Node n : diagram.nodes) {
+                String r = Granja.can(n) ? Granja.ROUTES.get(n.thing.id()) : null;
+                if (r == null || r.equals(n.recipe) || !choices.getOrDefault(Solver.key(n.thing), "").isEmpty()) continue;
+                // Una sola granja de arboles por fabrica
+                if (n.thing.id().getPath().endsWith("_log") && Granja.ROUTES.entrySet().stream().anyMatch(e -> e.getKey().getPath().endsWith("_log") && e.getValue().equals(choices.get(ore(e.getKey()))))) continue;
+                choices.put(Solver.key(n.thing), r); more = true;
+            }
+            if (!more) break;
+            recompute();
+        }
+        if (!own()) { say("materia_nada"); return; }
+        belts = mini = true;
+        recompute(); fitted = false;
+        say("materia_lista");
+    }
     /** Lo que hace la fabrica: el primero queda arriba de la mesa. */
     void products(List<Pedido.Otro> l) {
         boolean swap = target == null || !BuiltInRegistries.ITEM.getKey(target).equals(l.get(0).item());
@@ -714,6 +737,12 @@ public class PlannerScreen extends Screen {
         y += 38;
         x = label(g, Ui.SPARE, "sobra", cx0 + 6, y + 5, Theme.SPARE);
         if (over(cx0 + 6, y + 2, x - cx0 - 6, 17)) tip = List.of(t("sobra_ayuda"));
+        if (diagram != null && Motor.de(spec()) == null && (own() || diagram.nodes.stream().anyMatch(n -> n.isBase() && (Granja.can(n) || n.thing.id().getPath().equals("raw_iron"))))) {
+            float w = f.width(s("materia")) + 26;
+            button(g, right - w, y + 1.5f, w, 16, Ui.TREE, s("materia"), own(), this::materia, t(own() ? "materia_quitar" : "materia_ayuda"));
+            edge = right;
+            right -= w + 4;
+        }
         if (spare.isEmpty()) Ui.text(g, f, "—", x, y + 6.5f, Theme.MUTED);
         left = spare.size();
         for (var e : spare.entrySet()) {
@@ -724,6 +753,7 @@ public class PlannerScreen extends Screen {
             x = nx;
         }
         y -= 19;
+        right = Math.max(right, edge);
         x = label(g, Ui.MOUNTAIN, "materiales", cx0 + 6, y + 5, Theme.OK);
         if (diagram == null) return;
         Set<Thing> ready = new HashSet<>();
