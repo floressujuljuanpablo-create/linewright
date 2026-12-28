@@ -226,7 +226,7 @@ public class PlannerScreen extends Screen {
         if (long_.belts() && long_.hand().isEmpty()) return false;
         PlanSpec b = new PlanSpec(a.target(), a.qty(), a.name(), a.minutes(), a.rpm(), a.manual(), a.choices(), a.space(), true, true, a.source(), a.keep(), a.style());
         Traza.Dibujo small = Traza.draw(nodes(b), b);
-        if (!small.belts() || long_.belts() && small.hand().size() >= long_.hand().size() || small.share() < 0.5 || long_.fits() && !small.fits()) return false;
+        if (!small.belts() || long_.belts() && small.hand().size() >= long_.hand().size() || long_.fits() && !small.fits()) return false;
         moved = target;
         mini = true;
         recompute();
