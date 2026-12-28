@@ -19,7 +19,8 @@ public final class Ritmo {
         return switch (stage.toString()) {
             case Granja.DRILL -> 10 * (1 + 200 / Math.max(1, rpm)) + 4;
             case Granja.TREES -> 1200 / Granja.LOGS;
-            case "create:pressing" -> press + 3;
+            case "create:pressing", "sliceanddice:cutting" -> press + 3;
+            case "createaddition:rolling" -> Math.ceil(120.0 / Mth.clamp(rpm / 16, 1, 512)) + 1;
             case "create:compacting", "linewright:compactar" -> press + 10;
             case "create:mixing", "linewright:sin_forma" -> 40 + Mth.clamp(log2(512 / rpm) * Mth.ceil((duration > 0 ? duration / 100f : 1) * 15) + 1, 1, 512);
             case "create:milling" -> (duration > 0 ? duration : 100) / (double) Mth.clamp(rpm / 16, 1, 512);
@@ -74,11 +75,10 @@ public final class Ritmo {
                     add(n, "create:basin", g);
                     if (!n.heat.isEmpty() && !n.heat.equals("none")) add(n, "create:blaze_burner", g);
                 }
-                case "linewright:ventilador_lava" -> add(n, "minecraft:lava_bucket", g);
-                case "linewright:ventilador_fuego" -> add(n, "minecraft:campfire", g);
-                case "create:splashing" -> add(n, "minecraft:water_bucket", g);
-                case "create:haunting" -> add(n, "minecraft:soul_campfire", g);
-                default -> {}
+                default -> {
+                    Addon.Medio m = Solver.machineFor(s).toString().equals("create:encased_fan") ? Addon.medium(s.toString()) : null;
+                    if (m != null) add(n, m.item().toString(), g);
+                }
             }
         }
     }
@@ -93,6 +93,6 @@ public final class Ritmo {
     }
     private static final Map<ResourceLocation, Double> IMPACT = new java.util.concurrent.ConcurrentHashMap<>();
     /** Cada servidor puede traer sus propios valores. */
-    public static void forget() { IMPACT.clear(); }
+    public static void forget() { IMPACT.clear(); Addon.forget(); }
     private static void add(Solver.Node n, String id, int c) { n.need.merge(ResourceLocation.parse(id), c, Integer::sum); }
 }

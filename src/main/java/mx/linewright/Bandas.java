@@ -111,6 +111,7 @@ public final class Bandas {
         // Los ejes y engranes no tienen modelo quieto: en la fabrica fantasma se dibujan como objeto
         put(x, y, z, Traza.block(id, props), id.equals("create:shaft") || id.equals("create:cogwheel") ? PlanData.stackOf(ResourceLocation.parse(id)) : ItemStack.EMPTY);
     }
+    boolean is(BlockPos p, String id) { Traza.Pieza q = put.get(p); return q != null && BuiltInRegistries.BLOCK.getKey(q.state().getBlock()).toString().equals(id); }
     boolean free(int x, int y, int z) { return !put.containsKey(new BlockPos(x, y, z)); }
     Map<BlockPos, CompoundTag> data() { return data; }
     void data(int x, int y, int z, CompoundTag t) { data.put(new BlockPos(x, y, z), t); }
@@ -125,7 +126,7 @@ public final class Bandas {
     /** facing = hacia donde queda la boca; del otro lado esta lo que llena o vacia. */
     private void funnel(int x, int y, int z, String facing, boolean push, boolean brass) { put(x, y, z, brass ? "create:brass_belt_funnel" : "create:andesite_belt_funnel", "facing", facing, "shape", push ? "pushing" : "retracted"); }
 
-    private static CompoundTag item(Thing t) { CompoundTag c = new CompoundTag(); c.putString("id", t.id().toString()); c.putInt("count", 1); return c; }
+    static CompoundTag item(Thing t) { CompoundTag c = new CompoundTag(); c.putString("id", t.id().toString()); c.putInt("count", 1); return c; }
     static CompoundTag only(String id, Thing t) { CompoundTag c = new CompoundTag(); c.putString("id", id); c.put("Filter", item(t)); return c; }
     /** Filtro de Create en modo "todo menos esto". */
     static CompoundTag except(String id, List<Thing> l) { return list(id, l, true); }
@@ -202,7 +203,18 @@ public final class Bandas {
 
     // ---------- que se conecta ----------
 
-    static Traza.Dibujo de(List<Acomodo.Etapas> l, Espacio e, boolean cut, PlanSpec spec) {
+    /** Una herramienta se hace una vez y ya: ni ella ni lo que lleva necesitan su lugar en la fabrica. */
+    private static List<Acomodo.Etapas> steady(List<Acomodo.Etapas> l) {
+        Set<Solver.Node> used = Collections.newSetFromMap(new IdentityHashMap<>()), on = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Acomodo.Etapas x : l) used.addAll(x.node().children);
+        Deque<Solver.Node> next = new ArrayDeque<>();
+        for (Acomodo.Etapas x : l) if (x.node().want > 0 || !used.contains(x.node())) next.add(x.node());
+        while (!next.isEmpty()) { Solver.Node n = next.poll(); if (on.add(n)) for (Solver.Node c : n.children) if (!c.keep || c.want > 0) next.add(c); }
+        return l.stream().filter(x -> on.contains(x.node())).toList();
+    }
+
+    static Traza.Dibujo de(List<Acomodo.Etapas> all0, Espacio e, boolean cut, PlanSpec spec) {
+        List<Acomodo.Etapas> l = steady(all0);
         final int minutes = spec.minutes();
         // Solo la primera granja de arboles: las demas maderas se traen
         List<Solver.Node> farms = new ArrayList<>();
@@ -341,8 +353,9 @@ public final class Bandas {
             case "create:mechanical_press" -> s.stage.equals("create:pressing") ? one ? Kind.DEPOT : null : basin || (s.mixed = many(s)) ? Kind.BASIN : null;
             case "create:mechanical_mixer" -> basin || (s.mixed = many(s)) ? Kind.BASIN : null;
             case "create:mechanical_saw" -> one ? Kind.SAW : null;
-            case "create:millstone" -> one ? Kind.MILL : null;
-            case "create:encased_fan" -> one ? Kind.FAN : null;
+            case "create:millstone", Addon.MILL -> one ? Kind.MILL : null;
+            case Addon.SLICER -> one ? Kind.DEPOT : null;
+            case "create:encased_fan" -> one && Addon.medium(s.stage) != null ? Kind.FAN : null;
             case "create:deployer" -> wet == 0 && (solid == 2 || solid == 1 && s.node.children.stream().anyMatch(c -> c.keep)) ? Kind.DEPLOYER : null;
             case "create:crushing_wheel" -> one ? Kind.WHEELS : null;
             case "create:spout" -> solid == 1 && wet == 1 ? Kind.DEPOT : null;
@@ -359,6 +372,8 @@ public final class Bandas {
         for (int i = 0; i < l.size(); i++) switch (l.get(i).stage().toString()) {
             case "create:deploying" -> { if (l.get(i).with() == null || l.get(i).with().isFluid()) return false; }
             case "create:pressing" -> {}
+            // La ultima no puede ser sierra si hay brazo, ni dos seguidas: no cabria la banda de en medio
+            case "create:cutting" -> { if (i > 0 && Nucleo.cuts(l.get(i - 1)) || i == l.size() - 1 && l.stream().anyMatch(p -> p.with() != null && !p.with().isFluid())) return false; }
             case "create:filling" -> { if (i > 0 || l.get(i).with() == null) return false; }
             default -> { return false; }
         }
@@ -394,13 +409,14 @@ public final class Bandas {
 
     // ---------- renglones ----------
 
-    private static int start(Step s, int sign) { return switch (s.kind) { case SAW, MILL -> 3; case BASIN -> s.machine.endsWith("mixer") ? 3 : 2; case FAN -> sign > 0 ? 3 : 4; case WHEELS -> 4; default -> 2; }; }
+    private static int start(Step s, int sign) { return switch (s.kind) { case SAW, MILL -> 3; case BASIN -> s.machine.endsWith("mixer") ? 3 : 2; case FAN -> sign > 0 ? 3 : 4; case WHEELS -> 4; case DEPOT -> Addon.slicer(s) ? sign > 0 ? 3 : 4 : 2; default -> 2; }; }
     /** Donde va cada maquina de un renglon. Las columnas de los ejes, cada diez, quedan libres. */
     private static int[] places(Step s, int count, int edge, int sign) {
         List<Integer> l = new ArrayList<>();
-        int gap = s.kind == Kind.BASIN || s.kind == Kind.FAN ? 2 : s.kind == Kind.CRAFTER ? s.wide : 1, x = start(s, sign);
+        boolean one = s.kind == Kind.FAN || Addon.slicer(s);      // todas con el mismo giro: de dos en dos engranes
+        int gap = s.kind == Kind.BASIN || one ? 2 : s.kind == Kind.CRAFTER ? s.wide : 1, x = start(s, sign);
         while (l.size() < count && (l.isEmpty() || x <= edge)) {
-            if (x % REACH == 0 || s.kind == Kind.BASIN && (x + 1) % REACH == 0) { x += s.kind == Kind.FAN ? 2 : 1; continue; }
+            if (x % REACH == 0 || s.kind == Kind.BASIN && (x + 1) % REACH == 0) { x += one ? 2 : 1; continue; }
             l.add(x);
             if (s.kind == Kind.WHEELS) break;
             x += gap;
@@ -567,7 +583,9 @@ public final class Bandas {
         }
         List<Thing> raw = s.in.stream().map(n -> n.thing).toList();
         for (int x : r.xs) switch (s.kind) {
-            case DEPOT -> { put(x, 3, z, "create:depot"); put(x, 5, z, s.machine, "facing", "east"); sieve(x, z, raw); }
+            case DEPOT -> { put(x, 3, z, "create:depot"); put(x, 5, z, s.machine, "facing", "east"); sieve(x, z, raw);
+                if (Addon.slicer(s) && Addon.knife(s) != null) { put(x, 5, z - 1, "minecraft:hopper", "facing", "south"); barrels.add(new Traza.Barril(new BlockPos(x, 5, z - 1), Addon.knife(s), "raw")); }
+            }
             case BASIN -> {
                 boolean wet = s.node.thing.isFluid();
                 put(x, 3, z, "create:basin", "facing", wet ? "down" : "east");
@@ -582,7 +600,7 @@ public final class Bandas {
                 data(x, 3, z, only("create:saw", s.node.thing));
                 for (int y = 1; y <= 3; y++) chute(x, y, z + 1);
             }
-            case MILL -> { put(x, 3, z, s.machine); sieve(x, z, raw); }
+            case MILL -> { put(x, 3, z, s.machine, "facing", "east"); sieve(x, z, raw); }
             case CRAFTER -> {
                 // Todo baja al primer renglon y sale por la primera columna; el de abajo reparte a los de su columna
                 for (int d = 0; d < s.wide; d++) for (int h = 0; h < s.high; h++) {
@@ -827,6 +845,7 @@ public final class Bandas {
             m = -m;
             switch (r.s.kind) {
                 case DEPOT -> {
+                    if (Addon.slicer(r.s)) { down(z, 4); gearbox(2, 4, z, "z"); for (int x = 2; x <= last; x++) if (!xs.contains(x)) cog(x, 5, z, "y"); break; }
                     if (!spout) { along(1, last, 5, z, xs); break; }
                     along(1, last + 1, 5, z, Set.of());
                     cog(last + 2, 5, z, "x"); cog(last + 2, 6, z, "x");
@@ -845,7 +864,7 @@ public final class Bandas {
                     down(z, 4); gearbox(2, 4, z, "z");
                     for (int x = 2; x <= last; x++) if (!xs.contains(x)) cog(x, 5, z, "y");
                 }
-                case MILL -> { down(z, 4); gearbox(2, 4, z, "z"); for (int x = 2; x <= last; x++) if (!xs.contains(x)) cog(x, 3, z, "y"); }
+                case MILL -> { if (Addon.mill(r.s)) { down(z, 3); along(2, last, 3, z, xs); break; } down(z, 4); gearbox(2, 4, z, "z"); for (int x = 2; x <= last; x++) if (!xs.contains(x)) cog(x, 3, z, "y"); }
                 case DEPLOYER -> { down(z, 3); along(2, last, 3, z, xs); }
                 case SAW -> { down(z, 3); if (v < 0) shaft(2, 3, z, "x"); else gearbox(2, 3, z, "y"); along(3, last, 3, z, xs); }
                 case WHEELS -> {

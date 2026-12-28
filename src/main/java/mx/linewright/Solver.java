@@ -268,6 +268,7 @@ public class Solver {
             late(new Rec("linewright:materia/" + w + "_log", talar, Thing.of(log), 1, 1, 1, List.of(talar), List.of(new In(List.of(Thing.of(sapling)), Granja.SPOTS, true)), ""));
         }
     }
+    private static boolean raw(Rec r) { return r.id().startsWith("linewright:materia/"); }
     private void late(Rec r) {
         List<Rec> l = byOutput.computeIfAbsent(r.out(), k -> new ArrayList<>());
         if (l.stream().noneMatch(q -> q.id().equals(r.id()))) l.add(r);
@@ -626,7 +627,7 @@ public class Solver {
     /** Trabajo por operacion: poco, solo para desempatar rutas con el mismo material. */
     private static double work(ResourceLocation t) {
         return switch (t.toString()) {
-            case "create:pressing", "create:mixing", "create:milling", "create:cutting", "create:compacting", "create:deploying", "create:filling" -> 0.2;
+            case "createaddition:rolling", "sliceanddice:cutting", "create:pressing", "create:mixing", "create:milling", "create:cutting", "create:compacting", "create:deploying", "create:filling" -> 0.2;
             case "minecraft:blasting", "minecraft:smelting", "linewright:ventilador_lava" -> 0.3;
             case "linewright:ventilador_fuego" -> 0.29;
             case "linewright:crafter", "linewright:sin_forma", "linewright:compactar" -> 0.4;
@@ -687,7 +688,7 @@ public class Solver {
         if (choice != null && choice.isEmpty()) return n;
         if (manual && depth > 0 && choice == null) { if (!all.isEmpty()) n.why = Why.MANUAL; return n; }
         if ((depth > 0 || known) && gather.containsKey(item) && choice == null
-                && (all.isEmpty() || gather.get(item) <= costOf(all.get(0)) + 1e-6)) return n;
+                && (all.isEmpty() || raw(all.get(0)) || gather.get(item) <= costOf(all.get(0)) + 1e-6)) return n;
         if (++nodes > MAX_NODES || depth >= MAX_DEPTH) { if (!all.isEmpty()) { n.why = Why.CUT; n.limit = true; } return n; }
         Set<Thing> p2 = new HashSet<>(path);
         p2.add(item);
@@ -697,6 +698,7 @@ public class Solver {
             for (In i : r.inputs()) if (p2.contains(cheapest(i, p2))) { cyc = true; break; }
             if (!cyc) alts.add(r);
         }
+        if (choice == null) alts.removeIf(Solver::raw);
         if (alts.isEmpty()) { if (!all.isEmpty() && !known) n.why = Why.CYCLE; return n; }
         int idx = 0;
         for (int i = 0; choice != null && i < alts.size(); i++) if (alts.get(i).id().equals(choice)) { idx = i; break; }

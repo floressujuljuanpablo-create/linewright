@@ -1,4 +1,5 @@
 {
+ "itemGroup.linewright": "Linewright",
  "item.linewright.lamina": "Lámina de taller",
  "block.linewright.lamina_pared": "Lámina en la pared",
  "linewright.item.con_plan": "Lámina: %s ×%s",
@@ -684,5 +685,13 @@
   "linewright.gui.materia_nada": "Nada de esto sale de piedra ni de árboles",
   "linewright.gui.materia_lista": "La fábrica ya hace su materia prima, alrededor de un almacén",
   "linewright.proc.linewright.picar": "Generador de piedra con taladros",
-  "linewright.proc.linewright.talar": "Granja de árboles que tala y replanta sola"
+  "linewright.proc.linewright.talar": "Granja de árboles que tala y replanta sola",
+  "linewright.cartel.raw": "METE AQUÍ",
+  "linewright.cartel.end": "AQUÍ SALE",
+  "linewright.cartel.extra": "SOBRANTES",
+  "linewright.cartel.hand": "SACA A MANO",
+  "linewright.cartel.back": "DEVUELVE AQUÍ",
+  "linewright.cartel.liquido": "ECHA AQUÍ",
+  "linewright.esquema.completa": "Con cintas largas quedaban pasos por conectar a mano, así que se monta alrededor de un almacén.",
+  "linewright.esquema.otra_fantasma": "La fábrica fantasma que tenías puesta era de otra disposición, así que la he quitado. Vuelve a ponerla para que coincida con este esquema."
 }

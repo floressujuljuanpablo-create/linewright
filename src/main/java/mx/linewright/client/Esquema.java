@@ -44,12 +44,16 @@ final class Esquema {
         if (blocks.isEmpty()) return null;
         Giro.Red r = d.gears();
         blocks.putAll(r.parts());
+        Map<BlockPos, CompoundTag> data = new HashMap<>(d.data());
+        Carteles.add(d, blocks, data);
         String title = p.name().isBlank() ? PlanData.stackOf(p.target()).getHoverName().getString() : p.name();
-        Path f = write(CreatePaths.SCHEMATICS_DIR, slug(title, p.target().getPath()), structure(blocks, d.data()));
+        Path f = write(CreatePaths.SCHEMATICS_DIR, slug(title, p.target().getPath()), structure(blocks, data));
 
         MutableComponent name = Component.literal("schematics/" + f.getFileName()).withStyle(s -> s.withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, f.getParent().toAbsolutePath().toString())));
         tell("guardado", name);
         BlockPos z = d.size();
+        // Lo primero que hay que saber: si algo queda sin conectar
+        if (!d.hand().isEmpty()) Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.esquema.mano", Fantasma.names(d.hand())).withStyle(ChatFormatting.YELLOW));
         tell(d.fits() ? "ocupa" : "no_cabe", z.getX() + " × " + z.getZ() + " × " + z.getY(), p.space().text());
         Motor m = Motor.de(p);
         if (m != null) {
@@ -71,11 +75,10 @@ final class Esquema {
         if (p.mini() && d.belts()) Minecraft.getInstance().gui.getChat().addMessage(Medidas.makes(p, d).copy().withStyle(ChatFormatting.GRAY));
         if (d.cut()) tell("corta", Traza.MAX);
         if (p.belts() && !d.belts()) tell("sin_bandas");
-        if (!d.hand().isEmpty()) tell("mano", Fantasma.names(d.hand()));
         tell(!d.belts() ? "resto" : d.tower() ? "resto_mini" : "resto_bandas");
         return f.getFileName().toString();
     }
-    private static void tell(String k, Object... a) { Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.esquema." + k, a).withStyle(k.equals("guardado") ? ChatFormatting.GOLD : ChatFormatting.GRAY)); }
+    static void tell(String k, Object... a) { Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.esquema." + k, a).withStyle(k.equals("guardado") ? ChatFormatting.GOLD : ChatFormatting.GRAY)); }
 
     /** El mismo formato que guarda StructureTemplate, desde la esquina 0 0 0. */
     static CompoundTag structure(Map<BlockPos, BlockState> blocks, Map<BlockPos, CompoundTag> data) {

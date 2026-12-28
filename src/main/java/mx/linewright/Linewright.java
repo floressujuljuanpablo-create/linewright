@@ -59,6 +59,14 @@ public class Linewright {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LaminaBlockEntity>> LAMINA_PARED_BE = BLOCK_ENTITIES.register("lamina_pared",
             () -> BlockEntityType.Builder.of(LaminaBlockEntity::new, LAMINA_PARED.get()).build(null));
 
+    /** Pestana propia del creativo, con todo lo del mod. */
+    public static final DeferredRegister<net.minecraft.world.item.CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+    static {
+        TABS.register("main", () -> net.minecraft.world.item.CreativeModeTab.builder().title(net.minecraft.network.chat.Component.translatable("itemGroup.linewright"))
+                .icon(() -> new net.minecraft.world.item.ItemStack(ESTUCHE.get()))
+                .displayItems((p, out) -> { out.accept(ESTUCHE.get()); out.accept(LAMINA.get()); out.accept(TABLERO_ITEM.get()); }).build());
+    }
+
     public Linewright(IEventBus bus, net.neoforged.fml.ModContainer mod) {
         mod.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, Ajustes.SPEC);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) mx.linewright.client.ClientSetup.config(mod);
@@ -66,6 +74,7 @@ public class Linewright {
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
         COMPONENTS.register(bus);
+        TABS.register(bus);
         bus.addListener(this::creativeTab);
         bus.addListener(this::payloads);
     }

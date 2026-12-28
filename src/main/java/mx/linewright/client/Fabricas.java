@@ -99,7 +99,8 @@ final class Fabricas {
         }
         List<Map.Entry<Component, Integer>> ghost = Fantasma.lines(tube() != null);
         if (best == null && ghost.isEmpty()) return;
-        var f = Ui.font(1);
+        // Al tamano real en pixeles: con la interfaz ampliada, la letra de tamano 1 se ve cuadriculada
+        var f = Ui.font((float) mc.getWindow().getGuiScale());
         int max = Math.min(230, mc.getWindow().getGuiScaledWidth() / 2);
         List<Map.Entry<FormattedCharSequence, Integer>> l = new ArrayList<>();
         for (var e : ghost) add(l, f, e.getKey(), max, e.getValue());

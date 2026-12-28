@@ -1,4 +1,5 @@
 {
+ "itemGroup.linewright": "Linewright",
  "item.linewright.lamina": "Workshop Sheet",
  "block.linewright.lamina_pared": "Mounted Sheet",
  "linewright.item.con_plan": "Sheet: %s ×%s",
@@ -684,5 +685,13 @@
   "linewright.gui.materia_nada": "Nothing here can be made from cobblestone or trees",
   "linewright.gui.materia_lista": "The factory now makes its own raw materials, around one storage",
   "linewright.proc.linewright.picar": "Cobblestone generator with drills",
-  "linewright.proc.linewright.talar": "Tree farm that cuts and replants by itself"
+  "linewright.proc.linewright.talar": "Tree farm that cuts and replants by itself",
+  "linewright.cartel.raw": "PUT IN HERE",
+  "linewright.cartel.end": "COMES OUT HERE",
+  "linewright.cartel.extra": "LEFTOVERS",
+  "linewright.cartel.hand": "TAKE BY HAND",
+  "linewright.cartel.back": "BRING BACK",
+  "linewright.cartel.liquido": "POUR HERE",
+  "linewright.esquema.completa": "With long belts some steps would be left to connect by hand, so it is built around one storage instead.",
+  "linewright.esquema.otra_fantasma": "The ghost factory you had up used a different layout, so I took it down. Start it again to match this schematic."
 }

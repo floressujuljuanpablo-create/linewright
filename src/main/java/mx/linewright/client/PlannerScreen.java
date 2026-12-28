@@ -216,6 +216,22 @@ public class PlannerScreen extends Screen {
         Solver.pace(all, p);
         return all;
     }
+    /** El ultimo plano que se paso solo a Mini. Si lo regresan a bandas, se respeta. */
+    private Item moved;
+    /** Con bandas quedaban pasos por conectar a mano y en Mini quedan menos: se cambia antes de construir. */
+    private boolean whole() {
+        if (!belts || mini || target == null || target.equals(moved) || Motor.de(spec()) != null) return false;
+        PlanSpec a = spec();
+        Traza.Dibujo long_ = Traza.draw(nodes(a), a);
+        if (long_.belts() && long_.hand().isEmpty()) return false;
+        PlanSpec b = new PlanSpec(a.target(), a.qty(), a.name(), a.minutes(), a.rpm(), a.manual(), a.choices(), a.space(), true, true, a.source(), a.keep(), a.style());
+        Traza.Dibujo small = Traza.draw(nodes(b), b);
+        if (!small.belts() || long_.belts() && small.hand().size() >= long_.hand().size() || small.share() < 0.5 || long_.fits() && !small.fits()) return false;
+        moved = target;
+        mini = true;
+        recompute();
+        return true;
+    }
     private void recompute() {
         costs = List.of();
         if (target == null) { diagram = null; machines = Map.of(); spare = Map.of(); stress = 0; return; }
@@ -288,13 +304,15 @@ public class PlannerScreen extends Screen {
     void ghost() {
         if (target == null) say("elige");
         else if (Fantasma.active(spec())) Fantasma.stop();
-        else if (Fantasma.start(spec())) onClose();
-        else say("fantasma_nada");
+        else { boolean moved = whole(); if (Fantasma.start(spec())) { if (moved) Esquema.tell("completa"); onClose(); } else say("fantasma_nada"); }
     }
     void schematic() {
         if (target == null) { say("elige"); return; }
         PlanSpec p = spec();
         try {
+            if (whole()) { p = spec(); Esquema.tell("completa"); }
+            // Si ya habia una fantasma de esto mismo con otro acomodo, marcaria faltantes encima de lo que se pegue
+            if (Fantasma.other(p)) { Fantasma.stop(); Esquema.tell("otra_fantasma"); }
             String file = Esquema.save(p);
             status = file == null ? s("fantasma_nada") : s("esquema_listo", file);
         } catch (java.io.IOException e) {

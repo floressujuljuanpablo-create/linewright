@@ -156,8 +156,9 @@ public final class Vigia {
         if (be instanceof MechanicalCrafterBlockEntity c) return l.isAreaLoaded(be.getBlockPos(), 1) && RecipeGridHandler.getTargetingCrafter(c) == null;     // de cada grupo, solo el que entrega
         if (be instanceof SawBlockEntity) return be.getBlockState().getValue(BlockStateProperties.FACING) == Direction.UP;
         return be instanceof BasinOperatingBlockEntity || be instanceof DeployerBlockEntity || be instanceof MillstoneBlockEntity
-                || be instanceof SpoutBlockEntity || be instanceof CrushingWheelControllerBlockEntity;
+                || be instanceof SpoutBlockEntity || be instanceof CrushingWheelControllerBlockEntity || id(be).equals(Addon.MILL);
     }
+    private static String id(BlockEntity be) { return BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).toString(); }
 
     /** Un surtidor o unas trituradoras son de esta fabrica si las mueve o las alimenta una pieza de su red. */
     private static boolean ours(Level l, Set<BlockPos> net, BlockEntity be) {
@@ -535,6 +536,8 @@ public final class Vigia {
             if (t == AllFanProcessingTypes.HAUNTING) return "create:haunting";
             if (t == AllFanProcessingTypes.BLASTING) return "linewright:ventilador_lava";
             if (t == AllFanProcessingTypes.SMOKING) return "linewright:ventilador_fuego";
+            var other = t == null ? null : com.simibubi.create.api.registry.CreateBuiltInRegistries.FAN_PROCESSING_TYPE.getKey(t);
+            if (other != null && Solver.machineFor(other).toString().equals("create:encased_fan")) return other.toString();
         }
         return null;
     }
@@ -561,7 +564,35 @@ public final class Vigia {
                     m.op = op("create:pressing", m.rpm, 0, 0);
                 }
                 belt(m, st);
+            } else if (id(be).equals(Addon.SLICER)) {
+                IItemHandler hand = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, m.pos, null);
+                ItemStack tool = hand == null || hand.getSlots() == 0 ? ItemStack.EMPTY : hand.getStackInSlot(0), st = under(l, m, m.pos.below(2));
+                if (!ItemStack.isSameItemSameComponents(st, m.asked) || st.isEmpty()) {
+                    m.asked = st.copy();
+                    ItemStack o = ItemStack.EMPTY;
+                    if (!st.isEmpty()) for (var h : l.getRecipeManager().getRecipes()) if (BuiltInRegistries.RECIPE_TYPE.getKey(h.value().getType()) instanceof net.minecraft.resources.ResourceLocation t && t.toString().equals("sliceanddice:cutting")
+                            && !h.value().getIngredients().isEmpty() && h.value().getIngredients().get(0).test(st)) { o = h.value().getResultItem(l.registryAccess()); break; }
+                    m.answer = o.isEmpty() ? null : Thing.of(o.getItem());
+                    m.count = Math.max(1, o.getCount());
+                    m.op = op("sliceanddice:cutting", m.rpm, 0, 0);
+                }
+                if (!tool.isEmpty()) m.extra = Thing.of(tool.getItem());
+                else if (!st.isEmpty()) { m.stop(Causa.FALTA, m.extra); return; }
+                belt(m, st);
             }
+        } else if (id(be).equals(Addon.MILL)) {
+            IItemHandler inv = l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, m.pos, null);
+            if (inv == null || inv.getSlots() == 0) return;
+            ItemStack in = inv.getStackInSlot(0);
+            for (int i = 1; i < inv.getSlots(); i++) {
+                ItemStack o = inv.getStackInSlot(i);
+                if (o.isEmpty()) continue;
+                m.out = Thing.of(o.getItem());
+                m.op = op("createaddition:rolling", m.rpm, 0, 0);
+                if (o.getCount() >= Math.min(o.getMaxStackSize(), inv.getSlotLimit(i))) { m.stop(Causa.LLENO, m.out); return; }
+            }
+            if (in.isEmpty()) m.stop(Causa.FALTA, m.in);
+            else { m.busy = true; m.took(in); }
         } else if (be instanceof DeployerBlockEntity d) deployer(l, m, d);
         else if (be instanceof MillstoneBlockEntity mill) {
             ItemStack in = mill.inputInv.getStackInSlot(0);

@@ -161,15 +161,9 @@ public final class Traza {
                 h.x += w + 1;
             }
             case "create:encased_fan" -> {
-                String[] medium = switch (stage) {
-                    case "linewright:ventilador_lava" -> new String[]{"minecraft:lava", "minecraft:lava_bucket"};
-                    case "create:splashing" -> new String[]{"minecraft:water", "minecraft:water_bucket"};
-                    case "linewright:ventilador_fuego" -> new String[]{"minecraft:campfire", ""};
-                    case "create:haunting" -> new String[]{"minecraft:soul_campfire", ""};
-                    default -> null;
-                };
+                Addon.Medio medium = Addon.medium(stage);
                 h.put(0, 0, 0, machine, "facing", "south");
-                if (medium != null) h.put(0, 0, 1, block(medium[0]), medium[1].isEmpty() ? ItemStack.EMPTY : PlanData.stackOf(ResourceLocation.parse(medium[1])));
+                if (medium != null) h.put(0, 0, 1, block(medium.block().toString()), medium.block().equals(medium.item()) ? ItemStack.EMPTY : PlanData.stackOf(medium.item()));
                 h.put(0, 0, 2, "create:depot");
                 h.x += 2;
             }

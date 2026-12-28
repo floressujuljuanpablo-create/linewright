@@ -124,7 +124,7 @@ final class Fuente {
         b.ends.remove(0);
         b.take(e);
         // Dos de pasillo, para poder llenar los barriles del frente
-        int z = (alone ? 0 : b.box()[2]) - 5;
+        int z = (alone ? 0 : b.box()[2]) - 6;
 
         // Los que multiplican: cada eje lleva un engrane chico y uno grande, y va dando la vuelta para no tocar a los demas
         int[][] line = {{Y, z}, {Y + 1, z + 1}, {Y, z + 2}, {Y - 1, z + 1}};
@@ -160,20 +160,21 @@ final class Fuente {
             for (int i = 0; i < first - left && put < many; i++, put++) l.add(k == 0 ? first - 1 - i : left + i);
             row(l, to, ((n + k) % 2 == 0) != back ? -1 : 1);
         }
+        for (BlockPos p : pool) for (Direction d : Direction.Plane.HORIZONTAL) if (!pool.contains(p.relative(d))) glass(p.getX() + d.getStepX(), p.getZ() + d.getStepZ());
         return many;
     }
 
-    /** Una fila de ruedas con su canal. way = hacia donde corre el agua a lo largo de z. */
+    /** Por donde corre el agua de todas las filas: el vidrio va alrededor. */
+    private final java.util.Set<BlockPos> pool = new java.util.LinkedHashSet<>();
+    /** Una fila de ruedas con su canal. way = hacia donde corre el agua a lo largo de z. El agua se echa a un lado de las ruedas, no debajo: ahi si llega la cubeta. */
     private void row(List<Integer> xs, int z, int way) {
         int a = xs.stream().mapToInt(q -> q).min().orElseThrow(), e = xs.stream().mapToInt(q -> q).max().orElseThrow();
         for (int q = a; q <= e; q++) {
             big(q, Y, z, WHEEL, "axis", "x", "extension", q > a ? "true" : "false");
-            for (int d = -1; d <= 1; d++) stone(q, z + d);
+            for (int d = -2; d <= 1; d++) { stone(q, z + d * way); pool.add(new BlockPos(q, 1, z + d * way)); }
             // Entre dos fuentes la de en medio se llena sola
-            if ((q - a) % 2 == 0 || q == e) b.put(q, 1, z - way, "minecraft:water");
-            glass(q, z - 2); glass(q, z + 2);
+            if (((q - a) % 2 == 0 || q == e) && b.free(q, 1, z - 2 * way)) b.put(q, 1, z - 2 * way, "minecraft:water");
         }
-        for (int d = -1; d <= 1; d++) { glass(a - 1, z + d); glass(e + 1, z + d); }
     }
     private void stone(int x, int z) { if (b.free(x, 0, z)) b.put(x, 0, z, "minecraft:stone_bricks"); }
     private void glass(int x, int z) { if (b.free(x, 1, z)) b.put(x, 1, z, "minecraft:glass"); }

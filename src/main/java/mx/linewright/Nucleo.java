@@ -174,16 +174,23 @@ final class Nucleo {
     private void sequence(Unidad u) {
         Bandas.Step s = u.s;
         List<Solver.Node.Paso> l = s.node.passes;
-        int f = u.side, a = u.paused ? 3 : 2, last = a + l.size() + 1;
-        BlockPos head = at(f, 1, 2, u.slot(1));
-        for (int k = 1; k <= last; k++) {
+        int f = u.side, a = u.paused ? 3 : 2, last = u.wide - 1;
+        // La sierra parte la banda: lo que corta sigue en la de adelante
+        int[] spots = spots(s, a);
+        Set<Integer> saws = new TreeSet<>();
+        for (int i = 0; i < spots.length; i++) if (cuts(l.get(i))) saws.add(spots[i]);
+        for (int k = 1, start = 1; k <= last; k++) {
+            if (saws.contains(k)) { set(f, 1, 2, u.slot(k), "create:mechanical_saw", "facing", "up", "axis_along_first", "true"); start = k + 1; continue; }
+            int stop = start;
+            while (stop < last && !saws.contains(stop + 1)) stop++;
+            BlockPos head = at(f, 1, 2, u.slot(start));
             CompoundTag c = new CompoundTag();
             c.putString("id", "create:belt");
-            c.putBoolean("IsController", k == 1);
-            c.putInt("Length", last);
-            c.putInt("Index", k - 1);
+            c.putBoolean("IsController", k == start);
+            c.putInt("Length", stop - start + 1);
+            c.putInt("Index", k - start);
             c.put("Controller", new IntArrayTag(new int[]{head.getX(), head.getY(), head.getZ()}));
-            set(f, 1, 2, u.slot(k), Traza.block("create:belt", "facing", ahead(u.way).getName(), "slope", "horizontal", "part", k == 1 ? "start" : k == last ? "end" : "middle"), PlanData.stackOf(ResourceLocation.parse("create:belt_connector")), c);
+            set(f, 1, 2, u.slot(k), Traza.block("create:belt", "facing", ahead(u.way).getName(), "slope", "horizontal", "part", k == start ? "start" : k == stop ? "end" : "middle"), PlanData.stackOf(ResourceLocation.parse("create:belt_connector")), c);
         }
         // Con varias a medias ya no entra otra: si no, se juntan mas de las que alcanza a terminar
         set(f, 1, 3, u.slot(0), "create:stockpile_switch", "facing", "west", "target", "wall");
@@ -198,7 +205,7 @@ final class Nucleo {
         ListTag points = new ListTag();
         for (int i = 0; i < hold.size(); i++) points.add(depot(f, u, new int[]{i + 1, 0}, hold.get(i), 16, arm));
         for (int i = 0; i < l.size(); i++) {
-            int z = u.slot(a + 1 + i);
+            int z = u.slot(spots[i]);
             switch (l.get(i).stage().getPath()) {
                 case "deploying" -> {
                     set(f, 1, 4, z, "create:deployer", "facing", "down", "axis_along_first", "true");
@@ -209,10 +216,18 @@ final class Nucleo {
                     points.add(point("create:deployer", "DEPOSIT", at(f, 1, 4, z).subtract(arm)));
                 }
                 case "filling" -> set(f, 1, 4, z, "create:spout");
+                case "cutting" -> {}
                 default -> set(f, 1, 4, z, "create:mechanical_press", "facing", "east");
             }
         }
         if (!hold.isEmpty()) arm(f, u.slot(turn + 1), points);
+    }
+    static boolean cuts(Solver.Node.Paso p) { return p.stage().getPath().equals("cutting"); }
+    /** Donde va cada maquina de una secuencia: despues de una sierra se deja un lugar para que arranque la otra banda. */
+    private static int[] spots(Bandas.Step s, int a) {
+        int[] r = new int[s.node.passes.size()];
+        for (int i = 0, p = a + 1; i < r.length; i++, p++) { r[i] = p; if (cuts(s.node.passes.get(i))) p++; }
+        return r;
     }
     /** En que lugar de una secuencia baja el giro para el brazo: bajo la ultima maquina que lo lleva. */
     private static int armed(Unidad u) { return u.taps[u.taps.length - 1][0]; }
@@ -222,6 +237,9 @@ final class Nucleo {
         return c;
     }
 
+    /** Todo lo que se trae entra por una fila de barriles al frente; una banda lo junta y un tiro de aire lo sube al almacen. */
+    private boolean front = true;
+    private static final int LINE = 17;
     private final Bandas b;
     private final int L;
     private final List<Bandas.Step> steps;
@@ -247,11 +265,19 @@ final class Nucleo {
 
     /** El arreglo que menos terreno ocupa de los que caben; null si ninguno se pudo. */
     static Bandas best(java.util.function.Supplier<Bandas> fresh, Espacio e, int rpm) {
+        Bandas best = best(fresh, e, rpm, true);
+        if (best != null && best.fits) return best;
+        // Sin la fila del frente ocupa menos
+        Bandas small = best(fresh, e, rpm, false);
+        return best == null || small != null && small.fits ? small : best;
+    }
+    private static Bandas best(java.util.function.Supplier<Bandas> fresh, Espacio e, int rpm, boolean front) {
         Bandas best = null;
         double cost = 0;
         for (int l = 1; l <= LONGEST; l++) {
             Bandas b = fresh.get();
             Nucleo n = new Nucleo(b, l);
+            n.front = front;
             n.rpm = rpm;
             if (!n.plan()) { com.mojang.logging.LogUtils.getLogger().debug("Linewright: hub layout {} does not fit", l); continue; }
             n.build();
@@ -295,7 +321,7 @@ final class Nucleo {
 
     /** Lo que se trae y solo usa una maquina que lo puede recibir de un barril encima: no pasa por el almacen. */
     private boolean near(Bandas.Step s, Bandas.Net n) {
-        if (!raw(n) || b.farmed(n.thing) || steps.stream().filter(q -> q.in.contains(n)).count() != 1) return false;
+        if (front || !raw(n) || b.farmed(n.thing) || steps.stream().filter(q -> q.in.contains(n)).count() != 1) return false;
         return s.kind == Bandas.Kind.SAW || s.kind == Bandas.Kind.MILL || pair(s) && feeds(s).get(1) == n;
     }
     /** No lo hace ninguna maquina de la linea: se trae, o sale de un paso a mano. */
@@ -350,7 +376,7 @@ final class Nucleo {
             case SAW -> { u.wide = 2; u.taps = new int[][]{{0, 2}}; }
             case FAN -> { u.wide = 2; u.taps = new int[][]{{0, 1}}; }
             case BASIN -> { u.wide = pair(s) ? 3 : 2; u.taps = wet ? new int[][]{{0, 0}, {1, 0}} : new int[][]{{pair(s) ? 1 : 0, 0}}; }
-            case DEPOT -> { u.wide = 2; u.taps = wet ? new int[][]{{1, 0}} : new int[][]{{0, 0}}; }
+            case DEPOT -> { u.wide = 2; u.taps = wet ? new int[][]{{1, 0}} : new int[][]{{0, Addon.slicer(s) ? 1 : 0}}; }
             case DEPLOYER -> { u.wide = 3; u.taps = s.in.size() > 1 ? new int[][]{{0, 0}, {1, 2}, {2, 0}} : new int[][]{{0, 0}, {2, 0}}; u.first = Cara.NADA; u.last = s.in.size() > 1 ? Cara.EMBUDO : Cara.NADA; }
             case SEQUENCE -> {
                 // Interruptor, lo que empieza, interruptor si regresa, lo que va a medias, las maquinas, y la vuelta al almacen
@@ -358,7 +384,13 @@ final class Nucleo {
                 u.wide = a + n + 2;
                 List<int[]> l = new ArrayList<>(List.of(new int[]{1, 4}));
                 if (wet) l.add(new int[]{a, 0});
-                for (int i = wet ? 1 : 0; i < n; i++) l.add(new int[]{a + 1 + i, 0});
+                int p = a + 1;
+                for (Solver.Node.Paso x : s.node.passes) {
+                    if (cuts(x)) { l.add(new int[]{p++, 2}); l.add(new int[]{p, 4}); }
+                    else if (!x.stage().getPath().equals("filling")) l.add(new int[]{p, 0});
+                    p++;
+                }
+                u.wide = p + 1;
                 u.taps = l.toArray(int[][]::new);
                 u.first = Cara.INTERRUPTOR; u.last = Cara.EMBUDO;
                 return u;
@@ -502,6 +534,7 @@ final class Nucleo {
         b.step = -1;
         glass();
         riser();
+        if (front) entry();
         Granja.build(b, farms, rpm, top * PITCH + 3, b::sign);
         apart();
     }
@@ -530,7 +563,11 @@ final class Nucleo {
         switch (s.kind) {
             case DEPOT, FAN -> {
                 set(f, 1, 2, z, "create:depot");
-                if (s.kind == Bandas.Kind.DEPOT) set(f, 1, 4, z, s.machine, "facing", "east");
+                if (s.kind == Bandas.Kind.DEPOT) {
+                    set(f, 1, 4, z, s.machine, "facing", "east");
+                    // Cuchillos de repuesto: el que se gasta se cambia solo
+                    if (Addon.slicer(s) && Addon.knife(s) != null) { set(f, 1, 4, z1, "minecraft:hopper", "facing", ahead(-u.way).getName()); b.barrels.add(new Traza.Barril(at(f, 1, 4, z1), Addon.knife(s), "raw")); }
+                }
                 else {
                     CompoundTag c = Bandas.only("create:funnel", raw.get(0));
                     c.putInt("FilterAmount", 16); c.putBoolean("UpTo", true);
@@ -561,7 +598,7 @@ final class Nucleo {
                 if (end) { chute(f, 1, 1, z1); barrel(f, 1, 0, z1, List.of(s.node.thing), use); } else hopper(f, 1, z1, false);
             }
             case MILL -> {
-                set(f, 1, 2, z, s.machine);
+                set(f, 1, 2, z, s.machine, "facing", "east");
                 hopper(f, 1, z, end);
                 if (end) barrel(f, 1, 0, z, List.of(s.node.thing), use);
             }
@@ -666,12 +703,110 @@ final class Nucleo {
         for (int k = b.farms.size() - 1; k >= 0; k--) { Thing t = b.farms.get(k).thing; if (b.farms.get(k).type.toString().equals(Granja.TREES)) { l.remove(t); l.add(t); } }
         for (Solver.Node n : b.farms) if (n.type.toString().equals(Granja.DRILL)) { l.remove(n.thing); l.add(n.thing); }
         int y = top * PITCH + 4;
+        if (front) {
+            for (Thing t : l) if (!b.farmed(t)) line.add(t);
+            l.removeAll(line);
+            if (line.size() > LINE) { if (b.clash == null) b.clash = "demasiados materiales para la fila del frente"; return; }
+        }
         cells(List.copyOf(l), y, (t, p) -> {
             for (Solver.Node n : b.farms) if (n.thing.equals(t)) farms.put(n, new BlockPos(p.getX(), y + 1, p.getZ()));
             b.put(p.getX(), y, p.getZ(), "minecraft:hopper", "facing", "down");
             b.put(p.getX(), y + 1, p.getZ(), "minecraft:barrel", "facing", "up");
             if (!b.farmed(t)) b.barrels.add(new Traza.Barril(new BlockPos(p.getX(), y + 1, p.getZ()), t, "raw"));
         });
+        if (!line.isEmpty()) eyes(y);
+    }
+    /** Lo que se mete por el frente. */
+    private final List<Thing> line = new ArrayList<>();
+    private static final BlockPos MOUTH = new BlockPos(1, 0, 0);
+    /** Un interruptor por material encima del almacen: cuando ya hay bastante, avisa por enlace a su barril del frente. */
+    private void eyes(int y) {
+        List<BlockPos> free = new ArrayList<>();
+        for (int z = 0; z < L; z++) for (int x = 0; x < WIDE; x++) {
+            BlockPos p = new BlockPos(x, y, z);
+            boolean ok = !p.atY(0).equals(MOUTH) && b.free(x, y, z);
+            // Junto a la tolva de una granja la apagaria
+            for (Direction d : Direction.Plane.HORIZONTAL) ok &= !b.is(p.relative(d), "minecraft:hopper");
+            if (ok) free.add(p);
+        }
+        if (free.size() < line.size()) { if (b.clash == null) b.clash = "no caben los interruptores"; return; }
+        for (int i = 0; i < line.size(); i++) {
+            BlockPos p = free.get(i);
+            Thing t = line.get(i);
+            b.put(p.getX(), y, p.getZ(), Traza.block("create:stockpile_switch", "facing", "north", "target", "floor"), ItemStack.EMPTY);
+            b.data(p.getX(), y, p.getZ(), gauge(t, much(t)));
+            link(p.above(), t, false);
+        }
+    }
+    /** Cuanto se junta en el almacen de algo que se trae. */
+    private int much(Thing t) {
+        long need = 0;
+        for (Bandas.Step s : steps) for (int k = 0; k < s.node.children.size(); k++) if (s.node.children.get(k).thing.equals(t) && k < s.node.amounts.size()) need += s.node.amounts.get(k);
+        return Math.max(enough(t, need), (int) Math.min(64, need));
+    }
+    private void link(BlockPos p, Thing t, boolean receiver) {
+        b.put(p.getX(), p.getY(), p.getZ(), "create:redstone_link", "facing", "up", "receiver", receiver ? "true" : "false");
+        CompoundTag c = new CompoundTag();
+        c.putString("id", "create:redstone_link");
+        c.put("FrequencyFirst", Bandas.item(t));
+        c.put("FrequencyLast", Bandas.item(steps.get(steps.size() - 1).node.thing));
+        c.putBoolean("Transmitter", !receiver);
+        b.data(p.getX(), p.getY(), p.getZ(), c);
+    }
+    /**
+     * La fila del frente. De los barriles a una banda, un escalon hacia arriba, y un tiro con ventilador que sube todo hasta otra banda que lo deja caer en el almacen.
+     * Cuatro columnas fijas: 1 el tiro, 2 y 3 el escalon, 4 en adelante los barriles. El giro sale de la misma punta, que ahora queda al frente de todo.
+     */
+    private void entry() {
+        if (line.isEmpty()) return;
+        b.step = -1;
+        int f = b.box()[2], z = f - 2, high = top * PITCH + 5, n = Math.max(2, line.size());
+        BlockPos e = b.ends.remove(0);
+        for (int q = e.getZ() - 1; q >= z - 2; q--) if (q == f - 1) piece(4, 0, q, "create:cogwheel", "z"); else piece(4, 0, q, "create:shaft", "z");
+        b.ends.add(new BlockPos(4, 0, z - 2));
+        for (int x : new int[]{1, 2, 3, 5}) piece(x, 0, f - 1, "create:cogwheel", "z");
+        piece(3, 1, f - 1, "create:cogwheel", "z");
+        piece(5, 1, f - 1, "create:cogwheel", "z");
+        // Los barriles y su banda
+        run(new BlockPos(4 + n - 1, 1, z), Direction.WEST, n, false, 5);
+        for (int i = 0; i < line.size(); i++) {
+            int x = 4 + i;
+            Thing t = line.get(i);
+            b.put(x, 1, z - 1, "create:andesite_casing");
+            b.put(x, 2, z - 1, "minecraft:barrel", "facing", "north");
+            b.barrels.add(new Traza.Barril(new BlockPos(x, 2, z - 1), t, "raw"));
+            b.put(x, 2, z, "create:brass_belt_funnel", "facing", "south", "shape", "pushing");
+            CompoundTag c = Bandas.only("create:funnel", t);
+            c.putInt("FilterAmount", Math.clamp(much(t) / 4, 1, 16)); c.putBoolean("UpTo", true);
+            b.data(x, 2, z, c);
+            link(new BlockPos(x, 3, z), t, true);
+        }
+        run(new BlockPos(3, 1, z), Direction.WEST, 2, true, Integer.MIN_VALUE);
+        // El tiro
+        piece(1, 0, z, "create:gearbox", "x");
+        b.put(1, 1, z, "create:encased_fan", "facing", "up");
+        for (int y = 2; y < high; y++) b.put(1, y, z, "create:chute", "facing", "down", "shape", "normal");
+        run(new BlockPos(1, high, z), Direction.SOUTH, -z, false, -2);
+        for (int y = high; y >= high - 1; y--) b.put(1, y, 0, "create:chute", "facing", "down", "shape", "normal");
+        piece(4, high - 1, -2, "create:shaft", "y");
+        piece(4, high, -2, "create:gearbox", "z");
+        for (int x = 2; x <= 3; x++) piece(x, high, -2, "create:shaft", "x");
+    }
+    private void piece(int x, int y, int z, String id, String axis) { b.put(x, y, z, id, "axis", axis); }
+    /** Una banda desde head hacia way. up = sube un bloque en cada paso; pulley = la x o la z donde ademas recibe giro. */
+    private void run(BlockPos head, Direction way, int length, boolean up, int pulley) {
+        for (int i = 0; i < length; i++) {
+            BlockPos p = head.relative(way, i).above(up ? i : 0);
+            CompoundTag c = new CompoundTag();
+            c.putString("id", "create:belt");
+            c.putBoolean("IsController", i == 0);
+            c.putInt("Length", length);
+            c.putInt("Index", i);
+            c.put("Controller", new IntArrayTag(new int[]{head.getX(), head.getY(), head.getZ()}));
+            boolean mid = (way.getAxis() == Direction.Axis.X ? p.getX() : p.getZ()) == pulley;
+            b.put(p.getX(), p.getY(), p.getZ(), Traza.block("create:belt", "facing", way.getName(), "slope", up ? "upward" : "horizontal", "part", i == 0 ? "start" : i == length - 1 ? "end" : mid ? "pulley" : "middle"), PlanData.stackOf(ResourceLocation.parse("create:belt_connector")));
+            b.data(p.getX(), p.getY(), p.getZ(), c);
+        }
     }
     /** Encima del almacen, para cada cosa una entrada y junto el interruptor que la apaga, sin que uno apague la de otro. */
     private void cells(List<Thing> l, int y, java.util.function.BiConsumer<Thing, BlockPos> entry) {
@@ -748,13 +883,16 @@ final class Nucleo {
                 if (k < u.s.wide) { gearbox(f, 2, 3, s, "y"); cog(f, 3, 3, s, "x"); }
                 else armed(f, s);
             }
-            case MILL -> { gearbox(f, 2, 3, s, "x"); cog(f, 2, 2, s, "y"); }
+            case MILL -> { gearbox(f, 2, 3, s, "x"); if (Addon.mill(u.s)) gearbox(f, 2, 2, s, "z"); else cog(f, 2, 2, s, "y"); }
             case SAW, WHEELS -> { gearbox(f, 2, 3, s, "x"); gearbox(f, 2, 2, s, "z"); }
             case SEQUENCE -> {
                 int a = u.paused ? 3 : 2;
                 if (k == a) { pump(f, s, u.slot(a + 1), 4, u.s); return; }
                 gearbox(f, 2, 3, s, "x");
-                if (k == 1) { gearbox(f, 2, 2, s, "z"); return; }
+                int[] spots = spots(u.s, a);
+                boolean flat = k == 1;
+                for (int i = 0; i < spots.length; i++) if (cuts(u.s.node.passes.get(i)) && (k == spots[i] || k == spots[i] + 1)) flat = true;
+                if (flat) { gearbox(f, 2, 2, s, "z"); return; }
                 gearbox(f, 2, 4, s, "z");
                 if (k == armed(u) && u.s.node.passes.stream().anyMatch(p -> p.with() != null && !p.with().isFluid())) { shaft(f, 2, 2, s, "y"); cog(f, 2, 1, s, "y"); }
             }
@@ -766,7 +904,7 @@ final class Nucleo {
                     return;
                 }
                 gearbox(f, 2, 3, s, "x");
-                if (u.s.machine.endsWith("mixer")) cog(f, 2, 4, s, "y"); else gearbox(f, 2, 4, s, "z");
+                if (u.s.machine.endsWith("mixer") || Addon.slicer(u.s)) cog(f, 2, 4, s, "y"); else gearbox(f, 2, 4, s, "z");
             }
             case FAN -> { gearbox(f, 2, 3, s, "y"); shaft(f, 3, 3, s, "x"); gearbox(f, 4, 3, s, "z"); gearbox(f, 4, 2, s, "z"); }
             case DEPLOYER -> {
@@ -802,10 +940,15 @@ final class Nucleo {
         b.ends.add(new BlockPos(x, 0, z - 1));
     }
 
-    private final List<BlockPos> pools = new ArrayList<>();
-    private void wet(int f, int s) { for (int d = -1; d <= 1; d += 2) pools.add(at(f, 2, 2, s + d)); pools.add(at(f, 2, 1, s)); }
-    /** Vidrio donde el agua o la lava se podria salir. */
-    private void glass() { for (BlockPos p : pools) if (b.free(p.getX(), p.getY(), p.getZ())) b.put(p.getX(), p.getY(), p.getZ(), "minecraft:glass"); }
+    private final Map<BlockPos, String> pools = new LinkedHashMap<>();
+    private void wet(int f, int s) { for (int d = -1; d <= 1; d += 2) pools.put(at(f, 2, 2, s + d), way(f, Direction.SOUTH)); pools.putIfAbsent(at(f, 2, 1, s), ""); }
+    /** Donde el agua o la lava se podria salir: vidrio abajo, y a los lados puertas de valla abiertas, que la detienen y dejan pasar la cubeta. Esa madera no se quema. */
+    private void glass() {
+        pools.forEach((p, open) -> {
+            if (!b.free(p.getX(), p.getY(), p.getZ())) return;
+            if (open.isEmpty()) b.put(p.getX(), p.getY(), p.getZ(), "minecraft:glass"); else b.put(p.getX(), p.getY(), p.getZ(), "minecraft:crimson_fence_gate", "facing", open, "open", "true");
+        });
+    }
 
     /** Las maquinas de los pasos a mano, a un lado. */
     private void apart() {

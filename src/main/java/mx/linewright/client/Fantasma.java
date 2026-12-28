@@ -82,6 +82,8 @@ final class Fantasma {
         return true;
     }
     static void stop() { if (at != null || back != null) Equipo.left(); back = null; spec = null; at = null; base = shown = null; placing = false; save(); }
+    /** Hay una puesta de ese mismo producto, pero con otro acomodo. */
+    static boolean other(PlanSpec p) { return spec != null && spec.target().equals(p.target()) && !active(p); }
     /** Al salir del mundo: se olvida de la pantalla, pero queda guardada. */
     static void leave() { back = null; held = null; spec = null; at = null; base = shown = null; placing = false; loaded = false; }
     /** Cambiaron las recetas: se vuelve a trazar. */
