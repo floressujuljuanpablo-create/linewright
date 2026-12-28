@@ -309,7 +309,9 @@ public class Solver {
         if (byOutput.containsKey(o2)) return;
         List<In> in = new ArrayList<>(List.of(new In(List.of(Thing.of(BuiltInRegistries.ITEM.get(f))), n, false)));
         if (with != null) in.add(new In(List.of(Thing.of(with)), m, false));
-        add(new Rec("linewright:a_mano/" + o.getPath(), t, o2, yield, 1, 1, List.of(t), in, ""));
+        // Tenir y las demas recetas especiales de la mesa las hacen los ensambladores mecanicos, con dos casillas; la mezcladora no
+        boolean grid = CREATE && with != null && type.equals("minecraft:crafting");
+        add(new Rec("linewright:a_mano/" + o.getPath(), t, o2, yield, 1, 1, List.of(grid ? ResourceLocation.parse("linewright:crafter") : t), in, "", 0, grid ? slots(in) : 0, Map.of()));
     }
 
     private boolean bad, quiet;

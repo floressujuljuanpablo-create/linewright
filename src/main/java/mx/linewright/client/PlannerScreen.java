@@ -120,6 +120,13 @@ public class PlannerScreen extends Screen {
                 if (json != null) n.passes(json, ops);
             });
             ResourceLocation id = n.need.containsKey(ResourceLocation.parse("create:mechanical_crafter")) ? ResourceLocation.tryParse(n.recipe) : null;
+            if (id != null && id.getPath().startsWith("a_mano/")) {
+                n.shapeWide = n.children.size();
+                n.shape = new boolean[n.shapeWide];
+                java.util.Arrays.fill(n.shape, true);
+                n.cells(n.children.stream().map(c -> net.minecraft.world.item.crafting.Ingredient.of(c.thing.item())).toList());
+                continue;
+            }
             if (id == null || !(recipes.byKey(id).map(h -> (Object) h.value()).orElse(null) instanceof net.minecraft.world.item.crafting.ShapedRecipe r)) continue;
             n.shapeWide = r.getWidth();
             n.shape = new boolean[r.getIngredients().size()];
