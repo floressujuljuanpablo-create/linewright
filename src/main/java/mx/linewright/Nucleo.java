@@ -754,8 +754,8 @@ final class Nucleo {
         b.data(p.getX(), p.getY(), p.getZ(), c);
     }
     /**
-     * La fila del frente. De los barriles a una banda, un escalon hacia arriba, y un tiro con ventilador que sube todo hasta otra banda que lo deja caer en el almacen.
-     * Cuatro columnas fijas: 1 el tiro, 2 y 3 el escalon, 4 en adelante los barriles. El giro sale de la misma punta, que ahora queda al frente de todo.
+     * La fila del frente. De los barriles a una banda, de ahi por un embudo a un tiro con ventilador que sube todo hasta otra banda que lo deja caer en el almacen.
+     * Columnas fijas: 1 el tiro, 2 el embudo que lo llena, 4 en adelante los barriles. El giro sale de la misma punta, que ahora queda al frente de todo.
      */
     private void entry() {
         if (line.isEmpty()) return;
@@ -765,10 +765,9 @@ final class Nucleo {
         for (int q = e.getZ() - 1; q >= z - 2; q--) if (q == f - 1) piece(4, 0, q, "create:cogwheel", "z"); else piece(4, 0, q, "create:shaft", "z");
         b.ends.add(new BlockPos(4, 0, z - 2));
         for (int x : new int[]{1, 2, 3, 5}) piece(x, 0, f - 1, "create:cogwheel", "z");
-        piece(3, 1, f - 1, "create:cogwheel", "z");
         piece(5, 1, f - 1, "create:cogwheel", "z");
         // Los barriles y su banda
-        run(new BlockPos(4 + n - 1, 1, z), Direction.WEST, n, false, 5);
+        run(new BlockPos(4 + n - 1, 1, z), Direction.WEST, n + 2, 5);
         for (int i = 0; i < line.size(); i++) {
             int x = 4 + i;
             Thing t = line.get(i);
@@ -781,22 +780,22 @@ final class Nucleo {
             b.data(x, 2, z, c);
             link(new BlockPos(x, 3, z), t, true);
         }
-        run(new BlockPos(3, 1, z), Direction.WEST, 2, true, Integer.MIN_VALUE);
-        // El tiro
+        // El tiro: por abajo, donde sopla el ventilador, solo se le mete con un embudo
+        b.put(2, 2, z, "create:andesite_belt_funnel", "facing", "east", "shape", "pulling");
         piece(1, 0, z, "create:gearbox", "x");
         b.put(1, 1, z, "create:encased_fan", "facing", "up");
         for (int y = 2; y < high; y++) b.put(1, y, z, "create:chute", "facing", "down", "shape", "normal");
-        run(new BlockPos(1, high, z), Direction.SOUTH, -z, false, -2);
+        run(new BlockPos(1, high, z), Direction.SOUTH, -z, -2);
         for (int y = high; y >= high - 1; y--) b.put(1, y, 0, "create:chute", "facing", "down", "shape", "normal");
         piece(4, high - 1, -2, "create:shaft", "y");
         piece(4, high, -2, "create:gearbox", "z");
         for (int x = 2; x <= 3; x++) piece(x, high, -2, "create:shaft", "x");
     }
     private void piece(int x, int y, int z, String id, String axis) { b.put(x, y, z, id, "axis", axis); }
-    /** Una banda desde head hacia way. up = sube un bloque en cada paso; pulley = la x o la z donde ademas recibe giro. */
-    private void run(BlockPos head, Direction way, int length, boolean up, int pulley) {
+    /** Una banda desde head hacia way. pulley = la x o la z donde ademas recibe giro. */
+    private void run(BlockPos head, Direction way, int length, int pulley) {
         for (int i = 0; i < length; i++) {
-            BlockPos p = head.relative(way, i).above(up ? i : 0);
+            BlockPos p = head.relative(way, i);
             CompoundTag c = new CompoundTag();
             c.putString("id", "create:belt");
             c.putBoolean("IsController", i == 0);
@@ -804,7 +803,7 @@ final class Nucleo {
             c.putInt("Index", i);
             c.put("Controller", new IntArrayTag(new int[]{head.getX(), head.getY(), head.getZ()}));
             boolean mid = (way.getAxis() == Direction.Axis.X ? p.getX() : p.getZ()) == pulley;
-            b.put(p.getX(), p.getY(), p.getZ(), Traza.block("create:belt", "facing", way.getName(), "slope", up ? "upward" : "horizontal", "part", i == 0 ? "start" : i == length - 1 ? "end" : mid ? "pulley" : "middle"), PlanData.stackOf(ResourceLocation.parse("create:belt_connector")));
+            b.put(p.getX(), p.getY(), p.getZ(), Traza.block("create:belt", "facing", way.getName(), "slope", "horizontal", "part", i == 0 ? "start" : i == length - 1 ? "end" : mid ? "pulley" : "middle"), PlanData.stackOf(ResourceLocation.parse("create:belt_connector")));
             b.data(p.getX(), p.getY(), p.getZ(), c);
         }
     }
