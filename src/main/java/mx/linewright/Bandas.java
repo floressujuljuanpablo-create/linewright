@@ -115,6 +115,7 @@ public final class Bandas {
     }
     boolean is(BlockPos p, String id) { Traza.Pieza q = put.get(p); return q != null && BuiltInRegistries.BLOCK.getKey(q.state().getBlock()).toString().equals(id); }
     boolean free(int x, int y, int z) { return !put.containsKey(new BlockPos(x, y, z)); }
+    void clear(BlockPos p) { put.remove(p); data.remove(p); }
     Map<BlockPos, CompoundTag> data() { return data; }
     void data(int x, int y, int z, CompoundTag t) { data.put(new BlockPos(x, y, z), t); }
     private void shaft(int x, int y, int z, String axis) { put(x, y, z, "create:shaft", "axis", axis); }
@@ -403,7 +404,12 @@ public final class Bandas {
     static Thing first(Step s) { return s.in.stream().map(n -> n.thing).filter(t -> s.node.passes.stream().noneMatch(p -> t.equals(p.with()))).findFirst().orElse(null); }
 
     /** Lleva algo que tambien usa otro paso. La tolva de una cuenca junta cinco pilas antes de llenarse, y mientras a los demas no les llega nada; un brazo solo toma lo de una tanda. */
-    private boolean shared(Step s) { return s.in.stream().anyMatch(n -> steps.stream().anyMatch(q -> q != s && q.node.children.stream().anyMatch(c -> !c.keep && c.thing.equals(n.thing)))); }
+    private boolean shared(Step s) { return s.in.stream().anyMatch(n -> shared(s, n.thing, 0)); }
+    private boolean shared(Step s, Thing t, int deep) {
+        if (steps.stream().anyMatch(q -> q != s && q.node.children.stream().anyMatch(c -> !c.keep && c.thing.equals(t)))) return true;
+        // Lo que se hace aqui mismo se fija en de que se hace
+        return deep < 12 && steps.stream().filter(q -> q != s && q.node.thing.equals(t)).anyMatch(q -> q.node.children.stream().anyMatch(c -> !c.keep && shared(q, c.thing, deep + 1)));
+    }
 
     /** Mezclas de tres cosas o mas, o con algo compartido. */
     private boolean many(Step s) { return hub && s.fluids.size() < 2 && (s.in.size() + s.fluids.size() > 2 || shared(s)) && s.in.size() > 1 && s.in.size() <= 8 && !s.node.thing.isFluid(); }

@@ -540,6 +540,15 @@ final class Nucleo {
         glass();
         riser();
         if (front) entry();
+        // Una tolva bajo la banda que trae los materiales se los quedaria: ahi los cuchillos entran por arriba
+        for (BlockPos[] k : knives) if (b.is(k[1].above(), "create:belt")) {
+            BlockPos p = k[0].above();
+            Thing t = b.barrels.stream().filter(q -> q.pos().equals(k[1])).findFirst().orElseThrow().thing();
+            b.clear(k[1]);
+            b.put(p.getX(), p.getY(), p.getZ(), "minecraft:hopper", "facing", "down");
+            b.barrels.removeIf(q -> q.pos().equals(k[1]));
+            b.barrels.add(new Traza.Barril(p, t, "raw"));
+        }
         Granja.build(b, farms, rpm, top * PITCH + 3, b::sign);
         apart();
     }
@@ -571,11 +580,11 @@ final class Nucleo {
                 if (s.kind == Bandas.Kind.DEPOT) {
                     set(f, 1, 4, z, s.machine, "facing", "east");
                     // Cuchillos de repuesto: el que se gasta se cambia solo
-                    if (Addon.slicer(s) && Addon.knife(s) != null) { set(f, 1, 4, z1, "minecraft:hopper", "facing", ahead(-u.way).getName()); b.barrels.add(new Traza.Barril(at(f, 1, 4, z1), Addon.knife(s), "raw")); }
+                    if (Addon.slicer(s) && Addon.knife(s) != null) { knives.add(new BlockPos[]{at(f, 1, 4, z), at(f, 1, 4, z1)}); set(f, 1, 4, z1, "minecraft:hopper", "facing", ahead(-u.way).getName()); b.barrels.add(new Traza.Barril(at(f, 1, 4, z1), Addon.knife(s), "raw")); }
                 }
                 else {
                     CompoundTag c = Bandas.only("create:funnel", raw.get(0));
-                    c.putInt("FilterAmount", 16); c.putBoolean("UpTo", true);
+                    c.putInt("FilterAmount", (int) Math.clamp(Math.ceilDiv(s.node.count, 4L), 1, 16)); c.putBoolean("UpTo", true);
                     nbt(f, 1, 3, z, c);
                     Traza.Hoja h = new Traza.Hoja();
                     Traza.unit(h, s.node, s.stage, s.machine);
@@ -609,7 +618,14 @@ final class Nucleo {
             }
             case CRAFTER -> {
                 // Todos comparten lo que cae en el de arriba a la izquierda; el ultimo entrega al almacen, o al barril de afuera
-                hopper(f, 2, z, true);
+                Thing t0 = raw.get(0);
+                if (!raw(l.get(0)) || steps.stream().filter(q -> q.in.stream().anyMatch(n -> n.thing.equals(t0))).count() > 1) {
+                    // Una tolva juntaria cinco pilas, y para hacerlas se gastaria lo que otros pasos esperan: un tubo solo guarda lo de un par de tandas
+                    chute(f, 1, 2, z);
+                    CompoundTag c = Bandas.only("create:funnel", t0);
+                    c.putInt("FilterAmount", Math.min(64, 2 * s.high * s.wide)); c.putBoolean("UpTo", true);
+                    nbt(f, 1, 3, z, c);
+                } else hopper(f, 2, z, true);
                 int low = 2 - s.high;
                 // Con uno de ancho, por fuera baja el giro: la pieza sale por el de hasta abajo
                 boolean thin = end && s.wide == 1;
@@ -673,7 +689,14 @@ final class Nucleo {
     private int enough(Thing t, long count) {
         long most = 1;
         for (Bandas.Step s : steps) for (int i = 0; i < s.node.children.size(); i++) if (s.node.children.get(i).thing.equals(t) && i < s.node.amounts.size()) most = Math.max(most, (s.node.amounts.get(i) + Math.max(1, s.node.crafts) - 1) / Math.max(1, s.node.crafts));
-        return (int) Math.max(Math.min(64, 2 * most), Math.min(16, count));
+        // Mientras menos se guarde, menos se le quita a los demas pasos que usan lo mismo
+        return (int) Math.max(Math.min(64, 2 * most), Math.min(16, Math.ceilDiv(count, 4L)));
+    }
+    /** Cuanto gastan de algo estos pasos en todo el pedido. */
+    private static long used(Thing t, List<Bandas.Step> l) {
+        long need = 0;
+        for (Bandas.Step s : l) for (int k = 0; k < s.node.children.size(); k++) if (s.node.children.get(k).thing.equals(t) && k < s.node.amounts.size()) need += s.node.amounts.get(k);
+        return need;
     }
     private CompoundTag gauge(Thing t, int much) {
         CompoundTag c = Bandas.only("create:stockpile_switch", t);
@@ -701,7 +724,17 @@ final class Nucleo {
         for (int i = floor + 1; i <= top; i++) for (Unidad u : floors.get(i)) if (u.s != null && u.use == null) for (Bandas.Net n : u.s.in) if (!near(u.s, n)) l.add(n.thing);
         for (int i = floor + 1; i <= top; i++) for (Unidad u : floors.get(i)) if (u.s != null && u.use == null) l.remove(u.s.node.thing);
         int y = (top - floor) * PITCH;
-        cells(List.copyOf(l), y - 1, (t, p) -> { for (int h = 0; h <= 1; h++) { b.put(p.getX(), y - 1 + h, p.getZ(), "create:smart_chute", "powered", "false"); b.data(p.getX(), y - 1 + h, p.getZ(), Bandas.only("create:smart_chute", t)); } });
+        // Baja solo un poco de lo que se usa abajo, de pocos en pocos: si no, el piso de arriba se queda sin su parte
+        List<Bandas.Step> below = new ArrayList<>();
+        for (int i = floor + 1; i <= top; i++) for (Unidad u : floors.get(i)) if (u.s != null && u.use == null) below.add(u.s);
+        java.util.function.ToIntFunction<Thing> some = t -> enough(t, used(t, below));
+        cells(List.copyOf(l), y - 1, some, (t, p) -> {
+            for (int h = 0; h <= 1; h++) {
+                CompoundTag c = Bandas.only("create:smart_chute", t);
+                c.putInt("FilterAmount", Math.clamp(some.applyAsInt(t) / 2, 1, 16)); c.putBoolean("UpTo", true);
+                b.put(p.getX(), y - 1 + h, p.getZ(), "create:smart_chute", "powered", "false"); b.data(p.getX(), y - 1 + h, p.getZ(), c);
+            }
+        });
     }
     /** Hasta arriba, un barril para cada cosa que se trae y va al almacen. */
     private void fill() {
@@ -716,7 +749,7 @@ final class Nucleo {
             l.removeAll(line);
             if (line.size() > LINE) { if (b.clash == null) b.clash = "demasiados materiales para la fila del frente"; return; }
         }
-        cells(List.copyOf(l), y, (t, p) -> {
+        cells(List.copyOf(l), y, this::much, (t, p) -> {
             for (Solver.Node n : b.farms) if (n.thing.equals(t)) farms.put(n, new BlockPos(p.getX(), y + 1, p.getZ()));
             b.put(p.getX(), y, p.getZ(), "minecraft:hopper", "facing", "down");
             b.put(p.getX(), y + 1, p.getZ(), "minecraft:barrel", "facing", "up");
@@ -724,6 +757,8 @@ final class Nucleo {
         });
         if (!line.isEmpty()) eyes(y);
     }
+    /** Las rebanadoras y la tolva de sus cuchillos. */
+    private final List<BlockPos[]> knives = new ArrayList<>();
     /** Lo que se mete por el frente. */
     private final List<Thing> line = new ArrayList<>();
     private static final BlockPos MOUTH = new BlockPos(1, 0, 0);
@@ -748,8 +783,7 @@ final class Nucleo {
     }
     /** Cuanto se junta en el almacen de algo que se trae. */
     private int much(Thing t) {
-        long need = 0;
-        for (Bandas.Step s : steps) for (int k = 0; k < s.node.children.size(); k++) if (s.node.children.get(k).thing.equals(t) && k < s.node.amounts.size()) need += s.node.amounts.get(k);
+        long need = used(t, steps);
         return Math.max(enough(t, need), (int) Math.min(64, need));
     }
     private void link(BlockPos p, Thing t, boolean receiver) {
@@ -818,17 +852,15 @@ final class Nucleo {
         }
     }
     /** Encima del almacen, para cada cosa una entrada y junto el interruptor que la apaga, sin que uno apague la de otro. */
-    private void cells(List<Thing> l, int y, java.util.function.BiConsumer<Thing, BlockPos> entry) {
+    private void cells(List<Thing> l, int y, java.util.function.ToIntFunction<Thing> amount, java.util.function.BiConsumer<Thing, BlockPos> entry) {
         BlockPos[][] at = new BlockPos[l.size()][];
         looks = 3000;
         if (!cells(at, 0) && !comb(at)) { if (b.clash == null) b.clash = "no cabe lo que baja"; return; }
         for (int i = 0; i < at.length; i++) {
             Thing t = l.get(i);
             entry.accept(t, at[i][0]);
-            long need = 0;
-            for (Bandas.Step s : steps) for (int k = 0; k < s.node.children.size(); k++) if (s.node.children.get(k).thing.equals(t) && k < s.node.amounts.size()) need += s.node.amounts.get(k);
             b.put(at[i][1].getX(), y, at[i][1].getZ(), Traza.block("create:stockpile_switch", "facing", "north", "target", "floor"), ItemStack.EMPTY);
-            b.data(at[i][1].getX(), y, at[i][1].getZ(), gauge(t, Math.max(enough(t, need), (int) Math.min(64, need))));
+            b.data(at[i][1].getX(), y, at[i][1].getZ(), gauge(t, amount.applyAsInt(t)));
         }
     }
     private int looks;

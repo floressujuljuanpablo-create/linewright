@@ -99,6 +99,8 @@ class Medidas extends Cajon {
         Ui.fit(g, f, more, x + 28, y + 19, w - 48, Theme.MUTED);
         y += 39;
         if (spec.mini() && d.belts()) y = text(g, makes(spec, d), y, Theme.TEXT) + 3;
+        // Los pasos guardan un poco de lo suyo: con lo justo, a una fabrica de muchos pasos le faltan las ultimas piezas
+        if (spec.mini() && d.belts()) y = text(g, t("espacio_guarda"), y, Theme.MUTED) + 3;
         if (d.wheels() != 0) y = text(g, engine(d), y, d.wheels() > 0 ? Theme.TEXT : Theme.WARN) + 3;
         if (spec.keep() > 0 && d.belts()) y = text(g, d.keep() > 0 ? t("mantiene", d.keep(), d.keep() - Math.max(1, d.keep() / 4)) : t("mantiene_no"), y, d.keep() > 0 ? Theme.TEXT : Theme.WARN) + 3;
         if (!spec.style().isEmpty()) {

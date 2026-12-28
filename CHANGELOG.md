@@ -12,6 +12,8 @@
 - **Control Board.** A new wall screen that shows live what each marked factory makes, how many machines work and which one stopped. Boards side by side join into a larger screen.
 - **The ghost fits itself.** It shows in red the blocks in the way and how many have no ground under them. Sneak and right-click, and it arranges itself in the free space there is.
 - **The ghost factory is the same as the schematic.** Saving the schematic removes an old ghost of that item with another layout.
+- **Compact lines start sooner and waste less.** Each step keeps only a few pieces, floors share their materials and mixers take one of each, so a long line gives its first piece in minutes. The drawer reminds you to put in some extra.
+- When two mods make different things from the same item in the same machine, Linewright plans with the one the machine really makes.
 - A deployer that keeps its tool, such as a honeycomb block, also gets it from the front barrels.
 - **Its own creative tab.**
 - The box in the corner is sharp at any interface scale.
@@ -19,6 +21,8 @@
 - Fixed: steam engines pasted from a schematic did not join their shaft and never started.
 - Fixed: one-block-wide crafters at the end of a line had their barrel in the way of a cogwheel, so the whole line lost its compact layout.
 - Fixed: a deployer next to a crafter could turn a cogwheel the wrong way and stop the line.
+- Fixed: two mechanical arms side by side could jam the gears of a floor.
+- Fixed: some recipes of the slicer did not ask for a knife.
 - Fixed: lines with many arm trips promised more than they could make.
 
 ## 1.9.0

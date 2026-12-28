@@ -694,5 +694,6 @@
   "linewright.cartel.liquido": "ECHA AQUÍ",
   "linewright.esquema.completa": "Con cintas largas quedaban pasos por conectar a mano, así que se monta alrededor de un almacén.",
   "linewright.esquema.otra_fantasma": "La fábrica fantasma que tenías puesta era de otra disposición, así que la he quitado. Vuelve a ponerla para que coincida con este esquema.",
-  "linewright.gui.por_other": "Tráelo ya hecho: %s"
+  "linewright.gui.por_other": "Tráelo ya hecho: %s",
+  "linewright.gui.espacio_guarda": "La fábrica siempre guarda unas piezas dentro. Mete un poco de más de cada material, y más si tiene muchos pasos."
 }
