@@ -40,16 +40,35 @@ final class Carteles {
         // El canon no pone liquidos: un letrero junto a cada hueco
         for (Traza.Pieza p : d.parts()) {
             if (!(p.state().getBlock() instanceof LiquidBlock) || !p.state().getFluidState().isSource()) continue;
+            String bucket = PlanData.stackOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.state().getFluidState().getType().getBucket())).getHoverName().getString();
+            Direction door = null;
+            for (Direction f : Direction.Plane.HORIZONTAL) if (blocks.get(p.pos().relative(f)) instanceof BlockState s && s.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock) door = f;
+            BlockPos in = door == null ? null : p.pos().relative(door);
+            if (in != null && beside(p.pos(), in, door, bucket, blocks, data, taken)) continue;
             for (Direction f : Direction.values()) {
                 BlockState s = blocks.get(p.pos().relative(f));
                 if (f != Direction.UP && s != null && s.isSolid() && !(s.getBlock() instanceof net.minecraft.world.level.block.EntityBlock) && !(s.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock)
-                        && put(p.pos().relative(f), "cartel.liquido", PlanData.stackOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.state().getFluidState().getType().getBucket())).getHoverName().getString(), "orange", blocks, data, taken)) break;
+                        && put(p.pos().relative(f), "cartel.liquido", bucket, "orange", blocks, data, taken, in)) break;
             }
         }
     }
 
+    /** El letrero de un liquido, viendo hacia donde se para uno a echarlo: pegado a lo que haya junto a la trampilla. */
+    private static boolean beside(BlockPos wet, BlockPos in, Direction door, String name, Map<BlockPos, BlockState> blocks, Map<BlockPos, CompoundTag> data, Set<BlockPos> taken) {
+        Direction a = door.getClockWise(), z = door.getCounterClockWise();
+        for (BlockPos on : List.of(wet.below(), in.below(), in.relative(a), in.relative(z), wet.above(), in.above(), in.below().relative(a), in.below().relative(z), wet.below().relative(a), wet.below().relative(z), in.above().relative(a), in.above().relative(z))) {
+            BlockState s = blocks.get(on);
+            BlockPos p = on.relative(door);
+            if (s == null || !s.isSolid() || s.getBlock() instanceof LiquidBlock || s.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock || taken.contains(p) || taken.contains(p.relative(door))) continue;
+            write(p, door, "cartel.liquido", name, "orange", blocks, data, taken, in);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean put(BlockPos on, String key, String name, String color, Map<BlockPos, BlockState> blocks, Map<BlockPos, CompoundTag> data, Set<BlockPos> taken) { return put(on, key, name, color, blocks, data, taken, null); }
     /** En la cara mas despejada. */
-    private static boolean put(BlockPos on, String key, String name, String color, Map<BlockPos, BlockState> blocks, Map<BlockPos, CompoundTag> data, Set<BlockPos> taken) {
+    private static boolean put(BlockPos on, String key, String name, String color, Map<BlockPos, BlockState> blocks, Map<BlockPos, CompoundTag> data, Set<BlockPos> taken, BlockPos in) {
         BlockState base = blocks.get(on);
         if (base == null || !base.isSolid()) return false;
         Direction best = null;
@@ -63,14 +82,29 @@ final class Carteles {
             if (free > most) { most = free; best = f; }
         }
         if (best == null) return false;
-        BlockPos p = on.relative(best);
+        write(on.relative(best), best, key, name, color, blocks, data, taken, in);
+        return true;
+    }
+
+    private static final String[] ARROWS = {"↙", "↓", "↘", "←", "", "→", "↖", "↑", "↗"};
+    /** in = la trampilla por donde entra el liquido, para apuntarle con una flecha; null si no hay. */
+    private static void write(BlockPos p, Direction best, String key, String name, String color, Map<BlockPos, BlockState> blocks, Map<BlockPos, CompoundTag> data, Set<BlockPos> taken, BlockPos in) {
         taken.add(p);
         blocks.put(p, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, best));
         Font font = Minecraft.getInstance().font;
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("linewright." + key).copy());
         List<String> l = font.getSplitter().splitLines(name, WIDTH, Style.EMPTY).stream().map(t -> t.getString().strip()).toList();
-        for (int i = 0; i < l.size() && i < 3; i++) lines.add(Component.literal(i == 2 && l.size() > 3 ? l.get(i) + "…" : l.get(i)));
+        int most = in == null ? 3 : 1;
+        for (int i = 0; i < l.size() && i < most; i++) lines.add(Component.literal(i == most - 1 && l.size() > most ? l.get(i) + "…" : l.get(i)));
+        if (in != null) {
+            BlockPos v = in.subtract(p);
+            Direction right = best.getCounterClockWise();
+            int x = Integer.signum(v.getX() * right.getStepX() + v.getZ() * right.getStepZ()), y = Integer.signum(v.getY());
+            String arrow = ARROWS[(y + 1) * 3 + x + 1];
+            lines.add(Component.translatable("linewright.cartel.trampilla"));
+            lines.add(Component.literal(arrow + "  " + arrow + "  " + arrow));
+        }
         while (lines.size() < 4) lines.add(Component.empty());
         ListTag text = new ListTag(), blank = new ListTag();
         for (Component c : lines) { text.add(StringTag.valueOf(json(c))); blank.add(StringTag.valueOf(json(Component.empty()))); }
@@ -79,7 +113,6 @@ final class Carteles {
         back.put("messages", blank); back.putString("color", "black"); back.putBoolean("has_glowing_text", false);
         t.putString("id", "minecraft:sign"); t.put("front_text", front); t.put("back_text", back); t.putBoolean("is_waxed", false);
         data.put(p, t);
-        return true;
     }
     private static String json(Component c) { return Component.Serializer.toJson(c, Minecraft.getInstance().level.registryAccess()); }
 }

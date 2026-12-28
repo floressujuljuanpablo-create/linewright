@@ -581,7 +581,7 @@ public final class Bandas {
         if (r.s.kind != Kind.HAND && r.s.node.extra()) {
             put(1, 1, z, "create:brass_belt_funnel", "facing", "south", "shape", "retracted");
             data(1, 1, z, except("create:funnel", List.of(n.thing)));
-            barrel(1, 1, z - 1, "up", n.thing, Uso.EXTRA);
+            for (Thing t : r.s.node.leftovers()) barrel(1, 1, z - 1, "up", t, Uso.EXTRA);
         }
     }
     /** Un embudo de andesita pasa de uno en uno; si no alcanza se pone el de laton, que pasa pilas. */

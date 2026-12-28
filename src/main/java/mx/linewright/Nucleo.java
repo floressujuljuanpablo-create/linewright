@@ -347,7 +347,9 @@ final class Nucleo {
         for (Bandas.Step s : mine) { Unidad u = machine(s); if (s.mixed && s.kind == Bandas.Kind.CRAFTER && u.wall == null) return null; l.add(u); for (int i = 1; i < b.copies(s); i++) l.add(machine(s)); }
         // La materia prima que ademas es un producto
         if (from == 0) for (Solver.Node n : b.farms) if (n.want > 0) l.add(new Unidad(null, Bandas.Uso.END, n.thing));
-        if (mine.stream().anyMatch(s -> s.node.extra() && (use(s) == null || s.kind == Bandas.Kind.SEQUENCE))) l.add(new Unidad(null, Bandas.Uso.EXTRA, mine.get(0).node.thing));
+        // Si todo lo que sale de mas lo usa otro paso, no hace falta barril
+        List<Thing> over = over(mine);
+        if (!over.isEmpty()) l.add(new Unidad(null, Bandas.Uso.EXTRA, over.get(0)));
         // Lo que ademas se lleva a un paso a mano
         for (Bandas.Step s : mine) if (use(s) == null && b.steps.stream().anyMatch(q -> q.kind == Bandas.Kind.HAND && q.index > s.index && q.in.contains(s.out))) l.add(new Unidad(s, Bandas.Uso.HAND, s.node.thing));
         for (Bandas.Step s : mine) if (use(s) == null && s.out.want) l.add(new Unidad(s, Bandas.Uso.END, s.node.thing));
@@ -561,7 +563,7 @@ final class Nucleo {
             set(f, 1, 2, z, "create:brass_funnel", "facing", "east", "extracting", "true");
             nbt(f, 1, 2, z, u.use == Bandas.Uso.EXTRA ? Bandas.except("create:funnel", known()) : Bandas.only("create:funnel", u.thing));
             hopper(f, 1, z, true);
-            barrel(f, 1, 0, z, List.of(u.thing), u.use);
+            barrel(f, 1, 0, z, u.use == Bandas.Uso.EXTRA ? over(floors.get(floor).stream().filter(q -> q.s != null).map(q -> q.s).distinct().toList()) : List.of(u.thing), u.use);
             return;
         }
         Bandas.Step s = u.s;
@@ -710,6 +712,13 @@ final class Nucleo {
         nbt(f, 1, y, s, gauge(q.node.thing, enough(q.node.thing, q.node.count)));
     }
 
+    /** Lo que sale de mas en esos pasos y nadie mas usa. */
+    private List<Thing> over(List<Bandas.Step> l) {
+        Set<Thing> r = new LinkedHashSet<>();
+        for (Bandas.Step s : l) if (s.node.extra() && (use(s) == null || s.kind == Bandas.Kind.SEQUENCE)) r.addAll(s.node.leftovers());
+        r.removeAll(known());
+        return List.copyOf(r);
+    }
     private List<Thing> known() {
         Set<Thing> l = new LinkedHashSet<>();
         for (Bandas.Step s : steps) { for (Bandas.Net n : s.in) l.add(n.thing); l.add(s.node.thing); if (s.kind == Bandas.Kind.SEQUENCE) l.add(s.node.partial); }
@@ -724,6 +733,9 @@ final class Nucleo {
         Set<Thing> l = new LinkedHashSet<>();
         for (int i = floor + 1; i <= top; i++) for (Unidad u : floors.get(i)) if (u.s != null && u.use == null) for (Bandas.Net n : u.s.in) if (!near(u.s, n)) l.add(n.thing);
         for (int i = floor + 1; i <= top; i++) for (Unidad u : floors.get(i)) if (u.s != null && u.use == null) l.remove(u.s.node.thing);
+        // El desplegador a veces le pone otra tabla al engrane que acaba de hacer, y sale uno grande: que baje a donde se usan
+        if (makes(0, floor, "create:cogwheel", Bandas.Kind.DEPLOYER)) for (int i = floor + 1; i <= top; i++) for (Unidad u : floors.get(i))
+            if (u.s != null && u.use == null && use(u.s) == null && u.s.node.thing.id().toString().equals("create:large_cogwheel")) l.add(u.s.node.thing);
         int y = (top - floor) * PITCH;
         // Baja solo un poco de lo que se usa abajo, de pocos en pocos: si no, el piso de arriba se queda sin su parte
         List<Bandas.Step> below = new ArrayList<>();
@@ -736,6 +748,10 @@ final class Nucleo {
                 b.put(p.getX(), y - 1 + h, p.getZ(), "create:smart_chute", "powered", "false"); b.data(p.getX(), y - 1 + h, p.getZ(), c);
             }
         });
+    }
+    private boolean makes(int from, int to, String id, Bandas.Kind how) {
+        for (int i = from; i <= to; i++) for (Unidad u : floors.get(i)) if (u.s != null && u.s.kind == how && u.s.node.thing.id().toString().equals(id)) return true;
+        return false;
     }
     /** Hasta arriba, un barril para cada cosa que se trae y va al almacen. */
     private void fill() {

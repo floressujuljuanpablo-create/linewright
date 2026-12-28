@@ -124,6 +124,8 @@ public class Solver {
         /** Lo que sale de mas, por operacion. */
         private Map<Thing, Double> others = Map.of();
         public boolean extra() { return !others.isEmpty(); }
+        /** Las cosas que salen de mas. */
+        public Set<Thing> leftovers() { return others.keySet(); }
         public List<Opcion> options = List.of();
         /** Id de la receta elegida. */
         public String recipe = "";

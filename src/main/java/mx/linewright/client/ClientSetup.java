@@ -54,6 +54,8 @@ public final class ClientSetup {
         private Game() {}
         @SubscribeEvent public static void frame(RenderFrameEvent.Pre e) { WallPicture.renderAll(); }
         @SubscribeEvent public static void recipes(RecipesUpdatedEvent e) { PlannerScreen.forget(); Fabricas.forget(); Fantasma.redraw(); }
+        /** Antes que lo demas de la pantalla, para no tapar la barra ni los cuadros. */
+        @SubscribeEvent public static void labels(net.neoforged.neoforge.client.event.RenderGuiEvent.Pre e) { Fantasma.labels(e.getGuiGraphics()); }
         @SubscribeEvent public static void hud(net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) { Fabricas.hud(e.getGuiGraphics()); }
         /** Ordenes que solo ve el juego de quien las usa; las llaman los mensajes del chat. */
         @SubscribeEvent public static void commands(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent e) {
@@ -85,7 +87,7 @@ public final class ClientSetup {
             if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.level == null) return;
-            Fantasma.render(e.getPoseStack(), e.getCamera().getPosition());
+            Fantasma.render(e.getPoseStack(), e.getCamera().getPosition(), new org.joml.Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix()));
             if (mc.options.hideGui) return;
             ItemStack st = mc.player.getMainHandItem().is(Linewright.ESTUCHE.get()) ? mc.player.getMainHandItem() : mc.player.getOffhandItem();
             EstucheData d = st.is(Linewright.ESTUCHE.get()) ? st.get(Linewright.ESTUCHE_DATA.get()) : null;

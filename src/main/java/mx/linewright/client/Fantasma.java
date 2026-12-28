@@ -171,7 +171,8 @@ final class Fantasma {
 
     // ---------- dibujo ----------
 
-    static void render(PoseStack ps, Vec3 c) {
+    static void render(PoseStack ps, Vec3 c, org.joml.Matrix4f view) {
+        LABELS.clear();
         Minecraft mc = Minecraft.getInstance();
         if (held != null && !held.isDown()) held = null;
         Traza.Dibujo d = current();
@@ -252,7 +253,9 @@ final class Fantasma {
             if (p.distanceToSqr(c) > FAR * FAR) continue;
             Component text = Component.literal(num[i] + ". ").append(s.thing().name()).append("  " + (all[i] - left[i]) + "/" + all[i]);
             float up = room(p.subtract(c), mc.font.width(text), taken);
-            signs.add(0, () -> sign(ps, buf, p, c, text, up));
+            if (mc.options.hideGui) { signs.add(0, () -> sign(ps, buf, p, c, text, up)); continue; }
+            var q = view.transform(new org.joml.Vector4f(p.subtract(c).toVector3f(), 1));
+            if (q.w > 0.1f) LABELS.add(0, new Letrero(text, q.x / q.w, q.y / q.w, size(p.distanceTo(c)) * view.getRow(1, new org.joml.Vector3f()).length() / q.w, up));
         }
         signs.forEach(Runnable::run);
     }
@@ -289,7 +292,26 @@ final class Fantasma {
         taken.add(new float[]{x, at, half, tall});
         return (at - y) / k;
     }
-    /** Letrero que siempre mira a la camara: el objeto que sale de ese renglon y cuantas piezas van puestas. */
+    /** Un letrero ya puesto en la pantalla, de -1 a 1; size = alto de un punto de letra en esa misma medida. */
+    private record Letrero(Component text, float x, float y, float size, float up) {}
+    private static final List<Letrero> LABELS = new ArrayList<>();
+    /** Van sobre la pantalla y no en el mundo: con shaders, lo transparente de la fabrica se dibuja al final y los taparia. */
+    static void labels(net.minecraft.client.gui.GuiGraphics g) {
+        Font f = Minecraft.getInstance().font;
+        for (Letrero l : LABELS) {
+            float k = l.size * g.guiHeight() / 2;
+            int w = f.width(l.text);
+            g.pose().pushPose();
+            g.pose().translate((l.x + 1) / 2 * g.guiWidth(), (1 - l.y) / 2 * g.guiHeight(), 0);
+            g.pose().scale(k, k, 1);
+            g.pose().translate(-w / 2f, -l.up, 0);
+            g.fill(-2, -1, w + 1, 9, 0xA0402010);
+            g.drawString(f, l.text, 0, 0, 0xFFFFFFFF, false);
+            g.pose().popPose();
+        }
+        LABELS.clear();
+    }
+    /** Lo mismo pero en el mundo, para cuando la pantalla esta escondida (F1). Letrero que siempre mira a la camara: el objeto que sale de ese renglon y cuantas piezas van puestas. */
     private static void sign(PoseStack ps, MultiBufferSource.BufferSource buf, Vec3 p, Vec3 c, Component text, float up) {
         Minecraft mc = Minecraft.getInstance();
         ps.pushPose();

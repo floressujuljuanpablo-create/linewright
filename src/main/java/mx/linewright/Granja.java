@@ -155,7 +155,9 @@ public final class Granja {
         b.put(x, y + 3, z + 1, "minecraft:hopper", "facing", "east");
         b.put(x + 1, y + 3, z + 1, "minecraft:hopper", "facing", "north");
         b.put(x + 2, y + 3, z, "minecraft:barrel", "facing", "up");
-        b.barrels.add(new Traza.Barril(new BlockPos(x + 2, y + 3, z), sapling, "extra"));
+        List<Thing> over = new ArrayList<>(List.of(Thing.of(net.minecraft.world.item.Items.STICK)));
+        if (sapling.item() == net.minecraft.world.item.Items.OAK_SAPLING || sapling.item() == net.minecraft.world.item.Items.DARK_OAK_SAPLING) over.add(Thing.of(net.minecraft.world.item.Items.APPLE));
+        for (Thing o : over) b.barrels.add(new Traza.Barril(new BlockPos(x + 2, y + 3, z), o, "extra"));
         for (int i = 0; i < 4; i++) for (int[] r : RING) {
             int dx = i % 2 == 0 ? r[0] : -r[0], dz = i < 2 ? r[1] : -r[1];
             // Por ahi pasan las tolvas
