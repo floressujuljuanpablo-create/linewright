@@ -27,6 +27,8 @@ final class Carteles {
     static void add(Traza.Dibujo d, Map<BlockPos, BlockState> blocks, Map<BlockPos, CompoundTag> data) {
         Set<BlockPos> taken = new HashSet<>(blocks.keySet());
         for (Traza.Pieza p : d.parts()) taken.add(p.pos());
+        // Frente a la trampilla de un liquido no va letrero: por ahi entra la cubeta
+        for (Traza.Pieza p : d.parts()) if (p.state().getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock) for (Direction f : Direction.Plane.HORIZONTAL) for (int i = 1; i <= 2; i++) taken.add(p.pos().relative(f, i));
         Map<BlockPos, List<Traza.Barril>> at = new LinkedHashMap<>();
         for (Traza.Barril b : d.barrels()) at.computeIfAbsent(b.pos(), k -> new ArrayList<>()).add(b);
         at.forEach((p, l) -> {
@@ -40,7 +42,7 @@ final class Carteles {
             if (!(p.state().getBlock() instanceof LiquidBlock) || !p.state().getFluidState().isSource()) continue;
             for (Direction f : Direction.values()) {
                 BlockState s = blocks.get(p.pos().relative(f));
-                if (f != Direction.UP && s != null && s.isSolid() && !(s.getBlock() instanceof net.minecraft.world.level.block.EntityBlock)
+                if (f != Direction.UP && s != null && s.isSolid() && !(s.getBlock() instanceof net.minecraft.world.level.block.EntityBlock) && !(s.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock)
                         && put(p.pos().relative(f), "cartel.liquido", PlanData.stackOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.state().getFluidState().getType().getBucket())).getHoverName().getString(), "orange", blocks, data, taken)) break;
             }
         }

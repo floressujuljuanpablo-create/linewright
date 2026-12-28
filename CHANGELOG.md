@@ -7,6 +7,7 @@
 - **Far fewer steps by hand.** Compact lines now hold twice the materials between floors, mix up to eight ingredients, also with a liquid, and craft with up to nine different ones. What only another kind of machine can make (AE2's inscriber, a cooking pot, a smithing table) is asked for ready-made with the other materials, and its card says where to make it. So are the liquids another step would make: pour them in, like water. Click the card and pick the recipe if you want its steps drawn.
 - **More machines from Create addons:** the fans that freeze and the ones that turn things into their End version (Create: Dragons Plus, Garnished), the slicer of Slice & Dice, the rolling mill of Crafts & Additions and assemblies such as the portable engine of Create Aeronautics.
 - **Factories that make their own raw materials.** A cobblestone generator, iron from washed gravel and a tree farm that cuts and replants itself, joined to the line, so you gather less. One button turns them on.
+- **Dyed blocks and other special crafting recipes** come out of the factory too: they are made with mechanical crafters.
 - **Several products in one factory,** up to 8. Shared parts are made once, with one storage and one engine, and each product has its own barrel. **Whole base** can also turn your saved lines into one factory.
 - **Build as a team.** Share your ghost factory on the server: each layer is split among those who join, and you see in each one's color what the others are building.
 - **Control Board.** A new wall screen that shows live what each marked factory makes, how many machines work and which one stopped. Boards side by side join into a larger screen.
@@ -18,6 +19,7 @@
 - **Its own creative tab.**
 - The box in the corner is sharp at any interface scale.
 - Water wheels leave room to pour their water without breaking blocks.
+- Compact lines leave an open trapdoor in front of each spot that needs water or lava, so you can pour it with a bucket.
 - Fixed: steam engines pasted from a schematic did not join their shaft and never started.
 - Fixed: one-block-wide crafters at the end of a line had their barrel in the way of a cogwheel, so the whole line lost its compact layout.
 - Fixed: a deployer next to a crafter could turn a cogwheel the wrong way and stop the line.

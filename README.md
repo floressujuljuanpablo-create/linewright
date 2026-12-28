@@ -144,7 +144,7 @@ In the space of the line, **Floor and walls** puts the line in a building of sto
 A new line starts already joined and compact (**Mini**, in the space of the line): one machine for each step, stacked in floors around an item vault. There is little to do by hand:
 
 1. Fill the barrels in the row at the front. Each one has a sign with what goes in it, and belts carry it inside.
-2. Pour water or lava where the signs say.
+2. Pour water or lava where the signs say. An open trapdoor marks each spot: click through it with the bucket.
 3. Turn the shaft, or choose a power source and let the factory turn itself.
 4. Take the result from its barrel. That one has a sign too.
 

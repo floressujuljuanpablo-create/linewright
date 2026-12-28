@@ -64,6 +64,7 @@ final class Esquema {
         }
         if (d.wheels() != 0 && d.engine() != Motor.Tipo.WHEELS) Minecraft.getInstance().gui.getChat().addMessage(Medidas.engine(d).copy().withStyle(ChatFormatting.GRAY));
         else if (d.wheels() != 0) tell(d.wheels() > 0 ? "ruedas" : "ruedas_no", d.wheels());
+        if (d.wheels() > 0) tell("ruedas_canon");
         if (p.keep() > 0 && d.belts()) tell(d.keep() > 0 ? "mantiene" : "mantiene_no", d.keep());
         if (!r.ends().isEmpty()) tell(d.belts() ? "puntas_bandas" : "puntas", r.ends().size());
         if (!r.idle().isEmpty()) {
@@ -76,6 +77,7 @@ final class Esquema {
         if (d.cut()) tell("corta", Traza.MAX);
         if (p.belts() && !d.belts()) tell("sin_bandas");
         tell(!d.belts() ? "resto" : d.tower() ? "resto_mini" : "resto_bandas");
+        if (blocks.values().stream().anyMatch(b -> b.is(net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse("create:blaze_burner"))))) tell("quemadores");
         return f.getFileName().toString();
     }
     static void tell(String k, Object... a) { Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.esquema." + k, a).withStyle(k.equals("guardado") ? ChatFormatting.GOLD : ChatFormatting.GRAY)); }

@@ -128,12 +128,13 @@ final class Guia {
         String id = path(want);
         // A estos les da igual hacia donde miren, o se acomodan solos
         if (Set.of("basin", "blaze_burner", "glowstone", "barrel", "campfire", "soul_campfire", "depot", "mechanical_arm").contains(id)) return null;
-        for (String k : List.of("facing", "axis", "axis_along_first", "pointing", "target", "receiver", "extracting", "shape")) {
+        for (String k : List.of("facing", "axis", "axis_along_first", "pointing", "target", "receiver", "extracting", "shape", "open")) {
             String a = value(want, k), b = value(now, k);
             if (a == null || a.equals(b)) continue;
             if (k.equals("facing") && Set.of("mechanical_press", "belt").contains(id) && axis(a) == axis(b)) continue;
             // El embudo de banda se estira y se encoge solo; lo que importa es si mete o saca
             if (k.equals("shape") && !(Set.of("pushing", "pulling").contains(a) && Set.of("pushing", "pulling").contains(b))) continue;
+            if (id.endsWith("_trapdoor") && k.equals("facing") && axis(a) == axis(b)) continue;
             if (id.equals("large_water_wheel") && !k.equals("axis")) continue;
             return k;
         }
@@ -178,6 +179,7 @@ final class Guia {
             case "axis" -> Component.translatable("linewright.guia.eje", Component.translatable("linewright.eje." + v));
             case "extracting", "shape" -> Component.translatable(v.equals("true") || v.equals("pulling") ? "linewright.guia.saca" : "linewright.guia.mete");
             case "receiver" -> Component.translatable(v.equals("true") ? "linewright.guia.recibe" : "linewright.guia.manda");
+            case "open" -> Component.translatable("linewright.guia.abre");
             default -> Component.translatable("linewright.guia.gira");
         };
     }

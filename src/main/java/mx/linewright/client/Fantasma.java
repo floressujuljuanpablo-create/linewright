@@ -242,27 +242,65 @@ final class Fantasma {
         buf.endBatch(RenderType.lines());
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < left.length; i++) if (left[i] > 0) order.add(i);
-        order.sort(Comparator.comparingDouble(i -> -d.steps().get(i).sign().distToCenterSqr(c)));     // de lejos a cerca
-        for (int i : order) sign(ps, buf, d.steps().get(i), c, (i + 1) + ". ", all[i] - left[i], all[i]);
+        order.sort(Comparator.comparingDouble(i -> d.steps().get(i).sign().distToCenterSqr(c)));     // de cerca a lejos: el mas cercano se queda en su lugar
+        int[] num = numbers(spec, d);
+        List<float[]> taken = new ArrayList<>();
+        List<Runnable> signs = new ArrayList<>();
+        for (int i : order) {
+            Traza.Paso s = d.steps().get(i);
+            Vec3 p = s.sign().getCenter();
+            if (p.distanceToSqr(c) > FAR * FAR) continue;
+            Component text = Component.literal(num[i] + ". ").append(s.thing().name()).append("  " + (all[i] - left[i]) + "/" + all[i]);
+            float up = room(p.subtract(c), mc.font.width(text), taken);
+            signs.add(0, () -> sign(ps, buf, p, c, text, up));
+        }
+        signs.forEach(Runnable::run);
     }
     private static AABB box(BlockPos size, BlockPos at, Direction look) {
         BlockPos a = Traza.spin(new BlockPos(size.getX() / 2 - size.getX() + 1, 0, 0), look).offset(at), b = Traza.spin(new BlockPos(size.getX() / 2, size.getY() - 1, size.getZ() - 1), look).offset(at);
         return AABB.encapsulatingFullBlocks(a, b);
     }
+    /** El numero de cada paso, el mismo que trae en la mesa y en el mapa. */
+    private static PlanSpec numbered;
+    private static final Map<mx.linewright.Thing, Integer> NUMBERS = new HashMap<>();
+    static int[] numbers(PlanSpec s, Traza.Dibujo d) {
+        if (s != null && s != numbered) {
+            NUMBERS.clear();
+            numbered = s;
+            int k = 0;
+            for (Solver.Node n : PlannerScreen.nodes(s).reversed()) if (!n.isBase()) NUMBERS.put(n.thing, ++k);
+        }
+        int[] r = new int[d.steps().size()];
+        for (int i = 0; i < r.length; i++) r[i] = s == null ? i + 1 : NUMBERS.getOrDefault(d.steps().get(i).thing(), i + 1);
+        return r;
+    }
+    private static float size(double far) { return (float) Mth(far / 9, 1, 2.6) * 0.025f; }
+    /** Cuanto subir un letrero, en renglones suyos, para que no tape a uno mas cercano. taken = lo que ya ocupan, como se ve en la pantalla. */
+    private static float room(Vec3 v, float w, List<float[]> taken) {
+        org.joml.Vector3f e = v.toVector3f().rotate(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation().conjugate(new org.joml.Quaternionf()));
+        if (e.z >= -0.1f) return 0;
+        float k = size(v.length()) / -e.z, x = e.x / -e.z, y = e.y / -e.z, half = (w / 2 + 2) * k, tall = 11 * k, at = y;
+        for (int turn = 0; turn < 12; turn++) {
+            float now = at;
+            float[] hit = taken.stream().filter(t -> Math.abs(t[0] - x) < t[2] + half && now < t[1] + t[3] && t[1] < now + tall).findFirst().orElse(null);
+            if (hit == null) break;
+            at = hit[1] + hit[3];
+        }
+        taken.add(new float[]{x, at, half, tall});
+        return (at - y) / k;
+    }
     /** Letrero que siempre mira a la camara: el objeto que sale de ese renglon y cuantas piezas van puestas. */
-    private static void sign(PoseStack ps, MultiBufferSource.BufferSource buf, Traza.Paso s, Vec3 c, String n, int done, int all) {
+    private static void sign(PoseStack ps, MultiBufferSource.BufferSource buf, Vec3 p, Vec3 c, Component text, float up) {
         Minecraft mc = Minecraft.getInstance();
-        Vec3 p = s.sign().getCenter();
-        if (p.distanceToSqr(c) > FAR * FAR) return;
-        Component text = Component.literal(n).append(s.thing().name()).append("  " + done + "/" + all);
         ps.pushPose();
         ps.translate(p.x - c.x, p.y - c.y, p.z - c.z);
         ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
-        float k = (float) Mth(p.distanceTo(c) / 9, 1, 2.6) * 0.025f;
+        float k = size(p.distanceTo(c));
         ps.scale(k, -k, k);
+        ps.translate(0, -up, 0);
         float w = mc.font.width(text);
         // Primero el fondo y las letras tenues, que se ven detras de las paredes; encima, las letras claras
-        mc.font.drawInBatch(text, -w / 2, 0, 0x50FFFFFF, false, ps.last().pose(), buf, Font.DisplayMode.SEE_THROUGH, 0x90402010, LightTexture.FULL_BRIGHT);
+        mc.font.drawInBatch(text, -w / 2, 0, 0xB0FFFFFF, false, ps.last().pose(), buf, Font.DisplayMode.SEE_THROUGH, 0x90402010, LightTexture.FULL_BRIGHT);
         buf.endBatch();
         mc.font.drawInBatch(text, -w / 2, 0, 0xFFFFFFFF, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
         buf.endBatch();

@@ -209,6 +209,7 @@ class Medidas extends Cajon {
         // En un motor lo que se busca es la fuente de giro
         var engine = Motor.idOf(spec) == null ? null : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(Motor.idOf(spec));
         float[][] mid = new float[d.steps().size()][3];
+        int[] num = Fantasma.numbers(engine == null ? spec : null, d);
         for (var e : seen.entrySet()) {
             float cx = left + (right - e.getKey().x) * u, cy = y + h - (e.getKey().z + 1) * u;
             Traza.Pieza q = e.getValue();
@@ -232,10 +233,10 @@ class Medidas extends Cajon {
             }
             float[] m = mid[q.step()];
             if (m[2]++ == 0) { m[0] = cx + u / 2; m[1] = cy + u / 2; }
-            if (o) p.tip = List.of(Component.literal((q.step() + 1) + ". ").append(d.steps().get(q.step()).thing().name()), (q.icon().isEmpty() ? q.state().getBlock().getName() : q.icon().getHoverName().copy()).withColor(Theme.ACCENT));
+            if (o) p.tip = List.of(Component.literal(num[q.step()] + ". ").append(d.steps().get(q.step()).thing().name()), (q.icon().isEmpty() ? q.state().getBlock().getName() : q.icon().getHoverName().copy()).withColor(Theme.ACCENT));
         }
         if (u >= 4) for (int i = 0; i < mid.length; i++) if (mid[i][2] > 0) {
-            String n = String.valueOf(i + 1);
+            String n = String.valueOf(num[i]);
             float r = n.length() > 1 ? 5 : 3.8f;
             Ui.disc(g, mid[i][0], mid[i][1], r, Theme.GRAPHITE);
             Ui.small(g, f, n, mid[i][0] - f.width(n) * 0.3f, mid[i][1] - 2.6f, 0.6f, 0xFFFFFFFF);

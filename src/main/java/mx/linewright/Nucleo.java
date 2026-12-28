@@ -551,6 +551,7 @@ final class Nucleo {
         }
         Granja.build(b, farms, rpm, top * PITCH + 3, b::sign);
         apart();
+        hatches();
     }
 
     private void unit(Unidad u) {
@@ -997,14 +998,37 @@ final class Nucleo {
         b.ends.add(new BlockPos(x, 0, z - 1));
     }
 
-    private final Map<BlockPos, String> pools = new LinkedHashMap<>();
-    private void wet(int f, int s) { for (int d = -1; d <= 1; d += 2) pools.put(at(f, 2, 2, s + d), way(f, Direction.SOUTH)); pools.putIfAbsent(at(f, 2, 1, s), ""); }
-    /** Donde el agua o la lava se podria salir: vidrio abajo, y a los lados puertas de valla abiertas, que la detienen y dejan pasar la cubeta. Esa madera no se quema. */
+    /** Un hueco con agua o lava: donde va, sus dos lados y hacia donde queda afuera. */
+    private record Charco(BlockPos at, BlockPos[] sides, Direction out) {}
+    private final List<Charco> pools = new ArrayList<>();
+    private void wet(int f, int s) { pools.add(new Charco(at(f, 2, 2, s), new BlockPos[]{at(f, 2, 2, s - 1), at(f, 2, 2, s + 1)}, TURNS[f].rotate(OUT))); }
+    /** Vidrio abajo y a los lados, para que no se salga. */
     private void glass() {
-        pools.forEach((p, open) -> {
-            if (!b.free(p.getX(), p.getY(), p.getZ())) return;
-            if (open.isEmpty()) b.put(p.getX(), p.getY(), p.getZ(), "minecraft:glass"); else b.put(p.getX(), p.getY(), p.getZ(), "minecraft:crimson_fence_gate", "facing", open, "open", "true");
-        });
+        for (Charco c : pools) for (BlockPos p : new BlockPos[]{c.at.below(), c.sides[0], c.sides[1]}) if (b.free(p.getX(), p.getY(), p.getZ())) b.put(p.getX(), p.getY(), p.getZ(), "minecraft:glass");
+    }
+    /**
+     * Del lado mas despejado, el vidrio se cambia por una trampilla abierta pegada adentro: detiene el liquido y deja ver el vidrio del fondo,
+     * que es donde se le da clic con la cubeta. Una puerta de valla no sirve, porque el clic le pega a ella. Esa madera no se quema.
+     */
+    private void hatches() {
+        for (Charco c : pools) {
+            BlockPos best = null;
+            int most = 0;
+            for (BlockPos p : c.sides) {
+                Direction d = Direction.fromDelta(p.getX() - c.at.getX(), 0, p.getZ() - c.at.getZ());
+                if (d == null || !b.is(p, "minecraft:glass") || pools.stream().anyMatch(o -> o != c && o.at.distManhattan(p) == 1)) continue;
+                int n = 0;
+                for (int side = 0; side <= 2; side++) for (int y = -1; y <= 1; y++) for (int i = 1; i <= 3; i++) {
+                    BlockPos q = p.relative(d, i).relative(c.out, side).above(y);
+                    if (!b.free(q.getX(), q.getY(), q.getZ())) break;
+                    n += side == 0 || y == 0 ? 3 : 1;
+                }
+                if (n > most) { most = n; best = p; }
+            }
+            if (best == null) continue;
+            b.clear(best);
+            b.put(best.getX(), best.getY(), best.getZ(), "minecraft:crimson_trapdoor", "facing", c.out.getName(), "half", "bottom", "open", "true");
+        }
     }
 
     /** Las maquinas de los pasos a mano, a un lado. */
