@@ -248,7 +248,7 @@ final class Diagram {
             if (n.why == Solver.Why.MANUAL) { Ui.icon(g, Ui.HAND, x + 9, y + 28, 9, Theme.ACCENT); Ui.fit(g, f, why(n).getString(), x + 21, y + 28.5f, (int) w - 28, Theme.ACCENT); return; }
             Component from = n.why == Solver.Why.SOURCE ? Origenes.first(n.thing) : null;
             Ui.icon(g, Ui.MOUNTAIN, x + 9, y + 28, 9, from != null ? Theme.OK : Theme.WARN);
-            two(g, f, from != null ? from : why(n), x + 21, y + 27, (int) w - 28, from != null ? 0xFF2F5F47 : n.why == Solver.Why.CUT ? Theme.INFO : Theme.WARN);
+            two(g, f, from != null ? from : why(n), x + 21, y + 27, (int) w - 28, from != null ? 0xFF2F5F47 : n.why == Solver.Why.CUT || n.why == Solver.Why.OTHER ? Theme.INFO : Theme.WARN);
             return;
         }
         float fy = y + h - FOOT;
@@ -280,5 +280,5 @@ final class Diagram {
         if (l.size() > 2) g.drawString(f, "…", Math.min((int) (max / s) - 5, f.width(l.get(1)) + 1), 9, c, false);
         g.pose().popPose();
     }
-    static MutableComponent why(Solver.Node n) { return Component.translatable("linewright.gui.por_" + n.why.name().toLowerCase(Locale.ROOT)); }
+    static MutableComponent why(Solver.Node n) { if (n.why == Solver.Why.OTHER) return Component.translatable("linewright.gui.por_other", PlanData.stackOf(Solver.machineFor(n.how)).getHoverName()); return Component.translatable("linewright.gui.por_" + n.why.name().toLowerCase(Locale.ROOT)); }
 }

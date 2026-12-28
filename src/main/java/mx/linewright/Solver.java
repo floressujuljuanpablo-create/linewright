@@ -53,7 +53,7 @@ public class Solver {
     public record Opcion(String recipe, ResourceLocation type, List<ResourceLocation> stages, List<Thing> inputs) {}
 
     /** Por que un cuadro ya no se desglosa. */
-    public enum Why { SOURCE, CUT, CYCLE, UNKNOWN, MANUAL }
+    public enum Why { SOURCE, CUT, CYCLE, UNKNOWN, MANUAL, OTHER }
 
     public static class Node {
         public final Thing thing;
@@ -135,6 +135,8 @@ public class Solver {
         public double chance = 1;
         public long crafts;
         public Why why = Why.UNKNOWN;
+        /** Con OTHER: el proceso con que se hace, en una maquina que no se puede poner en la linea. */
+        public ResourceLocation how;
         /** Se puede juntar del mundo y ademas hay recetas: un clic cambia entre las dos cosas. */
         public boolean gathered;
         public int recipes;
@@ -209,6 +211,8 @@ public class Solver {
     public final Map<Thing, String> choices = new HashMap<>();
     /** En modo manual solo se desglosa lo que se elige. */
     public boolean manual;
+    /** El plano lleva bandas. */
+    private boolean belts, dry;
     private int nodes;
 
     public Solver(RecipeManager manager, RegistryAccess access) {
@@ -650,7 +654,14 @@ public class Solver {
     // ---------- arbol ----------
 
     public List<Node> solve(Item target, long count) { return solve(Map.of(target, count)); }
-    public List<Node> solve(PlanSpec p) { return solve(Pedido.all(p)); }
+    public List<Node> solve(PlanSpec p) {
+        belts = p.belts();
+        try {
+            // La compacta mueve todo menos liquidos: los que se harian en otro paso se traen, como el agua
+            dry = p.mini();
+            return solve(Pedido.all(p));
+        } finally { belts = dry = false; }
+    }
     /** Todos los cuadros que hacen falta, cada uno antes de los que lo alimentan. Con varios productos comparten los pasos que tengan en comun. */
     private List<Node> solve(Map<Item, Long> ask) {
         nodes = 0;
@@ -725,6 +736,15 @@ public class Solver {
             c.any.remove(c.thing);
             n.children.add(c);
             n.per.add(c.keep ? 0L : lasts.containsKey(e.getKey()) ? lasts.get(e.getKey()) : (Long) (e.getValue() / n.crafts));
+        }
+        // En una fabrica conectada, lo que sale de otra clase de maquina se trae ya hecho, con lo demas. Tambien los liquidos que llevan otro liquido, que no se saben entubar
+        boolean blend = item.isFluid() && (dry || n.children.size() > 2 || n.children.stream().anyMatch(c -> c.thing.isFluid()));
+        if (belts && depth > 0 && choice == null && (blend || r.stages().stream().anyMatch(q -> !Bandas.connects(q)))) {
+            Node b = new Node(item, count, depth);
+            b.options = n.options; b.recipes = n.recipes; b.gathered = n.gathered;
+            b.why = Why.OTHER;
+            b.how = r.stages().stream().filter(q -> !Bandas.connects(q)).findFirst().orElse(r.stages().get(0));
+            return b;
         }
         return n;
     }

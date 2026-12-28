@@ -693,5 +693,6 @@
   "linewright.cartel.back": "BRING BACK",
   "linewright.cartel.liquido": "POUR HERE",
   "linewright.esquema.completa": "With long belts some steps would be left to connect by hand, so it is built around one storage instead.",
-  "linewright.esquema.otra_fantasma": "The ghost factory you had up used a different layout, so I took it down. Start it again to match this schematic."
+  "linewright.esquema.otra_fantasma": "The ghost factory you had up used a different layout, so I took it down. Start it again to match this schematic.",
+  "linewright.gui.por_other": "Bring it ready-made: %s"
 }

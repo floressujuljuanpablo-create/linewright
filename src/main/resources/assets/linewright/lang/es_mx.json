@@ -693,5 +693,6 @@
   "linewright.cartel.back": "REGRESA AQUÍ",
   "linewright.cartel.liquido": "ECHA AQUÍ",
   "linewright.esquema.completa": "Con bandas largas quedaban pasos por conectar a mano, así que se arma alrededor de un almacén.",
-  "linewright.esquema.otra_fantasma": "La fábrica fantasma que tenías puesta era de otro acomodo, así que la quité. Vuelve a ponerla para que coincida con este esquema."
+  "linewright.esquema.otra_fantasma": "La fábrica fantasma que tenías puesta era de otro acomodo, así que la quité. Vuelve a ponerla para que coincida con este esquema.",
+  "linewright.gui.por_other": "Tráelo ya hecho: %s"
 }

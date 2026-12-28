@@ -303,7 +303,10 @@ final class Nucleo {
                 if (l == null || !pack(l)) break;
                 fit = l; to++;
             }
-            if (fit == null || floors.size() >= FLOORS) return false;
+            if (fit == null || floors.size() >= FLOORS) {
+                com.mojang.logging.LogUtils.getLogger().debug("Linewright: hub {} long stops at floor {} step {} of {}: {} {}", L, floors.size(), from, steps.size(), steps.get(from).kind, steps.get(from).node.thing.id());
+                return false;
+            }
             pack(fit);
             for (Unidad u : fit) u.floor = floors.size();
             low.clear();
@@ -358,9 +361,9 @@ final class Nucleo {
         u.first = Cara.EMBUDO;
         if (s.mixed && s.kind == Bandas.Kind.BASIN) {
             // Depositos, recipiente y salida; si lleva interruptor, va en el ultimo lugar de los depositos
-            u.depots = (s.in.size() + (u.paused ? 2 : 1)) / 2;
+            u.depots = Math.max(2, (s.in.size() + (u.paused ? 2 : 1)) / 2);
             u.wide = u.depots + 2;
-            u.taps = new int[][]{{1, 0}, {u.depots, 0}};
+            u.taps = wet ? new int[][]{{1, 0}, {u.depots, 0}, {u.depots + 1, 0}} : new int[][]{{1, 0}, {u.depots, 0}};
             u.last = Cara.EMBUDO;
             return u;
         } else if (s.mixed) {
@@ -606,10 +609,12 @@ final class Nucleo {
                 // Todos comparten lo que cae en el de arriba a la izquierda; el ultimo entrega al almacen, o al barril de afuera
                 hopper(f, 2, z, true);
                 int low = 2 - s.high;
+                // Con uno de ancho, por fuera baja el giro: la pieza sale por el de hasta abajo
+                boolean thin = end && s.wide == 1;
                 BlockPos head = at(f, 1, 1, z);
                 for (int y = low; y <= 1; y++) for (int a = 1; a <= s.wide; a++) {
                     boolean turn = y < 1 && a == (end ? s.wide : 1);
-                    set(f, a, y, z, s.machine, "facing", "south", "pointing", turn ? "up" : end ? "right" : "left");
+                    set(f, a, y, z, s.machine, "facing", "south", "pointing", thin ? y > low || s.high == 1 ? "down" : "right" : turn ? "up" : end ? "right" : "left");
                     if (s.high * s.wide == 1) continue;
                     BlockPos me = at(f, a, y, z);
                     ListTag all = new ListTag();
@@ -619,7 +624,8 @@ final class Nucleo {
                     t.putString("id", "create:mechanical_crafter"); t.put("ConnectedInput", in);
                     nbt(f, a, y, z, t);
                 }
-                if (end) barrel(f, s.wide + 1, 1, z, List.of(s.node.thing), use);
+                if (thin) barrel(f, s.high, 0, z, List.of(s.node.thing), use);
+                else if (end) barrel(f, s.wide + 1, 1, z, List.of(s.node.thing), use);
             }
             case WHEELS -> {
                 for (int q : new int[]{z, z2}) set(f, 1, 2, q, Traza.block(s.machine, "axis", "x"), PlanData.stackOf(ResourceLocation.parse(s.machine)), null);
@@ -813,7 +819,7 @@ final class Nucleo {
     private void cells(List<Thing> l, int y, java.util.function.BiConsumer<Thing, BlockPos> entry) {
         BlockPos[][] at = new BlockPos[l.size()][];
         looks = 3000;
-        if (!cells(at, 0)) { if (b.clash == null) b.clash = "no cabe lo que baja"; return; }
+        if (!cells(at, 0) && !comb(at)) { if (b.clash == null) b.clash = "no cabe lo que baja"; return; }
         for (int i = 0; i < at.length; i++) {
             Thing t = l.get(i);
             entry.accept(t, at[i][0]);
@@ -824,6 +830,16 @@ final class Nucleo {
         }
     }
     private int looks;
+    /** El acomodo mas apretado: renglones de entradas y de interruptores, de dos en dos, para que cada entrada solo toque el suyo. */
+    private boolean comb(BlockPos[][] at) {
+        int i = 0;
+        for (int z = 0; z < L; z++) {
+            if (z % 4 == 1 || z % 4 == 2) continue;
+            int eye = z % 4 == 0 ? z + 1 : z - 1;
+            if (eye < L) for (int x = 0; x < WIDE && i < at.length; x++) at[i++] = new BlockPos[]{new BlockPos(x, 0, z), new BlockPos(x, 0, eye)};
+        }
+        return i == at.length;
+    }
     private boolean cells(BlockPos[][] at, int i) {
         if (i == at.length) return true;
         if (looks-- < 0) return false;
@@ -899,9 +915,9 @@ final class Nucleo {
             }
             case DEPOT, BASIN -> {
                 if (u.s.mixed && k == 1) { armed(f, s); return; }
-                if (wet && k == 1) {
+                if (wet && k == (u.s.mixed ? u.depots + 1 : 1)) {
                     // La bomba: un engrane junto al suyo, a la altura de lo que surte
-                    pump(f, s, u.slot(0), u.s.kind == Bandas.Kind.BASIN ? 2 : 4, u.s);
+                    pump(f, s, u.slot(k - 1), u.s.kind == Bandas.Kind.BASIN ? 2 : 4, u.s);
                     return;
                 }
                 gearbox(f, 2, 3, s, "x");
@@ -912,7 +928,8 @@ final class Nucleo {
                 gearbox(f, 2, 3, s, "x");
                 if (k < 2) { gearbox(f, 2, 2, s, "z"); return; }
                 shaft(f, 2, 2, s, "y");
-                if (turn == u.way) shaft(f, 2, 1, s, "y"); else gearbox(f, 2, 1, s, "x");
+                // La caja va cerrada hacia los lados: junto puede bajar una columna de engranes
+                if (turn == u.way) shaft(f, 2, 1, s, "y"); else gearbox(f, 2, 1, s, "z");
                 gearbox(f, 2, 0, s, "z");
             }
             default -> {}

@@ -204,7 +204,7 @@ public class PlannerScreen extends Screen {
     String style = "";
     /** 0 = solo las maquinas, 1 = con bandas, 2 = mini: con bandas y una sola maquina por paso. */
     int style() { return mini ? 2 : belts ? 1 : 0; }
-    void style(int v) { boolean was = mini; belts = v > 0; mini = v == 2; if (was != mini) recompute(); }
+    void style(int v) { int was = style(); belts = v > 0; mini = v == 2; if (was != style()) recompute(); }
 
     /** Calcula el diagrama de un plano; tambien sirve para compartir uno de la lista sin abrirlo. */
     static List<Solver.Node> compute(PlanSpec p) {
@@ -860,7 +860,7 @@ public class PlannerScreen extends Screen {
     /** De donde sale un material que no se fabrica en este plano, o por que el plano no lo desglosa. */
     private static void origin(List<Component> l, Solver.Node n) {
         List<Component> o = Origenes.lines(n.thing);
-        if (n.why != Solver.Why.SOURCE || o.isEmpty()) l.add(Diagram.why(n).withColor(n.why == Solver.Why.CUT ? Theme.INFO : n.why == Solver.Why.MANUAL ? Theme.ACCENT : Theme.WARN));
+        if (n.why != Solver.Why.SOURCE || o.isEmpty()) l.add(Diagram.why(n).withColor(n.why == Solver.Why.CUT || n.why == Solver.Why.OTHER ? Theme.INFO : n.why == Solver.Why.MANUAL ? Theme.ACCENT : Theme.WARN));
         if (o.isEmpty()) return;
         l.add(t("origen").copy().withColor(Theme.OK));
         for (Component c : o.subList(0, Math.min(8, o.size()))) l.add(Component.literal("  ").append(c).withColor(Theme.TEXT));

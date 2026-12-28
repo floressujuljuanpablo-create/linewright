@@ -253,6 +253,7 @@ public final class Bandas {
             if (all.isEmpty() && !farms.isEmpty()) return alone(fresh.get(), spec, cut, e);
             if (Nucleo.knows(fresh.get())) best = Nucleo.best(fresh, e, spec.rpm());
             if (best != null) return best.finish(cut, best.fits, spec, e);
+            com.mojang.logging.LogUtils.getLogger().debug("Linewright: no hub for {} steps {} of {}", steps.size(), Nucleo.knows(fresh.get()), steps.isEmpty() ? "" : steps.get(steps.size() - 1).node.thing.id());
         }
         for (int way = wet ? 0 : 1; way < 2 && best == null; way++) for (int edge : EDGES) {
             // La mini se queda con el primer ancho que se pueda
@@ -347,6 +348,14 @@ public final class Bandas {
     }
     /** El ventilador tarda lo mismo con una pieza que con dieciseis: cuantas juntar para dar abasto, sin que se queden unas pocas esperando. */
     private static int batch(Step s) { return Math.max(1, Math.min(16, (int) Math.ceil(s.rate / s.many / 7))); }
+    /** Un proceso con maquina que se sabe conectar a la linea. */
+    static boolean connects(ResourceLocation stage) {
+        return switch (Solver.machineFor(stage).toString()) {
+            case "create:mechanical_press", "create:mechanical_mixer", "create:mechanical_saw", "create:millstone", "create:deployer", "create:crushing_wheel", "create:spout", "create:mechanical_crafter", Addon.MILL, Addon.SLICER -> true;
+            case "create:encased_fan" -> Addon.medium(stage.toString()) != null;
+            default -> false;
+        };
+    }
     private void kind(Step s) {
         s.kind = Kind.HAND;
         s.mixed = false;
@@ -391,12 +400,12 @@ public final class Bandas {
     static Thing first(Step s) { return s.in.stream().map(n -> n.thing).filter(t -> s.node.passes.stream().noneMatch(p -> t.equals(p.with()))).findFirst().orElse(null); }
 
     /** Mezclas de tres cosas o mas. */
-    private boolean many(Step s) { return hub && s.fluids.isEmpty() && s.in.size() > 2 && s.in.size() <= 6 && !s.node.thing.isFluid(); }
+    private boolean many(Step s) { return hub && s.fluids.size() < 2 && s.in.size() + s.fluids.size() > 2 && s.in.size() > 1 && s.in.size() <= 8 && !s.node.thing.isFluid(); }
 
     /** Cada casilla con lo suyo, hasta de tres por tres. */
     private static boolean mixed(Step s) {
         int n = s.node.cells.length, w = s.node.shapeWide;
-        if (n == 0 || w < 1 || w > 3 || n % w != 0 || n / w > 3 || s.in.isEmpty() || s.in.size() > 6) return false;
+        if (n == 0 || w < 1 || w > 3 || n % w != 0 || n / w > 3 || s.in.isEmpty()) return false;
         for (Thing t : s.node.cells) if (t != null && s.in.stream().noneMatch(q -> q.thing.equals(t))) return false;
         s.wide = w; s.high = n / w;
         return s.mixed = true;
