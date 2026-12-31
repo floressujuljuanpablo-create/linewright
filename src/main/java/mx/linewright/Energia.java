@@ -15,7 +15,10 @@ public final class Energia {
     public record Fuente(ResourceLocation id, long count, int rpm, Object[] args) {}
 
     /** SU por cada rpm que aporta un bloque; 0 si no es una fuente o no esta Create. */
-    static double capacity(String id) {
+    static double capacity(String id) { return CAPACITY.computeIfAbsent(id, Energia::read); }
+    private static final java.util.Map<String, Double> CAPACITY = new java.util.concurrent.ConcurrentHashMap<>();
+    static void forget() { CAPACITY.clear(); sails = 0; }
+    private static double read(String id) {
         try {
             Block b = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
             return (Double) Class.forName("com.simibubi.create.api.stress.BlockStressValues").getMethod("getCapacity", Block.class).invoke(null, b);
@@ -23,12 +26,17 @@ public final class Energia {
     }
     /** Velas por cada rpm de un molino; se puede cambiar en la configuracion de Create. */
     static int sailsPerRpm() {
+        int n = sails > 0 ? sails : (sails = readSails());
+        return n > 0 ? n : 8;          // la configuracion del mundo todavia no carga: se vuelve a preguntar luego
+    }
+    private static volatile int sails;
+    private static int readSails() {
         try {
             Object server = Class.forName("com.simibubi.create.infrastructure.config.AllConfigs").getMethod("server").invoke(null);
             Object kinetics = server.getClass().getField("kinetics").get(server);
             Object v = kinetics.getClass().getField("windmillSailsPerRPM").get(kinetics);
             return Math.max(1, ((Number) v.getClass().getMethod("get").invoke(v)).intValue());
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { return 8; }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { return 0; }
     }
 
     public static List<Fuente> options(double su) {

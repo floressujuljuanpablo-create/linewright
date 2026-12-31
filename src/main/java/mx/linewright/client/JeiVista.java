@@ -160,6 +160,7 @@ final class JeiVista implements Vista {
     @Override public int w() { return r.getWidth(); }
     @Override public int h() { return r.getHeight(); }
     @Override public void draw(GuiGraphics g, int x, int y, int mx, int my) {
+        g.flush();
         g.pose().pushPose();
         g.pose().translate(x - r.getX(), y - r.getY(), 0);
         d.drawRecipe(g, mx - x + r.getX(), my - y + r.getY());

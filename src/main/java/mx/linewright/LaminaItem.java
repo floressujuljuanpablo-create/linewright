@@ -47,8 +47,10 @@ public class LaminaItem extends Item {
         Level level = ctx.getLevel();
         BlockPos pos = ctx.getClickedPos().relative(face);
         if (!level.getBlockState(pos).canBeReplaced(new BlockPlaceContext(ctx))) return InteractionResult.FAIL;
+        BlockState state = Linewright.LAMINA_PARED.get().defaultBlockState().setValue(LaminaBlock.FACING, face);
+        // En una antorcha o una flor no se sostiene: se caeria al primer cambio de junto
+        if (!state.canSurvive(level, pos)) return InteractionResult.FAIL;
         if (!level.isClientSide) {
-            BlockState state = Linewright.LAMINA_PARED.get().defaultBlockState().setValue(LaminaBlock.FACING, face);
             level.setBlock(pos, state, 3);
             if (level.getBlockEntity(pos) instanceof LaminaBlockEntity be) be.setPlan(plan);
             level.playSound(null, pos, SoundEvents.PAINTING_PLACE, SoundSource.BLOCKS, 1f, 1f);

@@ -59,6 +59,7 @@ final class WallPicture extends AbstractTexture {
             Minecraft.getInstance().getTextureManager().register(p.id, p);
         }
         p.seen = Util.getMillis();
+        p.board = null;         // en ese lugar pudo haber un tablero hace un momento
         p.dist = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(be.getBlockPos().getCenter());
         if (p.plan != be.getPlan() || p.diagram == null || p.diagram.expanded != be.isExpanded() || p.version != Vista.VERSION[0]) {
             p.version = Vista.VERSION[0];

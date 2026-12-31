@@ -76,6 +76,8 @@ final class Terreno {
         return l != null || !spec.belts() || spec.mini() || mx.linewright.Motor.de(spec) != null ? l : resize(spec, base, aim, turns, maps, true);
     }
     private static Lugar resize(PlanSpec spec, Traza.Dibujo base, BlockPos aim, Direction[] turns, Map<Direction, int[][][]> maps, boolean mini) {
+        // Los pasos no dependen del espacio: se calculan una vez y no con cada hueco
+        List<mx.linewright.Solver.Node> steps = null;
         for (boolean floor : new boolean[]{true, false}) for (Direction k : new Direction[]{turns[0], turns[1]}) {
             Set<Hueco> seen = new HashSet<>();
             for (int high : new int[]{base.size().getY(), 6, 9, 13, 18, 26, SKY, 4}) {
@@ -86,7 +88,8 @@ final class Terreno {
                 if (biggest == null || (long) h.wide() * h.deep() * h.high > (long) biggest.wide() * biggest.deep() * biggest.high) biggest = h;
                 PlanSpec p = new PlanSpec(spec.target(), spec.qty(), spec.name(), spec.minutes(), spec.rpm(), spec.manual(), spec.choices(),
                         new Espacio(h.wide(), h.deep(), h.high), spec.belts(), mini, spec.source(), spec.keep(), spec.style());
-                Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p), p);
+                if (steps == null) steps = PlannerScreen.nodes(p);
+                Traza.Dibujo d = Traza.draw(steps, p);
                 if (d.parts().isEmpty() || !d.fits() || !h.fits(d.size())) continue;
                 return new Lugar(p, d, Traza.spin(h.anchor(d.size()), k).offset(aim), k, false);
             }

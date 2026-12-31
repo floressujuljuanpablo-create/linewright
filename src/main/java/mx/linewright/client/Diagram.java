@@ -26,6 +26,13 @@ final class Diagram {
         final Solver.Node node; final float h;
         final List<Spot> right = new ArrayList<>(), left = new ArrayList<>();
         float w, x, y, key;
+        private Vista vista;
+        private int version;
+        /** La imagen de como se hace; buscarla en cada cuadro obligaba a armar su nombre cada vez. */
+        Vista vista() {
+            if (vista == null || version != Vista.VERSION[0]) { vista = Vista.of(node); version = Vista.VERSION[0]; }
+            return vista;
+        }
         Spot(Solver.Node n, float w, float h) { node = n; this.w = w; this.h = h; }
         float mid() { return y + h / 2; }
     }
@@ -169,7 +176,7 @@ final class Diagram {
     private long ticked;
     /** En la pared no hay pantalla que lleve el tiempo: avanza las maquinas segun el reloj. */
     void tickFor(long now) { for (int i = 0; i < Math.min(10, (now - ticked) / 50); i++) tick(); if (now - ticked >= 50) ticked = now; }
-    void tick() { if (expanded) for (Solver.Node n : nodes) if (!n.isBase()) Vista.of(n).tick(); }
+    void tick() { if (expanded) for (Spot s : spots.values()) if (!s.node.isBase()) s.vista().tick(); }
 
     /**
      * Dibuja todo en coordenadas del diagrama. scale = pixeles reales por unidad; mx, my = raton en estas coordenadas;
@@ -253,7 +260,7 @@ final class Diagram {
         }
         float fy = y + h - FOOT;
         if (expanded) {
-            Vista v = Vista.of(n);
+            Vista v = s.vista();
             int vx = Math.round(x + (w - v.w()) / 2), vy = Math.round(y + HEAD);
             boolean in = mx >= vx && my >= vy && mx < vx + v.w() && my < vy + v.h();
             v.draw(g, vx, vy, in ? Mth.floor(mx) : -9999, in ? Mth.floor(my) : -9999);

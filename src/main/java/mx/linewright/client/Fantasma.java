@@ -2,7 +2,6 @@ package mx.linewright.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import mx.linewright.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -21,14 +20,12 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.model.data.ModelData;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -85,9 +82,9 @@ final class Fantasma {
     /** Hay una puesta de ese mismo producto, pero con otro acomodo. */
     static boolean other(PlanSpec p) { return spec != null && spec.target().equals(p.target()) && !active(p); }
     /** Al salir del mundo: se olvida de la pantalla, pero queda guardada. */
-    static void leave() { back = null; held = null; spec = null; at = null; base = shown = null; placing = false; loaded = false; }
+    static void leave() { back = null; held = null; spec = null; at = null; base = shown = null; placing = false; loaded = false; seen = null; Malla.forget(); }
     /** Cambiaron las recetas: se vuelve a trazar. */
-    static void redraw() { base = shown = null; }
+    static void redraw() { base = shown = null; Malla.forget(); }
 
     /** Clic mientras se coloca. */
     static void click(boolean fix) {
@@ -131,26 +128,6 @@ final class Fantasma {
 
     private static BlockPos last;
     private static Direction facing;
-    /** Por pieza, las caras que tapa el bloque de junto: en un edificio son casi todas. */
-    private static Traza.Dibujo hidOf;
-    private static byte[] hid = {};
-    private static byte[] hidden(Traza.Dibujo d) {
-        if (d == hidOf) return hid;
-        Map<BlockPos, BlockState> all = new HashMap<>();
-        for (Traza.Pieza p : d.parts()) if (wall(p)) all.put(p.pos(), p.state());
-        byte[] h = new byte[d.parts().size()];
-        for (int i = 0; i < h.length && !all.isEmpty(); i++) {
-            Traza.Pieza p = d.parts().get(i);
-            if (wall(p)) for (Direction k : Direction.values()) {
-                BlockState o = all.get(p.pos().relative(k));
-                if (o != null && (o.canOcclude() || o.is(p.state().getBlock()))) h[i] |= (byte) (1 << k.ordinal());
-            }
-        }
-        hidOf = d;
-        return hid = h;
-    }
-    private static boolean wall(Traza.Pieza p) { return p.step() < 0 && !(p.state().getBlock() instanceof net.minecraft.world.level.block.DoorBlock); }
-
     private static Traza.Dibujo current() {
         Minecraft mc = Minecraft.getInstance();
         load();
@@ -171,8 +148,14 @@ final class Fantasma {
 
     // ---------- dibujo ----------
 
-    static void render(PoseStack ps, Vec3 c, org.joml.Matrix4f view) {
+    /** Lo que ya se conto al dibujar, para no repetirlo en el cuadro de la esquina: la pieza que se mira y cuantas van. */
+    private static Traza.Pieza seen;
+    private static int placed;
+
+    static void render(PoseStack ps, Vec3 c, org.joml.Matrix4f view, net.minecraft.client.renderer.culling.Frustum sight) {
         LABELS.clear();
+        seen = null;
+        placed = 0;
         Minecraft mc = Minecraft.getInstance();
         if (held != null && !held.isDown()) held = null;
         Traza.Dibujo d = current();
@@ -181,49 +164,28 @@ final class Fantasma {
         RenderType glass = RenderType.entityTranslucentCull(TextureAtlas.LOCATION_BLOCKS);
         Guia.Estado guide = placing ? null : Guia.look(d);
         boolean steps = guide != null && Ajustes.CAPAS.get();
-        byte[] hidden = hidden(d);
-        Vec3 ahead = new Vec3(mc.gameRenderer.getMainCamera().getLookVector());
-        var rnd = net.minecraft.util.RandomSource.create();
+        Malla mesh = Malla.of(base, placing ? facing : look, d);
+        VertexConsumer to = buf.getBuffer(glass);
+        org.joml.Vector3f ahead = mc.gameRenderer.getMainCamera().getLookVector();
         int[] left = new int[d.steps().size()], all = new int[left.length];
         for (int i = 0; i < d.parts().size(); i++) {
             Traza.Pieza p = d.parts().get(i);
             if (p.step() >= 0) all[p.step()]++;
             BlockState now = mc.level.getBlockState(p.pos());
-            if (Guia.here(p, now)) continue;
+            if (Guia.here(p, now)) { placed++; continue; }
             if (p.step() >= 0) left[p.step()]++;
             if (steps && guide.stage()[i] != guide.now()) continue;
-            if (p.pos().distToCenterSqr(c) > FAR * FAR || p.pos().getCenter().subtract(c).dot(ahead) < -1.5) continue;
-            tint = guide != null && guide.team().other(i) ? Equipo.color(guide.team().who()[i]) : 0;
+            double x = p.pos().getX() - c.x, y = p.pos().getY() - c.y, z = p.pos().getZ() - c.z, mx = x + 0.5, my = y + 0.5, mz = z + 0.5;
+            if (mx * mx + my * my + mz * mz > FAR * FAR || mx * ahead.x + my * ahead.y + mz * ahead.z < -1.5 || !sight.isVisible(new AABB(p.pos()))) continue;
+            int tint = guide != null && guide.team().other(i) ? Equipo.color(guide.team().who()[i]) : 0;
+            if (!Malla.turns(p)) { mesh.draw(i, p, to, ps.last().pose(), (float) x, (float) y, (float) z, tint, steps); continue; }
             ps.pushPose();
-            ps.translate(p.pos().getX() - c.x, p.pos().getY() - c.y, p.pos().getZ() - c.z);
-            // Un poco mas chica: no parpadea contra los bloques de al lado
-            ps.translate(0.5, 0.5, 0.5);
+            ps.translate(mx, my, mz);
             ps.scale(0.98f, 0.98f, 0.98f);
-            if (!p.icon().isEmpty() || p.state().getRenderShape() == RenderShape.INVISIBLE) {
-                if (p.icon().isEmpty()) { ps.popPose(); continue; }
-                if (p.state().getValues().values().stream().anyMatch(v -> v == Direction.Axis.X)) ps.mulPose(Axis.YP.rotationDegrees(90));
-                if (p.state().getValues().values().stream().noneMatch(v -> v == Direction.Axis.Y) && p.state().getFluidState().isEmpty()) ps.mulPose(Axis.XP.rotationDegrees(90));
-                else if (!p.state().getFluidState().isEmpty()) ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
-                mc.getItemRenderer().renderStatic(p.icon(), ItemDisplayContext.NONE, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ps, t -> new Glass(buf.getBuffer(glass)), mc.level, 0);
-            } else {
-                ps.translate(-0.5, -0.5, -0.5);
-                var model = mc.getBlockRenderer().getBlockModel(p.state());
-                if (wall(p)) {
-                    var to = new Glass(buf.getBuffer(glass));
-                    for (Direction k : Direction.values()) {
-                        // Por capas, la de arriba y la de abajo no se estan viendo
-                        if ((hidden[i] >> k.ordinal() & 1) == 1 && !(steps && k.getAxis() == Direction.Axis.Y)) continue;
-                        rnd.setSeed(42);
-                        for (var q : model.getQuads(p.state(), k, rnd, ModelData.EMPTY, null)) to.putBulkData(ps.last(), q, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-                    }
-                    ps.popPose();
-                    continue;
-                }
-                mc.getBlockRenderer().getModelRenderer().renderModel(ps.last(), new Glass(buf.getBuffer(glass)), p.state(), model, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
-            }
+            ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+            mc.getItemRenderer().renderStatic(p.icon(), ItemDisplayContext.NONE, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ps, t -> new Glass(to, tint), mc.level, 0);
             ps.popPose();
         }
-        tint = 0;
         buf.endBatch(glass);
         if (guide != null && guide.ready()) Equipo.ready();
         var lines = buf.getBuffer(RenderType.lines());
@@ -237,8 +199,8 @@ final class Fantasma {
             if (p.distToCenterSqr(c) <= FAR * FAR) LevelRenderer.renderLineBox(ps, lines, new AABB(p).inflate(0.01).move(-c.x, -c.y, -c.z), 0.88f, 0.3f, 0.2f, 1);
         }
         // Mientras se coloca se ve todo lo que va a ocupar, con lugar para los ejes
-        if (placing && aim() != null) LevelRenderer.renderLineBox(ps, lines, box(d.size(), aim(), mc.player.getDirection()).move(-c.x, -c.y, -c.z), 0.94f, 0.54f, 0.3f, 0.8f);
-        Traza.Pieza t = target(d);
+        if (placing && last != null) LevelRenderer.renderLineBox(ps, lines, box(d.size(), last, facing).move(-c.x, -c.y, -c.z), 0.94f, 0.54f, 0.3f, 0.8f);
+        Traza.Pieza t = seen = target(d);
         if (t != null) LevelRenderer.renderLineBox(ps, lines, new AABB(t.pos()).move(-c.x, -c.y, -c.z), 0.94f, 0.54f, 0.3f, 1);
         buf.endBatch(RenderType.lines());
         List<Integer> order = new ArrayList<>();
@@ -371,11 +333,10 @@ final class Fantasma {
             }
             return l;
         }
-        Traza.Pieza t = target(d);
+        Traza.Pieza t = seen;
         if (!tube && t == null || at == null || at.pos().distToCenterSqr(mc.player.position()) > FAR * FAR) return List.of();
-        long done = d.parts().stream().filter(p -> Guia.here(p, mc.level.getBlockState(p.pos()))).count();
         Guia.Estado guide = Guia.look(d);
-        l.add(Map.entry(Component.translatable("linewright.fantasma.van", name, done, d.parts().size()), Theme.ACCENT));
+        l.add(Map.entry(Component.translatable("linewright.fantasma.van", name, placed, d.parts().size()), Theme.ACCENT));
         if (t != null) l.add(Map.entry(Component.translatable("linewright.fantasma.aqui", t.icon().isEmpty() ? t.state().getBlock().getName() : t.icon().getHoverName(), t.step() < 0 ? Component.translatable("linewright.gui.edificio") : d.steps().get(t.step()).thing().name()), Theme.TEXT));
         if (t != null) {
             Component fix = guide.bad().containsKey(t.pos()) ? Guia.fix(t, guide.bad().get(t.pos())) : null;
@@ -437,14 +398,13 @@ final class Fantasma {
     }
     private static Component item(CompoundTag t) { return PlanData.stackOf(net.minecraft.resources.ResourceLocation.parse(t.getString("id"))).getHoverName(); }
 
-    /** Color de quien construye esa pieza, cuando le toca a otro; 0 si no. */
-    private static int tint;
-    /** Vuelve transparente lo que se dibuje. */
-    private record Glass(VertexConsumer to) implements VertexConsumer {
+    /** Vuelve transparente lo que se dibuje. tint = color de quien construye esa pieza, cuando le toca a otro; 0 si no. */
+    private record Glass(VertexConsumer to, int tint) implements VertexConsumer {
         @Override public VertexConsumer addVertex(float x, float y, float z) { to.addVertex(x, y, z); return this; }
         @Override public VertexConsumer setColor(int r, int g, int b, int a) {
-            if (tint != 0) { to.setColor((r + (tint >> 16 & 255) * 2) / 3, (g + (tint >> 8 & 255) * 2) / 3, (b + (tint & 255) * 2) / 3, a * 3 / 10); return this; }
-            to.setColor(r * 9 / 10, g, Math.min(255, b + 20), a * 7 / 10); return this; }
+            to.setColor(Malla.glass(a << 24 | r << 16 | g << 8 | b, tint));
+            return this;
+        }
         @Override public VertexConsumer setUv(float u, float v) { to.setUv(u, v); return this; }
         @Override public VertexConsumer setUv1(int u, int v) { to.setUv1(u, v); return this; }
         @Override public VertexConsumer setUv2(int u, int v) { to.setUv2(u, v); return this; }

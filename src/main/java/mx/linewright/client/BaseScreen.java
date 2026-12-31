@@ -156,10 +156,12 @@ final class BaseScreen extends Screen {
         float room = y1 - y0;
         boolean keep = i > 0 && busy();     // mientras calcula no se pierde el lugar donde se iba
         if (!keep) scroll[i] = Mth.clamp(scroll[i], 0, Math.max(0, tall[i] - room));
+        g.flush();
         g.enableScissor((int) Math.floor(cx[i] * k), Math.round(y0 * k), (int) Math.ceil((cx[i] + cw[i]) * k), Math.round(y1 * k));
         clip0 = y0; clip1 = y1;
         float y = keep ? y0 : y0 - scroll[i], bottom = c.draw(y);
         if (!keep) tall[i] = bottom - y;
+        g.flush();
         g.disableScissor();
         clip0 = 0; clip1 = height;
         if (keep || tall[i] <= room + 0.5f) return;

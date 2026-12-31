@@ -26,11 +26,14 @@ public final class Traza {
     public record Pieza(BlockPos pos, BlockState state, ItemStack icon, int step) {
         /** Un deposito puede ser una banda: sirve para lo mismo. */
         public boolean is(BlockState s) {
+            // Lo comun primero: la fantasma pregunta esto por cada pieza en cada cuadro
+            if (s.is(state.getBlock())) return true;
+            if (s.isAir()) return false;
             // Un eje junto a un motor de vapor se cambia solo por uno que recibe su fuerza
             if (Traza.id(s).equals("create:powered_shaft")) return Traza.id(state).equals("create:shaft");
             // A la tierra le crece pasto
             if (state.is(Blocks.DIRT) && s.is(Blocks.GRASS_BLOCK)) return true;
-            return s.is(state.getBlock()) || BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("depot") && BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().equals("belt");
+            return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("depot") && BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().equals("belt");
         }
     }
     /** Un paso: lo que hace y donde poner su letrero. */
@@ -68,6 +71,14 @@ public final class Traza {
     }
 
     static BlockState block(String id, String... props) {
+        Map<List<String>, BlockState> m = BLOCKS.computeIfAbsent(id, k -> new java.util.concurrent.ConcurrentHashMap<>());
+        BlockState s = m.get(Arrays.asList(props));
+        if (s == null) m.put(List.of(props), s = find(id, props));
+        return s;
+    }
+    /** Los bloques ya buscados: una fabrica pide los mismos miles de veces. */
+    private static final Map<String, Map<List<String>, BlockState>> BLOCKS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static BlockState find(String id, String... props) {
         Block b = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
         BlockState s = b.defaultBlockState();
         for (int i = 0; i + 1 < props.length; i += 2) {

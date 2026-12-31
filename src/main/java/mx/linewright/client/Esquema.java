@@ -46,6 +46,7 @@ final class Esquema {
         blocks.putAll(r.parts());
         Map<BlockPos, CompoundTag> data = new HashMap<>(d.data());
         Carteles.add(d, blocks, data);
+        boolean links = tune(data);
         String title = p.name().isBlank() ? PlanData.stackOf(p.target()).getHoverName().getString() : p.name();
         Path f = write(CreatePaths.SCHEMATICS_DIR, slug(title, p.target().getPath()), structure(blocks, data));
 
@@ -66,6 +67,7 @@ final class Esquema {
         else if (d.wheels() != 0) tell(d.wheels() > 0 ? "ruedas" : "ruedas_no", d.wheels());
         if (d.wheels() > 0) tell("ruedas_canon");
         if (p.keep() > 0 && d.belts()) tell(d.keep() > 0 ? "mantiene" : "mantiene_no", d.keep());
+        if (links) tell("enlaces");
         if (!r.ends().isEmpty()) tell(d.belts() ? "puntas_bandas" : "puntas", r.ends().size());
         if (!r.idle().isEmpty()) {
             MutableComponent l = Component.empty();
@@ -81,6 +83,26 @@ final class Esquema {
         return f.getFileName().toString();
     }
     static void tell(String k, Object... a) { Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("linewright.esquema." + k, a).withStyle(k.equals("guardado") ? ChatFormatting.GOLD : ChatFormatting.GRAY)); }
+
+    /**
+     * Los enlaces alcanzan 256 bloques: dos fabricas de lo mismo se apagarian entre si. Create distingue las frecuencias tambien por el color
+     * del objeto, asi que cada archivo lleva uno al azar. Devuelve si habia enlaces.
+     */
+    private static boolean tune(Map<BlockPos, CompoundTag> data) {
+        int color = new Random().nextInt(1 << 24);
+        boolean any = false;
+        for (Map.Entry<BlockPos, CompoundTag> e : data.entrySet()) {
+            if (!e.getValue().contains("FrequencyLast")) continue;
+            CompoundTag c = e.getValue().copy(), item = c.getCompound("FrequencyLast"), parts = item.getCompound("components"), dye = new CompoundTag();
+            dye.putInt("rgb", color);
+            dye.putBoolean("show_in_tooltip", false);
+            parts.put("minecraft:dyed_color", dye);
+            item.put("components", parts);
+            e.setValue(c);
+            any = true;
+        }
+        return any;
+    }
 
     /** El mismo formato que guarda StructureTemplate, desde la esquina 0 0 0. */
     static CompoundTag structure(Map<BlockPos, BlockState> blocks, Map<BlockPos, CompoundTag> data) {

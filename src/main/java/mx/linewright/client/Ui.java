@@ -87,6 +87,7 @@ final class Ui {
     }
 
     // ---------- figuras ----------
+    // Los cuadros se juntan y salen todos en un envio: las letras, los objetos y g.fill ya los sueltan solos y en orden. Antes de un icono, de un recorte o de lo que dibuje otro mod hay que soltarlos con g.flush().
     private static void v(VertexConsumer vc, Matrix4f m, float x, float y, int c) { vc.addVertex(m, x, y, 0).setColor(c); }
     private static void band(VertexConsumer vc, Matrix4f m, float x0, float y0, float x1, float y1, int a, int b) {
         v(vc, m, x0, y0, a); v(vc, m, x0, y1, b); v(vc, m, x1, y1, b); v(vc, m, x1, y0, a);
@@ -94,7 +95,6 @@ final class Ui {
     static void rect(GuiGraphics g, float x0, float y0, float x1, float y1, int c) { grad(g, x0, y0, x1, y1, c, c); }
     static void grad(GuiGraphics g, float x0, float y0, float x1, float y1, int top, int bottom) {
         band(g.bufferSource().getBuffer(RenderType.gui()), g.pose().last().pose(), x0, y0, x1, y1, top, bottom);
-        g.flush();
     }
     static void round(GuiGraphics g, float x, float y, float w, float h, float r, int c) { round(g, x, y, w, h, r, c, c); }
     /** Cuadro con esquinas redondas, relleno de arriba (top) hacia abajo (bottom). */
@@ -110,7 +110,6 @@ final class Ui {
             band(vc, m, x + in, y + h - b, x + w - in, y + h - a, da, db);
         }
         band(vc, m, x, y + r, x + w, y + h - r, mix(top, bottom, r / h), mix(top, bottom, 1 - r / h));
-        g.flush();
     }
     static int mix(int a, int b, float t) { return a == b ? a : FastColor.ARGB32.lerp(Mth.clamp(t, 0, 1), a, b); }
     static void box(GuiGraphics g, float x, float y, float w, float h, float r, float line, int edge, int fill) {
@@ -140,7 +139,6 @@ final class Ui {
         VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
         Matrix4f m = g.pose().last().pose();
         v(vc, m, x - 5, y - 3, c); v(vc, m, x - 5, y + 3, c); v(vc, m, x, y + 0.01f, c); v(vc, m, x, y - 0.01f, c);
-        g.flush();
     }
 
     // ---------- imagenes ----------
@@ -158,6 +156,7 @@ final class Ui {
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
         g.pose().scale(size / cell, size / cell, 1);
+        g.flush();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         g.setColor((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, (c >>> 24) / 255f);
@@ -201,7 +200,6 @@ final class Ui {
                 if (axis == 0) band(vc, m, p, y0, p + 0.7f, y1, c, c); else band(vc, m, x0, p, x1, p + 0.7f, c, c);
             }
         }
-        g.flush();
     }
     /** Cuadro de ayuda junto al raton, dentro de una pantalla de sw x sh. */
     static void tip(GuiGraphics g, List<Component> lines, int max, int mx, int my, int sw, int sh) {

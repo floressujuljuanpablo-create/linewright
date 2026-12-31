@@ -44,6 +44,8 @@ class Medidas extends Cajon {
         spec = now;
         solver = PlannerScreen.solver();
         d = Traza.draw(PlannerScreen.nodes(now), now);
+        plans.clear();
+        walls = null;
         whole = 0;
         if (now.mini() || !now.belts() || d.hand().isEmpty()) return;
         PlanSpec small = new PlanSpec(now.target(), now.qty(), now.name(), now.minutes(), now.rpm(), now.manual(), now.choices(), now.space(), true, true, false, 0, now.style());
@@ -106,7 +108,8 @@ class Medidas extends Cajon {
         if (!spec.style().isEmpty()) {
             var l = Component.empty();
             int i = 0;
-            for (var e : Estilo.count(d).entrySet()) if (i++ < 7) l.append(i == 1 ? "" : ", ").append(e.getValue() + " × ").append(e.getKey().getName());
+            if (walls == null) walls = Estilo.count(d);
+            for (var e : walls.entrySet()) if (i++ < 7) l.append(i == 1 ? "" : ", ").append(e.getValue() + " × ").append(e.getKey().getName());
             y = text(g, d.built() ? t("edificio_lleva", l) : t("edificio_grande"), y, d.built() ? Theme.TEXT : Theme.WARN) + 3;
         }
         if (d.cut()) y = text(g, t("espacio_corta", Traza.MAX), y, Theme.WARN) + 3;
@@ -175,6 +178,22 @@ class Medidas extends Cajon {
             default -> 0;
         };
     }
+    /** Lo que se ve de un piso desde arriba, ya escogido: se arma una vez por dibujo y no en cada cuadro. */
+    private record Cell(int x, int z) {}
+    private record Plano(Map<Cell, Traza.Pieza> seen, Set<Cell> shafts, Map<Cell, Traza.Barril> barrels) {}
+    private final Map<Integer, Plano> plans = new HashMap<>();
+    private Map<net.minecraft.world.level.block.Block, Integer> walls;
+    private Plano plan(int low, int top) {
+        // En la torre los embudos quedan encima de las maquinas y las taparian
+        boolean tower = d.tower();
+        Map<Cell, Traza.Pieza> seen = new HashMap<>();
+        Set<Cell> shafts = new HashSet<>();
+        for (BlockPos q : d.gears().parts().keySet()) if (q.getY() >= low && q.getY() < top) shafts.add(new Cell(q.getX(), q.getZ()));
+        for (Traza.Pieza q : d.parts()) if (q.step() >= 0 && q.pos().getY() >= low && q.pos().getY() < top) seen.merge(new Cell(q.pos().getX(), q.pos().getZ()), q, (a, b) -> tower && way(a.state()) == 0 != (way(b.state()) == 0) ? way(a.state()) == 0 ? a : b : a.pos().getY() > b.pos().getY() ? a : b);
+        Map<Cell, Traza.Barril> barrels = new HashMap<>();
+        for (Traza.Barril q : d.barrels()) if (q.pos().getY() >= low && q.pos().getY() < top) barrels.put(new Cell(q.pos().getX(), q.pos().getZ()), q);
+        return new Plano(seen, shafts, barrels);
+    }
     /** El piso visto desde arriba; quien la coloca esta parado abajo del dibujo. */
     final float map(GuiGraphics g, int floor, float y) {
         int low = d.floors().get(floor), top = floor + 1 < d.floors().size() ? d.floors().get(floor + 1) : Integer.MAX_VALUE;
@@ -188,17 +207,9 @@ class Medidas extends Cajon {
         Ui.box(g, x0 - 1, y - 1, u * wide + 2, h + 2, 0, 1, Theme.EDGE, Theme.FIELD);
         float left = x0 + u * (wide - z.getX()) / 2;
         float gap = u > 5 ? 0.6f : 0;
-        record Cell(int x, int z) {}
-        // En la torre los embudos quedan encima de las maquinas y las taparian
-        boolean tower = d.tower();
-        Map<Cell, Traza.Pieza> seen = new HashMap<>();
-        Set<Cell> shafts = new HashSet<>();
-        for (BlockPos q : d.gears().parts().keySet()) if (q.getY() >= low && q.getY() < top) shafts.add(new Cell(q.getX(), q.getZ()));
-        for (Traza.Pieza q : d.parts()) if (q.step() >= 0 && q.pos().getY() >= low && q.pos().getY() < top) seen.merge(new Cell(q.pos().getX(), q.pos().getZ()), q, (a, b) -> tower && way(a.state()) == 0 != (way(b.state()) == 0) ? way(a.state()) == 0 ? a : b : a.pos().getY() > b.pos().getY() ? a : b);
+        Plano plan = plans.computeIfAbsent(floor, k -> plan(low, top));
         int right = z.getX() / 2;
-        for (Cell c : shafts) { float cx = left + (right - c.x) * u, cy = y + h - (c.z + 1) * u; Ui.rect(g, cx + u * 0.3f, cy + u * 0.3f, cx + u * 0.7f, cy + u * 0.7f, Theme.MUTED); }
-        Map<Cell, Traza.Barril> barrels = new HashMap<>();
-        for (Traza.Barril q : d.barrels()) if (q.pos().getY() >= low && q.pos().getY() < top) barrels.put(new Cell(q.pos().getX(), q.pos().getZ()), q);
+        for (Cell c : plan.shafts) { float cx = left + (right - c.x) * u, cy = y + h - (c.z + 1) * u; Ui.rect(g, cx + u * 0.3f, cy + u * 0.3f, cx + u * 0.7f, cy + u * 0.7f, Theme.MUTED); }
         // Del edificio solo se ve la pared, y su puerta
         if (floor == 0) for (Traza.Pieza q : d.parts()) if (q.step() < 0 && q.pos().getY() == 1) {
             float cx = left + (right - q.pos().getX()) * u, cy = y + h - (q.pos().getZ() + 1) * u;
@@ -210,13 +221,13 @@ class Medidas extends Cajon {
         var engine = Motor.idOf(spec) == null ? null : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(Motor.idOf(spec));
         float[][] mid = new float[d.steps().size()][3];
         int[] num = Fantasma.numbers(engine == null ? spec : null, d);
-        for (var e : seen.entrySet()) {
+        for (var e : plan.seen.entrySet()) {
             float cx = left + (right - e.getKey().x) * u, cy = y + h - (e.getKey().z + 1) * u;
             Traza.Pieza q = e.getValue();
             boolean o = over(cx, cy, u, u);
             int ink = INKS[q.step() % INKS.length], way = d.belts() || engine != null ? way(q.state()) : 0;
             if (q.state().is(engine)) way = 0;
-            Traza.Barril box = barrels.get(e.getKey());
+            Traza.Barril box = plan.barrels.get(e.getKey());
             if (way > 0 && box == null) {
                 // Lo que solo lleva giro o material se dibuja tenue: lo que se busca son las maquinas
                 float in = way == 2 ? u * 0.3f : gap;

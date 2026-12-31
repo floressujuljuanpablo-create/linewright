@@ -113,7 +113,7 @@ public final class Bandas {
         // Los ejes y engranes no tienen modelo quieto: en la fabrica fantasma se dibujan como objeto
         put(x, y, z, Traza.block(id, props), id.equals("create:shaft") || id.equals("create:cogwheel") ? PlanData.stackOf(ResourceLocation.parse(id)) : ItemStack.EMPTY);
     }
-    boolean is(BlockPos p, String id) { Traza.Pieza q = put.get(p); return q != null && BuiltInRegistries.BLOCK.getKey(q.state().getBlock()).toString().equals(id); }
+    boolean is(BlockPos p, String id) { Traza.Pieza q = put.get(p); return q != null && q.state().is(Traza.block(id).getBlock()); }
     boolean free(int x, int y, int z) { return !put.containsKey(new BlockPos(x, y, z)); }
     void clear(BlockPos p) { put.remove(p); data.remove(p); }
     Map<BlockPos, CompoundTag> data() { return data; }

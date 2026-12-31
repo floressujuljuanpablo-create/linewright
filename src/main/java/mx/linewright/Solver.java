@@ -237,12 +237,11 @@ public class Solver {
             try { read(h, ops); } catch (Exception e) { skip(typeId(h)); /* receta rara de algun mod: se ignora, pero se avisa */ }
             if (bad) miss(h, ops);
         }
-        List<Thing> all = new ArrayList<>();
+        Set<Thing> all = new LinkedHashSet<>();
         for (Item it : BuiltInRegistries.ITEM) if (it != Items.AIR) all.add(Thing.of(it));
         for (Fluid f : BuiltInRegistries.FLUID) {
             Thing t = Thing.of(f);
-            if (f == Fluids.EMPTY || all.contains(t)) continue;
-            all.add(t);
+            if (f == Fluids.EMPTY || !all.add(t)) continue;
             // Llenar una cubeta sirve para cualquier liquido, aunque no haya receta escrita
             Item bucket = f.getBucket();
             if (bucket != Items.AIR && bucket != Items.BUCKET && fluidGather(t) == null)
@@ -658,13 +657,18 @@ public class Solver {
             sum += c >= NONE ? NONE : i.keep() ? c * 0.01 : i.count() < 0 ? c / -i.count() : i.count() * c;
         }
         if (r.heat().equals("superheated")) sum += 5;
-        if (r.inputs().size() == 1 && is(r.inputs().get(0).options().get(0), STORAGE)) sum += 5 * r.yield();   // compactar para descompactar
+        if (r.inputs().size() == 1 && block(r.inputs().get(0).options().get(0))) sum += 5 * r.yield();   // compactar para descompactar
         for (ResourceLocation t : r.stages()) sum += work(t) * r.loops();
         return sum / r.yield();
     }
 
+    // Esto se pregunta miles de veces al leer las recetas y al armar cada linea, y nunca cambia
+    private final Map<Thing, Double> likes = new HashMap<>();
+    private final Map<Thing, Boolean> blocks = new HashMap<>();
+    private boolean block(Thing t) { return blocks.computeIfAbsent(t, k -> is(k, STORAGE)); }
+    private double preference(Thing i) { return likes.computeIfAbsent(i, Solver::liking); }
     /** Desempate minimo: entre equivalentes, lo de vanilla y lo mas comun. */
-    private static double preference(Thing i) {
+    private static double liking(Thing i) {
         if (i.isFluid()) return 0;
         ResourceLocation id = i.id();
         double p = id.getNamespace().equals("minecraft") ? 0 : 0.002;
@@ -809,7 +813,13 @@ public class Solver {
         stack.pop();
         return t;
     }
-    private static boolean reaches(Node from, Node to) { return from == to || from.children.stream().anyMatch(c -> reaches(c, to)); }
+    private static boolean reaches(Node from, Node to) { return reaches(from, to, Collections.newSetFromMap(new IdentityHashMap<>())); }
+    /** Un cuadro que usan varios se revisa una sola vez: en lineas grandes los caminos se cuentan por millones. */
+    private static boolean reaches(Node from, Node to, Set<Node> seen) {
+        if (from == to) return true;
+        if (seen.add(from)) for (Node c : from.children) if (reaches(c, to, seen)) return true;
+        return false;
+    }
 
     /** Todos los cuadros, cada uno antes de los que lo alimentan. */
     private static List<Node> order(List<Node> roots) {

@@ -476,13 +476,14 @@ public class PlannerScreen extends Screen {
         if (k.length() < 2) return List.of();
         List<Item> begins = new ArrayList<>(), has = new ArrayList<>();
         for (Item it : allItems) {
-            String nm = plain(names.computeIfAbsent(it, i -> new ItemStack(i).getHoverName().getString())), id = BuiltInRegistries.ITEM.getKey(it).getPath();
+            String nm = names.computeIfAbsent(it, i -> plain(new ItemStack(i).getHoverName().getString())), id = BuiltInRegistries.ITEM.getKey(it).getPath();
             if (nm.startsWith(k)) begins.add(it); else if (words(nm, k) || id.contains(k.replace(' ', '_'))) has.add(it);
         }
         begins.sort(Comparator.comparingInt(i -> new ItemStack(i).getHoverName().getString().length()));
         begins.addAll(has);
         return new ArrayList<>(begins.subList(0, Math.min(8, begins.size())));
     }
+    /** Sin acentos ni mayusculas. */
     private final Map<Item, String> names = new HashMap<>();
     private static boolean words(String name, String query) {
         for (String w : query.split(" +")) if (!name.contains(w)) return false;
@@ -644,6 +645,7 @@ public class PlannerScreen extends Screen {
 
     private void canvas(GuiGraphics g) {
         Ui.box(g, cx0 - 1, cy0 - 1, cx1 - cx0 + 2, cy1 - cy0 + 2, 0, 1, Theme.NODE_EDGE, Theme.PAPER);
+        g.flush();
         g.enableScissor(Math.round(cx0 * k), Math.round(cy0 * k), Math.round(cx1 * k), Math.round(cy1 * k));
         float step = 12 * Math.max(0.6f, zoom);
         Ui.grid(g, cx0, cy0, cx1, cy1, step, panX, panY);
@@ -678,6 +680,7 @@ public class PlannerScreen extends Screen {
         Ui.small(g, f, Math.round(zoom * 100) + "%", x, y + 187, 0.85f, Theme.MUTED);
         missed(g);
         g.pose().popPose();
+        g.flush();
         g.disableScissor();
     }
     /** Avisa abajo del plano que hay recetas que no se entendieron: las de esta linea, o cuantas hay en total si aun no se elige nada. */

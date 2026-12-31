@@ -87,7 +87,7 @@ public final class ClientSetup {
             if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.level == null) return;
-            Fantasma.render(e.getPoseStack(), e.getCamera().getPosition(), new org.joml.Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix()));
+            Fantasma.render(e.getPoseStack(), e.getCamera().getPosition(), new org.joml.Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix()), e.getFrustum());
             if (mc.options.hideGui) return;
             ItemStack st = mc.player.getMainHandItem().is(Linewright.ESTUCHE.get()) ? mc.player.getMainHandItem() : mc.player.getOffhandItem();
             EstucheData d = st.is(Linewright.ESTUCHE.get()) ? st.get(Linewright.ESTUCHE_DATA.get()) : null;

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0
+
+- **The ghost factory costs far fewer frames.** Its blocks are prepared once instead of on every frame, and what is out of sight is not drawn.
+- **Factories are laid out faster,** and the planner draws with less work.
+- Making the ghost fit in the free space takes less time.
+- **Fixed: two factories of the same item within 256 blocks stopped each other** through their redstone links, even when one was missing materials. Each saved schematic now has its own signal, so save it again for the second factory. Factories already built keep the old signal: change the frequency of the links in one of them.
+- Fixed: a blueprint on the wall was lost when water, an explosion or a piston took it down. It now drops as an item.
+- Fixed: a blueprint could be hung on blocks that cannot hold it, such as a torch or a flower.
+- Fixed: a blueprint hung where there was a Control Board a moment before kept showing the board.
+
 ## 2.0.0
 
 - **Plug and play factories.** A new line starts connected and compact (the old Mini). Every material goes in a row of barrels at the front and belts carry it inside; the result comes out in its own barrel. With normal belts, the line changes to compact by itself when that leaves fewer steps by hand.

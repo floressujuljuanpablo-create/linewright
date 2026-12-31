@@ -68,8 +68,17 @@ public class LaminaBlock extends BaseEntityBlock {
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && !player.getAbilities().instabuild) dropPlan(level, pos);
+        if (!level.isClientSide) {
+            if (!player.getAbilities().instabuild) dropPlan(level, pos);
+            else if (level.getBlockEntity(pos) instanceof LaminaBlockEntity be) be.clearPlan();     // en creativo no suelta nada
+        }
         return super.playerWillDestroy(level, pos, state, player);
+    }
+    /** El agua, una explosion o un piston tambien la quitan: el plano cae igual, no se pierde. */
+    @Override
+    protected void onRemove(BlockState s, Level level, BlockPos pos, BlockState now, boolean moved) {
+        if (!level.isClientSide && !s.is(now.getBlock())) dropPlan(level, pos);
+        super.onRemove(s, level, pos, now, moved);
     }
 
     private static void dropPlan(Level level, BlockPos pos) {

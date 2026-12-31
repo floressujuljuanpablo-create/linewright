@@ -40,21 +40,37 @@ final class Guia {
         return last = read(d);
     }
 
-    private static Estado read(Traza.Dibujo d) {
-        var level = Minecraft.getInstance().level;
+    /** La capa de cada pieza no cambia mientras sea el mismo dibujo. */
+    private record Capas(Traza.Dibujo of, int[] stage, int stages, boolean wet) {}
+    private static Capas layers;
+    private static Capas layers(Traza.Dibujo d) {
+        if (layers != null && layers.of == d) return layers;
         TreeSet<Integer> ys = new TreeSet<>();
         boolean wet = false;
         for (Traza.Pieza p : d.parts()) if (fluid(p)) wet = true; else ys.add(p.pos().getY());
         // De abajo hacia arriba; el agua y la lava al final, cuando ya no se tiran
         List<Integer> order = new ArrayList<>(ys);
-        int n = d.parts().size(), stages = order.size() + (wet ? 1 : 0);
-        int[] stage = new int[n], left = new int[stages], all = new int[stages];
+        int[] stage = new int[d.parts().size()];
+        for (int i = 0; i < stage.length; i++) stage[i] = fluid(d.parts().get(i)) ? order.size() : Collections.binarySearch(order, d.parts().get(i).pos().getY());
+        return layers = new Capas(d, stage, order.size() + (wet ? 1 : 0), wet);
+    }
+    /** Lo que ya tiene bien puesto su filtro o su cantidad: leer un bloque por dentro es caro, asi que lo que esta bien se revisa cada tanto y no siempre. */
+    private static final Map<BlockPos, BlockEntity> GOOD = new HashMap<>();
+    private static int turn;
+
+    private static Estado read(Traza.Dibujo d) {
+        var level = Minecraft.getInstance().level;
+        if (layers == null || layers.of != d) GOOD.clear();
+        Capas c0 = layers(d);
+        boolean wet = c0.wet;
+        int n = d.parts().size(), stages = c0.stages;
+        int[] stage = c0.stage, left = new int[stages], all = new int[stages];
+        turn++;
         boolean[] miss = new boolean[n];
         turning = sails(d);
         Map<BlockPos, Mal> bad = new LinkedHashMap<>();
         for (int i = 0; i < n; i++) {
             Traza.Pieza p = d.parts().get(i);
-            stage[i] = fluid(p) ? stages - 1 : Collections.binarySearch(order, p.pos().getY());
             all[stage[i]]++;
             if (!level.isLoaded(p.pos())) { miss[i] = true; left[stage[i]]++; continue; }
             BlockState now = level.getBlockState(p.pos());
@@ -63,7 +79,11 @@ final class Guia {
                 miss[i] = true;
                 if (!now.canBeReplaced() && !(path(p.state()).equals("belt") && path(now).equals("shaft"))) m = Mal.OTRO;
             } else if (turned(p.state(), now) != null) m = Mal.GIRADO;
-            else if (d.data().containsKey(p.pos()) && !set(d.data().get(p.pos()), level.getBlockEntity(p.pos()))) m = Mal.AJUSTE;
+            else if (d.data().get(p.pos()) instanceof CompoundTag want) {
+                BlockEntity be = level.getBlockEntity(p.pos());
+                if (be != null && GOOD.get(p.pos()) == be && (i + turn) % 6 != 0) continue;
+                if (set(want, be)) GOOD.put(p.pos(), be); else { m = Mal.AJUSTE; GOOD.remove(p.pos()); }
+            }
             if (m != null) bad.put(p.pos(), m);
             if (miss[i] || m == Mal.GIRADO) left[stage[i]]++;
         }

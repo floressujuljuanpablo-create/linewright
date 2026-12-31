@@ -53,9 +53,11 @@ abstract class Cajon {
         for (int i = 0; i < help.size(); i++) g.drawString(f, help.get(i), x + 11, end + 5 + i * 10, Theme.MUTED, false);
         float room = end - top;
         scroll = Mth.clamp(scroll, 0, Math.max(0, tall - room));
+        g.flush();
         g.enableScissor(Math.round(x * p.k), Math.round(top * p.k), Math.round((x + w) * p.k), Math.round(end * p.k));
         float y0 = top + 5 - Math.round(scroll);
         tall = body(g, y0, pt) - y0 + 9;
+        g.flush();
         g.disableScissor();
         if (tall > room) {
             float th = Math.max(12, (room - 4) * room / tall), ty = top + 2 + (room - 4 - th) * Mth.clamp(scroll / (tall - room), 0, 1);
