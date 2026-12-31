@@ -173,7 +173,7 @@ class Medidas extends Cajon {
     /** 0 = maquina, 1 = lleva material, 2 = lleva giro. */
     private static int way(net.minecraft.world.level.block.state.BlockState s) {
         return switch (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()) {
-            case "shaft", "cogwheel", "large_cogwheel", "gearbox", "clutch", "large_water_wheel" -> 2;
+            case "shaft", "cogwheel", "large_cogwheel", "gearbox", "encased_chain_drive", "clutch", "large_water_wheel" -> 2;
             case "belt", "andesite_belt_funnel", "brass_belt_funnel", "chute", "smart_chute", "fluid_pipe", "mechanical_pump", "andesite_casing", "hopper", "glass", "brass_funnel", "item_vault", "stockpile_switch", "redstone_link", "stone_bricks", "water", "sail_frame" -> 1;
             default -> 0;
         };

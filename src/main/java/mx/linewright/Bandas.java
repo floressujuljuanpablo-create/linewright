@@ -114,6 +114,7 @@ public final class Bandas {
         put(x, y, z, Traza.block(id, props), id.equals("create:shaft") || id.equals("create:cogwheel") ? PlanData.stackOf(ResourceLocation.parse(id)) : ItemStack.EMPTY);
     }
     boolean is(BlockPos p, String id) { Traza.Pieza q = put.get(p); return q != null && q.state().is(Traza.block(id).getBlock()); }
+    Traza.Pieza piece(BlockPos p) { return put.get(p); }
     boolean free(int x, int y, int z) { return !put.containsKey(new BlockPos(x, y, z)); }
     void clear(BlockPos p) { put.remove(p); data.remove(p); }
     Map<BlockPos, CompoundTag> data() { return data; }
@@ -242,6 +243,7 @@ public final class Bandas {
             for (Solver.Node n : farms) share = Math.min(share, 1 / Math.max(1, n.load));
         }
         if (mini) {
+            final double alone = share;
             // Pegado al almacen se sabe que pasos reparte un brazo, que lleva las cosas de una en una
             Bandas t = new Bandas(steps, wet, true);
             t.hub = true;
@@ -252,7 +254,13 @@ public final class Bandas {
             final List<Step> all = steps;
             java.util.function.Supplier<Bandas> fresh = () -> { Bandas b = new Bandas(all, wet, true); b.hub = true; b.share = part; b.farms = farms; b.nets(of, minutes); return b; };
             if (all.isEmpty() && !farms.isEmpty()) return alone(fresh.get(), spec, cut, e);
+            // Una cadena no necesita almacen, ni brazo que reparta
+            final double whole = alone;
+            Bandas row = Fila.best(() -> { Bandas b = new Bandas(all, wet, true); b.hub = true; b.share = whole; b.nets(of, minutes); return b; });
+            if (row != null) row.fits = row.within(e);
+            if (row != null && row.fits && all.size() < 5) return row.finish(cut, true, spec, e);
             if (Nucleo.knows(fresh.get())) best = Nucleo.best(fresh, e, spec.rpm());
+            if (row != null && (best == null || row.fits && !best.fits || row.fits == best.fits && row.cost() <= best.cost())) best = row;
             if (best != null) return best.finish(cut, best.fits, spec, e);
             com.mojang.logging.LogUtils.getLogger().debug("Linewright: no hub for {} steps {} of {}", steps.size(), Nucleo.knows(fresh.get()), steps.isEmpty() ? "" : steps.get(steps.size() - 1).node.thing.id());
         }
@@ -925,6 +933,9 @@ public final class Bandas {
         }
         return b;
     }
+    boolean within(Espacio e) { BlockPos z = size(); return (e.wide() == 0 || z.getX() <= e.wide()) && (e.deep() == 0 || z.getZ() <= e.deep()) && (e.high() == 0 || z.getY() <= e.high()); }
+    /** Poco terreno, y de lo que ocupe lo mismo, lo mas bajo. */
+    double cost() { BlockPos z = size(); return z.getX() * z.getZ() * (30.0 + z.getY()); }
     BlockPos size() { int[] b = box(); return new BlockPos(b[3] - b[0] + 1, b[4] + 1, b[5] - b[2] + 1); }
 
     private Fuente.Puesto extra = Fuente.Puesto.NADA;
