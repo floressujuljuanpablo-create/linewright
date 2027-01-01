@@ -26,8 +26,10 @@ final class Fila {
     private final int pad;
     /** Por donde se prefiere que entre cada material: si de un modo no cabe, se prueba otro. */
     private final int turn;
-    static final int TURNS = 4;
+    static final int TURNS = 6;
     private static final int[][] DOORS = {{0, 1, 2, 3, 4}, {2, 0, 3, 1, 4}, {3, 1, 2, 0, 4}, {2, 3, 0, 1, 4}};
+    /** Entre dos sierras, una banda: asi no van unidas con cadena y el giro puede llegar a los dos lados. */
+    private final boolean split;
     /** Cuantos espaciados se prueban. */
     static final int PADS = 4;
     /** Tambien lo que ya viene por arriba vuelve a bajar a una banda antes de seguir: ocupa mas, pero deja lugar para el giro. */
@@ -40,7 +42,7 @@ final class Fila {
     /** Por donde sale lo de una fila que no es la ultima. */
     int endX, endY;
     Fila(Bandas b, List<Bandas.Step> steps, boolean root, int pad, double part, int turn) {
-        this.turn = turn;
+        this.turn = turn % 4; split = turn > 3;
         this.b = b; this.steps = steps; this.root = root; this.pad = pad > 2 ? 1 : pad; loose = pad > 2;
         this.part = new double[steps.size()];
         this.part[steps.size() - 1] = part;
@@ -169,6 +171,7 @@ final class Fila {
             // Bajo un ensamblador o una cuenca no cabe la sierra: primero una banda
             if (open < 0 && !side0 && !fromSaw && !fromMill) { open = x; if (top) roofs.add(x); x++; }
             if (fromMill) over = true;
+            if (split && open < 0 && (side0 || fromSaw)) { open = x; if (side0) roofs.add(x); x += 3; over = false; }
             close();
         }
         b.put(x, 0, 0, s.machine, "facing", "up", "axis_along_first", "false");
@@ -305,7 +308,9 @@ final class Fila {
         for (int y = 1; y <= 2; y++) b.put(k, y, -1, "create:shaft", "axis", "y");
         if (pair) {
             b.put(at, 1, -1, "minecraft:hopper", "facing", "south");
-            bring(at, 2, -1, s, raw.get(0), 1);
+            // Lo que cae de otra fila, un lugar mas al frente: aqui encima va el giro
+            if (made(raw.get(0))) { b.put(at, 1, -2, "minecraft:hopper", "facing", "south"); bring(at, 2, -2, s, raw.get(0), 1); }
+            else bring(at, 2, -1, s, raw.get(0), 1);
             if (mixer) b.put(k, 3, -1, "create:cogwheel", "axis", "y"); else b.put(k, 3, -1, "create:gearbox", "axis", "z");
         }
         if (mixer) b.put(at, 3, -1, "create:cogwheel", "axis", "y"); else b.put(at, 3, -1, "create:gearbox", "axis", pair ? "y" : "x");
@@ -625,7 +630,12 @@ final class Fila {
      */
     private int[] solve(List<Tap> l, int lo, int hi, int[] ways, TreeMap<Integer, Caja> out) {
         best = Integer.MAX_VALUE; entry = null; looks = 40_000;
+        // Una banda larga se puede mover antes o despues de lo que tiene encima
+        List<Tap> late = new ArrayList<>(l);
+        late.sort(Comparator.comparingInt((Tap t) -> t.cells[t.cells.length - 1]));
         for (int first = 1; first >= -1; first -= 2) place(l, 0, new TreeMap<>(), Integer.MIN_VALUE, first, lo, hi, ways, out);
+        looks = 40_000;
+        if (!late.equals(l)) for (int first = 1; first >= -1; first -= 2) place(late, 0, new TreeMap<>(), Integer.MIN_VALUE, first, lo, hi, ways, out);
         return entry;
     }
     private int looks;
