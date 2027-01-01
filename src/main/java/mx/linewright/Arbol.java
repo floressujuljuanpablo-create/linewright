@@ -23,15 +23,28 @@ final class Arbol {
     private Arbol(java.util.function.Supplier<Bandas> fresh) { this.fresh = fresh; this.steps = fresh.get().steps; }
 
     /** null si algun paso no se sabe poner en una fila. */
-    static Bandas best(java.util.function.Supplier<Bandas> fresh, Espacio e) {
+    static Bandas best(java.util.function.Supplier<Bandas> fresh, Espacio e) { return best(fresh, e, 1); }
+    /** times = cuantas iguales, una junto a otra, para hacer entre todas lo pedido. */
+    static Bandas best(java.util.function.Supplier<Bandas> fresh, Espacio e, int times) {
         Arbol a = new Arbol(fresh);
+        a.part = 1.0 / times;
+        Bandas one = a.one(e);
+        if (one == null || times < 2) return one;
+        Bandas all = a.repeat(one, times);
+        if (all != null) all.fits = all.within(e);
+        return all;
+    }
+    /** Que tanto de lo pedido hace cada una. */
+    private double part = 1;
+    private Bandas one(Espacio e) {
+        Arbol a = this;
         if (!a.knows()) { com.mojang.logging.LogUtils.getLogger().debug("Linewright: rows do not know {}: {}", a.steps.isEmpty() ? "" : a.steps.get(a.steps.size() - 1).node.thing.id(), a.why); return null; }
         Bandas.Step last = a.steps.get(a.steps.size() - 1);
         List<Bandas.Step> main = a.chain(last);
         // Una sola fila
         for (int pad = 0; pad < Fila.PADS; pad++) {
             Bandas b = fresh.get();
-            Fila f = new Fila(b, main, true, pad, 1);
+            Fila f = new Fila(b, main, true, pad, a.part);
             if (!f.build()) break;
             if (f.sides.stream().anyMatch(s -> s.from() != null)) break;
             if (f.power(null) && b.clash == null) { f.tip(); b.fits = b.within(e); return b; }
@@ -94,7 +107,7 @@ final class Arbol {
         column = x;
         for (int pad = 0; pad < Fila.PADS; pad++) {
             Bandas one = fresh.get();
-            Fila f = new Fila(one, main, true, pad, 1);
+            Fila f = new Fila(one, main, true, pad, part);
             if (!f.build()) { why = "row"; return null; }
             if (!f.power(x) || one.clash != null) { why = one.clash == null ? "main row, no way to drive it" : one.clash; continue; }
             merge(one, 0, 0, 0);
@@ -158,6 +171,37 @@ final class Arbol {
         return a != null && o != null && drives(a.state(), o.state(), Direction.fromDelta(p.getX() - a.pos().getX(), p.getY() - a.pos().getY(), p.getZ() - a.pos().getZ()));
     }
 
+    /** Las mismas filas varias veces, unidas al frente con cajas de cadena: una sola punta mueve todas. */
+    private Bandas repeat(Bandas one, int times) {
+        b = fresh.get();
+        BlockPos end = one.ends.get(0);
+        one.ends.clear();
+        int[] box = one.box();
+        int wide = box[3] - box[0] + 1, step = Math.max(1, wide / 2);
+        List<Integer> at = new ArrayList<>();
+        for (int i = 0, x = 0; i < times; i++, x += step) {
+            while (i > 0 && !fits(one, x, 0, 0)) if (++x > 4 * wide * times + 20) return null;
+            // merge ajusta las bandas de la copia: cada vez se usa otra
+            merge(copy(one), x, 0, 0);
+            at.add(x + end.getX());
+        }
+        b.step = -1;
+        int z = box[2] - 1, first = at.get(0), last = at.get(at.size() - 1);
+        for (int x : at) for (int q = z + 1; q < end.getZ(); q++) b.put(x, 0, q, "create:shaft", "axis", "z");
+        for (int x = first; x <= last; x++) b.put(x, 0, z, "create:encased_chain_drive", "axis", "z", "axis_along_first", "true", "part", x == first ? "start" : x == last ? "end" : "middle");
+        int mid = at.get(at.size() / 2);
+        b.put(mid, 0, z - 1, "create:shaft", "axis", "z");
+        b.ends.add(new BlockPos(mid, 0, z - 1));
+        for (int x = first; x <= last; x++) { BlockPos p = new BlockPos(x, 0, z); if (touches(b.piece(p), p.south()) && !at.contains(x)) return null; }
+        return b.clash == null ? b : null;
+    }
+    private Bandas copy(Bandas one) {
+        Bandas c = fresh.get();
+        for (Traza.Pieza p : one.pieces()) { c.step = p.step(); c.put(p.pos().getX(), p.pos().getY(), p.pos().getZ(), p.state(), p.icon()); }
+        one.data().forEach((p, t) -> c.data(p.getX(), p.getY(), p.getZ(), t.copy()));
+        c.barrels.addAll(one.barrels); c.marks.putAll(one.marks); c.air.addAll(one.air);
+        return c;
+    }
     private void merge(Bandas one, int dx, int dy, int dz) {
         BlockPos by = new BlockPos(dx, dy, dz);
         for (Traza.Pieza p : one.pieces()) { b.step = p.step(); BlockPos q = p.pos().offset(by); b.put(q.getX(), q.getY(), q.getZ(), p.state(), p.icon()); }

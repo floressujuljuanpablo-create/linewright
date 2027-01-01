@@ -220,6 +220,9 @@ public final class Bandas {
     }
 
     static Traza.Dibujo de(List<Acomodo.Etapas> all0, Espacio e, boolean cut, PlanSpec spec) {
+        // Si en compacto alcanza a hacer lo pedido, no tiene caso una mas grande
+        Traza.Dibujo small = spec.mini() ? null : de(all0, e, cut, spec.compact());
+        if (small != null && small.fits() && small.share() > 1 - 1e-6) return small;
         List<Acomodo.Etapas> l = steady(all0);
         final int minutes = spec.minutes();
         // Solo la primera granja de arboles: las demas maderas se traen
@@ -278,8 +281,19 @@ public final class Bandas {
             double c = z.getX() * z.getZ() + 0.5 * Math.max(z.getX(), z.getZ()) * Math.max(z.getX(), z.getZ());
             if (best == null || ok && !fits || ok == fits && c < cost) { best = b; fits = ok; cost = c; }
         }
+        // O varias compactas juntas, mientras no sean muchos barriles que llenar
+        int times = small == null || mini || wet || spec.source() || spec.keep() > 0 ? 0 : (int) Math.ceil(1 / small.share() - 1e-6);
+        if (times > 1 && times <= COPIES) {
+            List<Step> all = near(steps, of);
+            for (int i = 0; i < all.size(); i++) all.get(i).index = i;
+            Bandas many = Arbol.best(() -> { Bandas b = new Bandas(all, false, true); b.hub = true; b.nets(of, minutes); return b; }, e, times);
+            if (many != null && (best == null || many.fits && !fits || many.fits == fits && many.score() < best.score())) return many.finish(cut, many.fits, spec, e);
+            for (int i = 0; i < steps.size(); i++) steps.get(i).index = i;
+            if (best != null) best.nets(of, minutes);
+        }
         return best == null ? null : best.finish(cut, fits, spec, e);
     }
+    private static final int COPIES = 4;
 
     /** Solo la materia prima: cada una con su barril, sin fabrica debajo. */
     private static Traza.Dibujo alone(Bandas b, PlanSpec spec, boolean cut, Espacio e) {

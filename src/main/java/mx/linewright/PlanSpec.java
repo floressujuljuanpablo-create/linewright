@@ -28,6 +28,9 @@ public record PlanSpec(ResourceLocation target, int qty, String name, int minute
             Codec.STRING.optionalFieldOf("style", "").forGetter(PlanSpec::style)
     ).apply(i, PlanSpec::new));
 
+    /** Lo mismo, en compacto. */
+    PlanSpec compact() { return new PlanSpec(target, qty, name, minutes, rpm, manual, choices, space, belts, true, source, keep, style); }
+
     /** Letras que ocupa lo elegido. */
     int weight() { return choices.entrySet().stream().mapToInt(e -> e.getKey().length() + e.getValue().length()).sum(); }
 
