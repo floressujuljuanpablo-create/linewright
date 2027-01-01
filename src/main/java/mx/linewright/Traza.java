@@ -56,7 +56,12 @@ public final class Traza {
         public boolean tower() { return parts.stream().anyMatch(p -> BuiltInRegistries.BLOCK.getKey(p.state.getBlock()).toString().equals("create:item_vault")); }
     }
     /** Un barril de la linea con bandas; use = raw, end, extra, hand o back (ver Bandas.Uso). */
-    public record Barril(BlockPos pos, Thing thing, String use) {}
+    public record Barril(BlockPos pos, Thing thing, String use, long count) {
+        /** count = cuanto de eso va aqui; 0 = todo, que es el unico que lo lleva. */
+        public Barril(BlockPos pos, Thing thing, String use) { this(pos, thing, use, 0); }
+        Barril at(BlockPos p) { return new Barril(p, thing, use, count); }
+        Barril as(String u) { return new Barril(pos, thing, u, count); }
+    }
 
     static final class Hoja {
         final Map<BlockPos, Pieza> parts = new LinkedHashMap<>();
@@ -134,7 +139,7 @@ public final class Traza {
         for (Solver.Node n : nodes) if (n.want > 0) goal.add(n.thing);
         if (d.barrels.stream().noneMatch(b -> b.use.equals("end") && !goal.contains(b.thing))) return d;
         return new Dibujo(d.parts, d.steps, d.cut, d.gears, d.size, d.floors, d.fits, d.data,
-                d.barrels.stream().map(b -> b.use.equals("end") && !goal.contains(b.thing) ? new Barril(b.pos, b.thing, "hand") : b).toList(), d.hand, d.share, d.extra);
+                d.barrels.stream().map(b -> b.use.equals("end") && !goal.contains(b.thing) ? b.as("hand") : b).toList(), d.hand, d.share, d.extra);
     }
 
     /** many = cuantas veces se repite; wide = lo que ocupa cada una a lo ancho. */
@@ -196,6 +201,6 @@ public final class Traza {
         d.data.forEach((p, t) -> data.put(p.rotate(r).offset(at), t));
         return new Dibujo(d.parts.stream().map(p -> new Pieza(p.pos.rotate(r).offset(at), p.state.rotate(r), p.icon, p.step)).toList(),
                 d.steps.stream().map(s -> new Paso(s.thing, s.count, s.sign.rotate(r).offset(at))).toList(), d.cut, d.gears, d.size, d.floors, d.fits, data,
-                d.barrels.stream().map(b -> new Barril(b.pos.rotate(r).offset(at), b.thing, b.use)).toList(), d.hand, d.share, d.extra);
+                d.barrels.stream().map(b -> b.at(b.pos.rotate(r).offset(at))).toList(), d.hand, d.share, d.extra);
     }
 }

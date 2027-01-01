@@ -125,7 +125,7 @@ public final class Estilo {
         boolean fits = d.fits() && (limit.wide() == 0 || wide <= limit.wide()) && (limit.deep() == 0 || deep <= limit.deep()) && (limit.high() == 0 || size.getY() <= limit.high());
         return new Traza.Dibujo(parts, d.steps().stream().map(p -> new Traza.Paso(p.thing(), p.count(), p.sign().offset(by))).toList(), d.cut(),
                 new Giro.Red(gears, d.gears().ends().stream().map(p -> p.offset(by)).toList(), d.gears().idle()), size, d.floors().stream().map(y -> y + 1).toList(), fits, data,
-                d.barrels().stream().map(p -> new Traza.Barril(p.pos().offset(by), p.thing(), p.use())).toList(), d.hand(), d.share(), d.extra());
+                d.barrels().stream().map(p -> p.at(p.pos().offset(by))).toList(), d.hand(), d.share(), d.extra());
     }
     private static Direction.Axis axis(BlockState s) {
         for (var p : s.getProperties()) if (p.getName().equals("axis") && s.getValue(p) instanceof Direction.Axis a && !Traza.id(s).equals("create:gearbox")) return a;

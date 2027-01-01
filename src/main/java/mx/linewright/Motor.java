@@ -325,7 +325,7 @@ public final class Motor {
         BlockPos e = b.ends.remove(0), end = c.ends.get(0).rotate(r), by = new BlockPos(e.getX() - 1 - end.getX(), 0, front - 3 - far);
         b.take(e);
         for (Traza.Pieza p : c.pieces()) { BlockPos q = p.pos().rotate(r).offset(by); b.put(q.getX(), q.getY(), q.getZ(), p.state().rotate(r), p.icon()); }
-        for (Traza.Barril q : c.barrels) b.barrels.add(new Traza.Barril(q.pos().rotate(r).offset(by), q.thing(), q.use()));
+        for (Traza.Barril q : c.barrels) b.barrels.add(q.at(q.pos().rotate(r).offset(by)));
         for (var d : c.data().entrySet()) {
             BlockPos q = d.getKey().rotate(r).offset(by);
             CompoundTag t = d.getValue().copy();

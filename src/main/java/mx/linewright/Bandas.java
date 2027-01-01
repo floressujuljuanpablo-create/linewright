@@ -256,11 +256,10 @@ public final class Bandas {
             if (all.isEmpty() && !farms.isEmpty()) return alone(fresh.get(), spec, cut, e);
             // Una cadena no necesita almacen, ni brazo que reparta
             final double whole = alone;
-            Bandas row = Fila.best(() -> { Bandas b = new Bandas(all, wet, true); b.hub = true; b.share = whole; b.nets(of, minutes); return b; });
-            if (row != null) row.fits = row.within(e);
-            if (row != null && row.fits && all.size() < 5) return row.finish(cut, true, spec, e);
+            Bandas row = !farms.isEmpty() ? null : Arbol.best(() -> { Bandas b = new Bandas(all, wet, true); b.hub = true; b.share = whole; b.nets(of, minutes); return b; }, e);
+            if (row != null && row.fits && row.barrels.size() < 5 && all.size() < 5) return row.finish(cut, true, spec, e);
             if (Nucleo.knows(fresh.get())) best = Nucleo.best(fresh, e, spec.rpm());
-            if (row != null && (best == null || row.fits && !best.fits || row.fits == best.fits && row.cost() <= best.cost())) best = row;
+            if (row != null && (best == null || row.fits && !best.fits || row.fits == best.fits && row.score() <= best.score())) best = row;
             if (best != null) return best.finish(cut, best.fits, spec, e);
             com.mojang.logging.LogUtils.getLogger().debug("Linewright: no hub for {} steps {} of {}", steps.size(), Nucleo.knows(fresh.get()), steps.isEmpty() ? "" : steps.get(steps.size() - 1).node.thing.id());
         }
@@ -935,6 +934,8 @@ public final class Bandas {
     }
     boolean within(Espacio e) { BlockPos z = size(); return (e.wide() == 0 || z.getX() <= e.wide()) && (e.deep() == 0 || z.getZ() <= e.deep()) && (e.high() == 0 || z.getY() <= e.high()); }
     /** Poco terreno, y de lo que ocupe lo mismo, lo mas bajo. */
+    /** Lo que cuesta armarla: las piezas y el espacio. */
+    double score() { BlockPos z = size(); return put.size() + z.getX() * z.getY() * z.getZ() / 6.0; }
     double cost() { BlockPos z = size(); return z.getX() * z.getZ() * (30.0 + z.getY()); }
     BlockPos size() { int[] b = box(); return new BlockPos(b[3] - b[0] + 1, b[4] + 1, b[5] - b[2] + 1); }
 
@@ -985,6 +986,6 @@ public final class Bandas {
         // No se pudo armar con almacen: la materia prima se trae
         for (int i = 0; i < farms.size(); i++) if (!marks.containsKey(steps.size() + i)) hand.add(farms.get(i).thing);
         return new Traza.Dibujo(parts, List.of(signs), cut, new Giro.Red(Map.of(), e, idle), z, floors, fits, d,
-                barrels.stream().map(q -> new Traza.Barril(q.pos().offset(by), q.thing(), q.use())).toList(), hand, share, extra);
+                barrels.stream().map(q -> q.at(q.pos().offset(by))).toList(), hand, share, extra);
     }
 }
