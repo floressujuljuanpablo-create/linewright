@@ -166,6 +166,7 @@ final class Arbol {
             BlockPos q = p.offset(by);
             b.data(q.getX(), q.getY(), q.getZ(), t);
         });
+        for (BlockPos p : one.air) b.air.add(p.offset(by));
         for (Traza.Barril q : one.barrels) b.barrels.add(q.at(q.pos().offset(by)));
         one.marks.forEach((i, p) -> b.marks.putIfAbsent(i, p.offset(by)));
     }
@@ -173,13 +174,14 @@ final class Arbol {
     private boolean fits(Bandas one, int dx, int dy, int dz) {
         for (Traza.Pieza p : one.pieces()) {
             BlockPos q = p.pos().offset(dx, dy, dz);
-            if (b.piece(q) != null) return false;
+            if (!b.free(q.getX(), q.getY(), q.getZ())) return false;
             for (Direction d : Direction.values()) {
                 Traza.Pieza o = b.piece(q.relative(d));
                 if (o == null) continue;
                 if (drives(p.state(), o.state(), d) || d == Direction.DOWN && takes(o.state(), p.state()) || d == Direction.UP && takes(p.state(), o.state())) return false;
             }
         }
+        for (BlockPos p : one.air) if (b.piece(p.offset(dx, dy, dz)) != null) return false;
         return true;
     }
     /** low jala por arriba lo que tenga high, o high le deja caer algo; o a lo de abajo le estorba tener algo encima. */

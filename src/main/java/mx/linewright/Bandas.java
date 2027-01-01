@@ -115,7 +115,9 @@ public final class Bandas {
     }
     boolean is(BlockPos p, String id) { Traza.Pieza q = put.get(p); return q != null && q.state().is(Traza.block(id).getBlock()); }
     Traza.Pieza piece(BlockPos p) { return put.get(p); }
-    boolean free(int x, int y, int z) { return !put.containsKey(new BlockPos(x, y, z)); }
+    boolean free(int x, int y, int z) { BlockPos p = new BlockPos(x, y, z); return !put.containsKey(p) && !air.contains(p); }
+    /** Lugares que deben quedar vacios: por ahi baja una prensa, o cae lo que sale de una cuenca. */
+    final Set<BlockPos> air = new HashSet<>();
     void clear(BlockPos p) { put.remove(p); data.remove(p); }
     Map<BlockPos, CompoundTag> data() { return data; }
     void data(int x, int y, int z, CompoundTag t) { data.put(new BlockPos(x, y, z), t); }

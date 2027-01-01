@@ -181,6 +181,8 @@ final class Fila {
         x += pad;
         int at = x++;
         b.put(at, 2, 0, s.machine, "facing", "north");
+        roofs.add(at);
+        b.air.add(new BlockPos(at, 1, 0));
         up(at, s.index);
         b.put(at, 1, -1, "create:shaft", "axis", "y");
         b.put(at, 2, -1, "create:gearbox", "axis", "x");
@@ -292,6 +294,7 @@ final class Fila {
         if (!s.node.heat.isEmpty() && !s.node.heat.equals("none")) b.put(at, 0, 0, "create:blaze_burner");
         boolean mixer = s.machine.endsWith("mixer"), pair = !raw.isEmpty();
         b.put(at, 3, 0, s.machine, "facing", "north");
+        b.air.add(new BlockPos(at, 2, 0)); b.air.add(new BlockPos(at + 1, 1, 0));
         int k = pair ? at - 1 : at;
         up(k, s.index);
         for (int y = 1; y <= 2; y++) b.put(k, y, -1, "create:shaft", "axis", "y");
@@ -306,21 +309,15 @@ final class Fila {
         top = false; saw = false; fromSaw = fromMill = false;
     }
 
+    /** Sobre una banda y no sobre un deposito: ahi la pieza ya hecha que espera su turno la volveria a trabajar, y un engrane acabaria en engrane grande. */
     private void deployer(Bandas.Step s, Bandas.Net from) {
-        Thing work = s.in.get(0).thing;
-        if (from == null) {
-            b.put(x, 0, 0, "minecraft:hopper", "facing", "east");
-            bring(x, 1, 0, s, s.in.get(0), 1);
-            x++;
-        } else {
-            drop();
-            if (open < 0 && (top || pad > 0)) { if (top) roofs.add(x); open = x++; }
-            close();
-        }
-        int at = x;
-        b.put(at, 0, 0, "create:depot");
+        start(s, from);
+        if (x - open < 1 || roofs.contains(x)) x++;
+        x += pad;
+        int at = x++;
+        roofs.add(at);
+        b.air.add(new BlockPos(at, 1, 0));
         b.put(at, 2, 0, s.machine, "facing", "down", "axis_along_first", "true");
-        funnel(at, 0, "west", "pulling", Bandas.except("create:funnel", List.of(work)), true);
         int hold = made(s.in.get(1)) ? 1 : -1;
         b.put(at, 2, hold, "minecraft:hopper", "facing", hold > 0 ? "north" : "south");
         bring(at, 3, hold, s, s.in.get(1), 1);
@@ -329,8 +326,7 @@ final class Fila {
         b.put(at - 1, 2, -1, "create:gearbox", "axis", "x");
         b.put(at - 1, 2, 0, "create:gearbox", "axis", "y");
         mark(s, at, 5);
-        x = at + 1;
-        top = false; saw = false; side = true; fromSaw = fromMill = false;
+        fromSaw = fromMill = false;
     }
 
     /** Las casillas de una receta vistas desde la fila, [altura][hacia el frente]. */
@@ -355,8 +351,6 @@ final class Fila {
             List<Puerta> doors = new ArrayList<>();
             if (!doors(todo, what, w, h, from != null, doors)) continue;
             // Si nada entra por atras, la fila empieza en el muro
-            // Arriba del desplegador ya no caben las tolvas del muro
-            if (side && doors.stream().anyMatch(d -> d.x < 0) && steps.get(this.at - 1).kind == Bandas.Kind.DEPLOYER) drop();
             int at = from != null ? lift(from, null) : doors.stream().anyMatch(d -> d.x < 0) ? ++x : x;
             for (int i = 0; i < todo.size(); i++) {
                 Puerta d = doors.get(i);
