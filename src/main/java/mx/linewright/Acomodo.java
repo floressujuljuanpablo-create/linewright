@@ -45,9 +45,8 @@ final class Acomodo {
         if (steps.isEmpty()) return new Traza.Dibujo(List.of(), List.of(), cut, new Giro.Red(Map.of(), List.of(), Set.of()), BlockPos.ZERO, List.of(0), true);
         Acomodo a = new Acomodo(steps, links);
         int w = e.wide() == 0 ? HUGE : e.wide(), d = e.deep() == 0 ? HUGE : e.deep(), h = e.high() == 0 ? HUGE : e.high();
-        // Con dos bloques de paso entre maquinas si se puede, y si no con uno
-        Plano p = a.search(w, d, h, 2);
-        if (p == null || p.floors.size() > 1) { Plano q = a.search(w, d, h, 1); if (p == null || q != null && q.floors.size() < p.floors.size()) p = q; }
+        // Un bloque de paso entre maquinas: alcanza para caminar y ocupa mucho menos
+        Plano p = a.search(w, d, h, 1);
         boolean fits = p != null;
         // No cupo: se busca lo que si haria falta, soltando primero el largo
         if (p == null) p = a.search(w, HUGE, h, 1);
