@@ -44,13 +44,13 @@ final class Arbol {
         // Una sola fila
         for (int pad = 0; pad < Fila.PADS; pad++) {
             Bandas b = fresh.get();
-            Fila f = new Fila(b, main, true, pad, a.part);
+            Fila f = new Fila(b, main, true, pad, a.part, 0);
             if (!f.build()) break;
             if (f.sides.stream().anyMatch(s -> s.from() != null)) break;
             if (f.power(null) && b.clash == null) { f.tip(); b.fits = b.within(e); return b; }
         }
         Bandas best = null;
-        for (int x = -4; x <= 30; x++) {
+        for (turn = 0; turn < Fila.TURNS && best == null; turn++) for (int x = -4; x <= 30; x++) {
             Bandas b = a.lay(main, x);
             if (b == null) { a.reasons.merge(a.why, 1, Integer::sum); continue; }
             b.fits = b.within(e);
@@ -98,7 +98,7 @@ final class Arbol {
     private record Punta(int x, int y, int z) {}
     private Bandas b;
     private List<Punta> tips;
-    private int column;
+    private int column, turn;
 
     /** Todo el arreglo con la columna de giro en ese lugar; null si algo no cabe. */
     private Bandas lay(List<Bandas.Step> main, int x) {
@@ -107,7 +107,7 @@ final class Arbol {
         column = x;
         for (int pad = 0; pad < Fila.PADS; pad++) {
             Bandas one = fresh.get();
-            Fila f = new Fila(one, main, true, pad, part);
+            Fila f = new Fila(one, main, true, pad, part, turn);
             if (!f.build()) { why = "row"; return null; }
             if (!f.power(x) || one.clash != null) { why = one.clash == null ? "main row, no way to drive it" : one.clash; continue; }
             merge(one, 0, 0, 0);
@@ -118,7 +118,7 @@ final class Arbol {
         return null;
     }
     private boolean children(Fila f, int dx, int dy, int dz) {
-        for (Fila.Lado s : f.sides.stream().filter(q -> q.from() != null).sorted(Comparator.comparingInt((Fila.Lado q) -> q.x()).thenComparingInt(q -> -size(q.from()))).toList())
+        for (Fila.Lado s : f.sides.stream().filter(q -> q.from() != null).sorted(Comparator.comparingInt((Fila.Lado q) -> q.x()).thenComparingInt(q -> turn % 2 == 0 ? -size(q.from()) : size(q.from()))).toList())
             if (!child(s, s.x() + dx, s.y() + dy, s.z() + dz)) return false;
         return true;
     }
@@ -128,7 +128,7 @@ final class Arbol {
         int high = b.size().getY();
         for (int h = 0; h <= high + 3; h++) for (int pad = 0; pad < Fila.PADS; pad++) {
             Bandas one = fresh.get();
-            Fila f = new Fila(one, l, false, pad, s.part());
+            Fila f = new Fila(one, l, false, pad, s.part(), turn);
             if (!f.build()) { why = "row"; return false; }
             int dx = x - f.endX;
             if (h + f.endY < y) continue;

@@ -24,6 +24,10 @@ final class Fila {
     private final boolean root;
     /** Lugares de mas entre maquinas, cuando pegadas se estorban. */
     private final int pad;
+    /** Por donde se prefiere que entre cada material: si de un modo no cabe, se prueba otro. */
+    private final int turn;
+    static final int TURNS = 4;
+    private static final int[][] DOORS = {{0, 1, 2, 3, 4}, {2, 0, 3, 1, 4}, {3, 1, 2, 0, 4}, {2, 3, 0, 1, 4}};
     /** Cuantos espaciados se prueban. */
     static final int PADS = 4;
     /** Tambien lo que ya viene por arriba vuelve a bajar a una banda antes de seguir: ocupa mas, pero deja lugar para el giro. */
@@ -35,7 +39,8 @@ final class Fila {
     final List<Lado> sides = new ArrayList<>();
     /** Por donde sale lo de una fila que no es la ultima. */
     int endX, endY;
-    Fila(Bandas b, List<Bandas.Step> steps, boolean root, int pad, double part) {
+    Fila(Bandas b, List<Bandas.Step> steps, boolean root, int pad, double part, int turn) {
+        this.turn = turn;
         this.b = b; this.steps = steps; this.root = root; this.pad = pad > 2 ? 1 : pad; loose = pad > 2;
         this.part = new double[steps.size()];
         this.part[steps.size() - 1] = part;
@@ -318,7 +323,7 @@ final class Fila {
         roofs.add(at);
         b.air.add(new BlockPos(at, 1, 0));
         b.put(at, 2, 0, s.machine, "facing", "down", "axis_along_first", "true");
-        int hold = made(s.in.get(1)) ? 1 : -1;
+        int hold = made(s.in.get(1)) && turn < 2 ? 1 : -1;
         b.put(at, 2, hold, "minecraft:hopper", "facing", hold > 0 ? "north" : "south");
         bring(at, 3, hold, s, s.in.get(1), 1);
         up(at - 1, s.index);
@@ -343,7 +348,7 @@ final class Fila {
     private boolean crafter(Bandas.Step s, Bandas.Net from) {
         int w = s.wide, h = s.high;
         for (int flip = 0; flip < 2; flip++) {
-            Thing[][] in = cells(s, flip > 0);
+            Thing[][] in = cells(s, flip > 0 ^ turn % 2 > 0);
             List<List<int[]>> groups = groups(in, from == null ? null : from.thing);
             if (groups == null) continue;
             List<List<int[]>> todo = from == null ? groups : groups.subList(1, groups.size());
@@ -455,7 +460,7 @@ final class Fila {
             if (root && last() || z > 0) can.add(new Puerta(1, y, -z, "west"));
         }
         // Lo que se trae, a la mano: por atras y abajo. Lo que cae de otra fila, por donde no haya nada encima
-        can.sort(Comparator.comparingInt((Puerta d) -> d.x == -1 ? 0 : d.x == 0 && d.z == 1 ? 1 : d.x == 0 && d.z == -w ? 2 : d.x == 0 ? 3 : 4).thenComparingInt(d -> falls ? -d.y : d.y).thenComparingInt(d -> d.z));
+        can.sort(Comparator.comparingInt((Puerta d) -> DOORS[turn][d.x == -1 ? 0 : d.x == 0 && d.z == 1 ? 1 : d.x == 0 && d.z == -w ? 2 : d.x == 0 ? 3 : 4]).thenComparingInt(d -> falls ? -d.y : d.y).thenComparingInt(d -> d.z));
         for (Puerta d : can) {
             boolean ok = true;
             for (int i = 0; i < at.size() && ok; i++) { Puerta o = at.get(i); ok = !d.hits(o) && !(d.x == o.x && d.z == o.z && (falls ? o.y > d.y : made(what.get(i)) && d.y > o.y)); }
