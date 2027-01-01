@@ -102,6 +102,18 @@ public class PlannerScreen extends Screen {
         if (solver == null || solverFor != level.getRecipeManager()) { solverFor = level.getRecipeManager(); solver = new Solver(level.getRecipeManager(), level.registryAccess()); }
         return solver;
     }
+    /** Las ultimas fabricas acomodadas: el cajon, la fantasma y el esquema piden la misma, y una grande tarda. */
+    private static final Map<PlanSpec, Traza.Dibujo> DRAWN = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<PlanSpec, Traza.Dibujo> e) { return size() > 8; }
+    };
+    private static Solver drawnBy;
+    static Traza.Dibujo draw(PlanSpec p) {
+        Solver s = solver();
+        if (drawnBy != s) { DRAWN.clear(); drawnBy = s; }
+        Traza.Dibujo d = DRAWN.get(p);
+        if (d == null) DRAWN.put(p, d = Traza.draw(nodes(p), p));
+        return d;
+    }
     /** Los pasos de un plano guardado, con sus maquinas ya contadas. */
     static List<Solver.Node> nodes(PlanSpec p) {
         Solver s = solver();
@@ -229,10 +241,10 @@ public class PlannerScreen extends Screen {
     private boolean whole() {
         if (!belts || mini || target == null || target.equals(moved) || Motor.de(spec()) != null) return false;
         PlanSpec a = spec();
-        Traza.Dibujo long_ = Traza.draw(nodes(a), a);
+        Traza.Dibujo long_ = draw(a);
         if (long_.belts() && long_.hand().isEmpty()) return false;
         PlanSpec b = new PlanSpec(a.target(), a.qty(), a.name(), a.minutes(), a.rpm(), a.manual(), a.choices(), a.space(), true, true, a.source(), a.keep(), a.style());
-        Traza.Dibujo small = Traza.draw(nodes(b), b);
+        Traza.Dibujo small = draw(b);
         if (!small.belts() || long_.belts() && small.hand().size() >= long_.hand().size() || long_.fits() && !small.fits()) return false;
         moved = target;
         mini = true;

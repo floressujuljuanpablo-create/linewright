@@ -20,7 +20,7 @@ final class Arbol {
     private final List<Bandas.Step> steps;
     private final java.util.function.Supplier<Bandas> fresh;
     private final Map<Bandas.Step, Integer> sizes = new IdentityHashMap<>();
-    private Arbol(java.util.function.Supplier<Bandas> fresh) { this.fresh = fresh; this.steps = fresh.get().steps; }
+    private Arbol(java.util.function.Supplier<Bandas> fresh) { Bandas first = fresh.get(); this.fresh = first::blank; this.steps = first.steps; }
 
     /** null si algun paso no se sabe poner en una fila. */
     static Bandas best(java.util.function.Supplier<Bandas> fresh, Espacio e) { return best(fresh, e, 1); }
@@ -106,16 +106,38 @@ final class Arbol {
         tips = new ArrayList<>();
         column = x;
         for (int pad = 0; pad < Fila.PADS; pad++) {
-            Bandas one = fresh.get();
-            Fila f = new Fila(one, main, true, pad, part, turn);
-            if (!f.build()) { why = "row"; return null; }
-            if (!f.power(x) || one.clash != null) { why = one.clash == null ? "main row, no way to drive it" : one.clash; continue; }
+            Hecha r = row(main, true, pad, part, x, false);
+            Bandas one = r.sheet;
+            Fila f = r.f;
+            if (!r.built) { why = "row"; return null; }
+            if (!r.turns || one.clash != null) { why = one.clash == null ? "main row, no way to drive it" : one.clash; continue; }
             merge(one, 0, 0, 0);
             tips.add(new Punta(x, 0, 0));
             if (!children(f, 0, 0, 0)) return null;
             return column() ? b : null;
         }
         return null;
+    }
+    /** Una fila ya armada; turns = si el giro entra por ese lugar. La misma se prueba en muchas alturas y con muchas columnas: se arma una vez. */
+    private record Hecha(Fila f, Bandas sheet, boolean built, boolean turns) {}
+    private record Cual(Bandas.Step last, boolean root, int pad, double part, int turn, int at, boolean floor) {}
+    private final Map<Cual, Hecha> made = new HashMap<>();
+    private final Map<Cual, Optional<Fila>> ends = new HashMap<>();
+    private Hecha row(List<Bandas.Step> l, boolean root, int pad, double part, int at, boolean floor) {
+        return made.computeIfAbsent(new Cual(l.get(l.size() - 1), root, pad, part, turn, at, floor), k -> {
+            Bandas one = fresh.get();
+            Fila f = new Fila(one, l, root, pad, part, turn);
+            boolean ok = f.build(), turns = ok && f.power(at);
+            if (turns && floor && one.clash == null) f.floor();
+            return new Hecha(f, one, ok, turns);
+        });
+    }
+    /** Donde termina una fila, que no depende de por donde le entre el giro; null si no se puede armar. */
+    private Fila ends(List<Bandas.Step> l, int pad, double part) {
+        return ends.computeIfAbsent(new Cual(l.get(l.size() - 1), false, pad, part, turn, 0, false), k -> {
+            Fila f = new Fila(fresh.get(), l, false, pad, part, turn);
+            return f.build() ? Optional.of(f) : Optional.empty();
+        }).orElse(null);
     }
     private boolean children(Fila f, int dx, int dy, int dz) {
         for (Fila.Lado s : f.sides.stream().filter(q -> q.from() != null).sorted(Comparator.comparingInt((Fila.Lado q) -> q.x()).thenComparingInt(q -> turn % 2 == 0 ? -size(q.from()) : size(q.from()))).toList())
@@ -127,14 +149,15 @@ final class Arbol {
         List<Bandas.Step> l = chain(s.from());
         int high = b.size().getY();
         for (int h = 0; h <= high + 3; h++) for (int pad = 0; pad < Fila.PADS; pad++) {
-            Bandas one = fresh.get();
-            Fila f = new Fila(one, l, false, pad, s.part(), turn);
-            if (!f.build()) { why = "row"; return false; }
+            Fila f = ends(l, pad, s.part());
+            if (f == null) { why = "row"; return false; }
             int dx = x - f.endX;
             if (h + f.endY < y) continue;
-            if (!f.power(column - dx)) { why = "no way to drive a row"; continue; }
+            Hecha r = row(l, false, pad, s.part(), column - dx, h > 0);
+            f = r.f;
+            Bandas one = r.sheet;
+            if (!r.turns) { why = "no way to drive a row"; continue; }
             if (one.clash != null) { why = one.clash; continue; }
-            if (h > 0) f.floor();
             if (!fits(one, dx, h, z)) { why = "no room for " + s.from().node.thing.id(); continue; }
             boolean ok = true;
             for (int q = y + 1; q <= h + f.endY && ok; q++) ok = b.free(x, q, z) && (q == h + f.endY || one.free(x - dx, q - h, 0));
@@ -205,7 +228,8 @@ final class Arbol {
     private void merge(Bandas one, int dx, int dy, int dz) {
         BlockPos by = new BlockPos(dx, dy, dz);
         for (Traza.Pieza p : one.pieces()) { b.step = p.step(); BlockPos q = p.pos().offset(by); b.put(q.getX(), q.getY(), q.getZ(), p.state(), p.icon()); }
-        one.data().forEach((p, t) -> {
+        one.data().forEach((p, own) -> {
+            CompoundTag t = own.copy();     // la misma fila se pone varias veces
             if (t.contains("Controller")) { int[] c = t.getIntArray("Controller"); t.put("Controller", new IntArrayTag(new int[]{c[0] + dx, c[1] + dy, c[2] + dz})); }
             BlockPos q = p.offset(by);
             b.data(q.getX(), q.getY(), q.getZ(), t);
@@ -255,6 +279,7 @@ final class Arbol {
             default -> null;
         };
     }
+    private static final Map<BlockState, Boolean> MIDDLE = new java.util.concurrent.ConcurrentHashMap<>();
     private static boolean shaft(BlockState s, Direction d) {
         return switch (Traza.id(s)) {
             case "create:shaft", "create:cogwheel", "create:crushing_wheel", "create:encased_chain_drive" -> axis(s) == d.getAxis();
@@ -262,7 +287,7 @@ final class Arbol {
             case "create:mechanical_press" -> flat(s).getAxis() == d.getAxis();
             case "create:encased_fan" -> facing(s).getOpposite() == d;
             case "create:millstone" -> d == Direction.DOWN;
-            case "create:belt" -> d.getAxis() == flat(s).getClockWise().getAxis() && !s.toString().contains("part=middle");
+            case "create:belt" -> d.getAxis() == flat(s).getClockWise().getAxis() && !MIDDLE.computeIfAbsent(s, k -> k.toString().contains("part=middle"));
             case "create:mechanical_saw" -> d.getAxis() == Direction.Axis.Z;
             case "create:deployer" -> d.getAxis() == Direction.Axis.X;
             default -> false;

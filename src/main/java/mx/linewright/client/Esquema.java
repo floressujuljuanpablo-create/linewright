@@ -30,7 +30,7 @@ final class Esquema {
 
     /** Devuelve el nombre del archivo, o null si el plano no tiene ninguna maquina que poner. Los detalles van al chat. */
     static String save(PlanSpec p) throws IOException {
-        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p), p);
+        Traza.Dibujo d = PlannerScreen.draw(p);
         Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
         int fluids = 0;
         for (Traza.Pieza x : d.parts()) {

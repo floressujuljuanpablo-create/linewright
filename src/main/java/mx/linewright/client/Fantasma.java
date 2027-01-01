@@ -68,7 +68,7 @@ final class Fantasma {
     /** Empieza a colocar el plano; devuelve false si no tiene ninguna maquina que poner. */
     static boolean start(PlanSpec p) {
         load();
-        Traza.Dibujo d = Traza.draw(PlannerScreen.nodes(p), p);
+        Traza.Dibujo d = PlannerScreen.draw(p);
         if (d.parts().isEmpty()) return false;
         if (at != null) { PlanSpec s = spec; GlobalPos g = at; Direction k = look; back = () -> { spec = s; at = g; look = k; base = shown = null; placing = false; }; }
         spec = p;
@@ -132,7 +132,7 @@ final class Fantasma {
         Minecraft mc = Minecraft.getInstance();
         load();
         if (spec == null || mc.level == null) return null;
-        if (base == null) base = Traza.draw(PlannerScreen.nodes(spec), spec);
+        if (base == null) base = PlannerScreen.draw(spec);
         if (placing) {
             BlockPos p = aim();
             Direction k = mc.player.getDirection();

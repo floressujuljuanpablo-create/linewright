@@ -43,13 +43,13 @@ class Medidas extends Cajon {
         if (d != null && t - since < 300) return;
         spec = now;
         solver = PlannerScreen.solver();
-        d = Traza.draw(PlannerScreen.nodes(now), now);
+        d = PlannerScreen.draw(now);
         plans.clear();
         walls = null;
         whole = 0;
         if (now.mini() || !now.belts() || d.hand().isEmpty()) return;
         PlanSpec small = new PlanSpec(now.target(), now.qty(), now.name(), now.minutes(), now.rpm(), now.manual(), now.choices(), now.space(), true, true, false, 0, now.style());
-        Traza.Dibujo m = Traza.draw(PlannerScreen.nodes(small), small);
+        Traza.Dibujo m = PlannerScreen.draw(small);
         if (m.belts() && m.hand().isEmpty()) whole = copies(m);
     }
 

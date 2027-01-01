@@ -89,6 +89,14 @@ public final class Bandas {
     List<Integer> floors = List.of(0);
     private Bandas(List<Step> steps, boolean flow, boolean mini) { this.steps = steps; this.flow = flow; this.mini = mini; }
 
+    /** Otra hoja en blanco para los mismos pasos, sin volver a sacar cuentas. */
+    Bandas blank() {
+        Bandas b = new Bandas(steps, flow, mini);
+        b.hub = hub; b.share = share; b.farms = farms;
+        b.nets.putAll(nets);
+        return b;
+    }
+
     /** Se trae de fuera y cabe un barril junto a cada maquina que lo pide: no necesita troncal. */
     private boolean local(Net n) { return mini && n.from < 0; }
     /** El resultado: cae directo en su barril. */

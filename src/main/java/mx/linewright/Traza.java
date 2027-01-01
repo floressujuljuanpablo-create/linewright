@@ -103,7 +103,9 @@ public final class Traza {
         Motor m = Motor.de(spec);
         return Estilo.around(m != null ? m.draw(Estilo.inner(space, style)) : line(nodes, spec, Estilo.inner(space, style)), style, space);
     }
-    static String id(BlockState s) { return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(); }
+    static String id(BlockState s) { return IDS.computeIfAbsent(s.getBlock(), b -> BuiltInRegistries.BLOCK.getKey(b).toString()); }
+    /** Armar el nombre cada vez costaba mas que todo lo demas. */
+    private static final Map<Block, String> IDS = new java.util.concurrent.ConcurrentHashMap<>();
     private static Dibujo line(List<Solver.Node> nodes, PlanSpec spec, Espacio space) {
         List<Acomodo.Etapas> steps = new ArrayList<>();
         Map<Solver.Node, Integer> index = new IdentityHashMap<>();
