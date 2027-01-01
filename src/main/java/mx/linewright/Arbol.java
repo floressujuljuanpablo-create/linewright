@@ -50,7 +50,7 @@ final class Arbol {
             if (f.power(null) && b.clash == null) { f.tip(); b.fits = b.within(e); return b; }
         }
         Bandas best = null;
-        for (turn = 0; turn < Fila.TURNS && best == null; turn++) for (int x = -4; x <= 30; x++) {
+        for (turn = 0; turn < Fila.TURNS && (best == null || turn < 4 && best.size().getY() > Bandas.TALL); turn++) for (int x = -4; x <= 30; x++) {
             Bandas b = a.lay(main, x);
             if (b == null) { a.reasons.merge(a.why, 1, Integer::sum); continue; }
             b.fits = b.within(e);

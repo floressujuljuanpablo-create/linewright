@@ -949,9 +949,11 @@ public final class Bandas {
         return b;
     }
     boolean within(Espacio e) { BlockPos z = size(); return (e.wide() == 0 || z.getX() <= e.wide()) && (e.deep() == 0 || z.getZ() <= e.deep()) && (e.high() == 0 || z.getY() <= e.high()); }
+    /** Mas alta que esto, llenar los barriles de arriba ya es un problema. */
+    static final int TALL = 14;
+    /** Lo que cuesta armarla: las piezas, el espacio y, si queda muy alta, subir. */
+    double score() { BlockPos z = size(); return put.size() + z.getX() * z.getY() * z.getZ() / 6.0 + 25.0 * Math.max(0, z.getY() - TALL); }
     /** Poco terreno, y de lo que ocupe lo mismo, lo mas bajo. */
-    /** Lo que cuesta armarla: las piezas y el espacio. */
-    double score() { BlockPos z = size(); return put.size() + z.getX() * z.getY() * z.getZ() / 6.0; }
     double cost() { BlockPos z = size(); return z.getX() * z.getZ() * (30.0 + z.getY()); }
     BlockPos size() { int[] b = box(); return new BlockPos(b[3] - b[0] + 1, b[4] + 1, b[5] - b[2] + 1); }
 

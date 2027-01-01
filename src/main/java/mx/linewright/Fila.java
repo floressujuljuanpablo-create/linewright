@@ -665,12 +665,12 @@ final class Fila {
      * Devuelve por donde entra el giro y con que sentido {lugar, sentido}; ways = los sentidos con que puede llegar, el mejor primero.
      */
     private int[] solve(List<Tap> l, int lo, int hi, int[] ways, TreeMap<Integer, Caja> out) {
-        best = Integer.MAX_VALUE; entry = null; looks = 40_000;
+        best = Integer.MAX_VALUE; entry = null; looks = 6_000;
         // Una banda larga se puede mover antes o despues de lo que tiene encima
         List<Tap> late = new ArrayList<>(l);
         late.sort(Comparator.comparingInt((Tap t) -> t.cells[t.cells.length - 1]));
         for (int first = 1; first >= -1; first -= 2) place(l, 0, new TreeMap<>(), Integer.MIN_VALUE, first, lo, hi, ways, out);
-        looks = 40_000;
+        looks = 6_000;
         if (!late.equals(l)) for (int first = 1; first >= -1; first -= 2) place(late, 0, new TreeMap<>(), Integer.MIN_VALUE, first, lo, hi, ways, out);
         return entry;
     }
