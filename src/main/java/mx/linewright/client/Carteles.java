@@ -33,7 +33,7 @@ final class Carteles {
         for (Traza.Barril b : d.barrels()) at.computeIfAbsent(b.pos(), k -> new ArrayList<>()).add(b);
         at.forEach((p, l) -> {
             StringBuilder names = new StringBuilder();
-            for (Traza.Barril b : l) names.append(names.isEmpty() ? "" : ", ").append(b.thing().name().getString());
+            for (Traza.Barril b : l) names.append(names.isEmpty() ? "" : ", ").append(b.label().getString());
             String use = l.get(0).use();
             put(p, "cartel." + use, names.toString(), switch (use) { case "raw", "back" -> "lime"; case "end" -> "yellow"; default -> "light_blue"; }, blocks, data, taken);
         });

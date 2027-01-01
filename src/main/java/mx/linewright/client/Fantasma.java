@@ -365,11 +365,16 @@ final class Fantasma {
 
     /** Que lleva un barril de la linea con bandas; puede llevar varias cosas. */
     static List<Component> barrels(Traza.Dibujo d, BlockPos at) {
-        Map<String, List<Thing>> m = new LinkedHashMap<>();
-        for (Traza.Barril b : d.barrels()) if (b.pos().equals(at)) m.computeIfAbsent(b.use(), k -> new ArrayList<>()).add(b.thing());
+        Map<String, List<Component>> m = new LinkedHashMap<>();
+        for (Traza.Barril b : d.barrels()) if (b.pos().equals(at)) m.computeIfAbsent(b.use(), k -> new ArrayList<>()).add(b.label());
         List<Component> l = new ArrayList<>();
-        m.forEach((k, v) -> l.add(Component.translatable("linewright.barril." + k, names(v))));
+        m.forEach((k, v) -> l.add(Component.translatable("linewright.barril." + k, join(v))));
         return l;
+    }
+    private static Component join(List<Component> l) {
+        var r = Component.empty();
+        for (Component c : new LinkedHashSet<>(l)) r.append(r.getSiblings().isEmpty() ? "" : ", ").append(c);
+        return r;
     }
     static Component names(List<Thing> l) {
         var r = Component.empty();

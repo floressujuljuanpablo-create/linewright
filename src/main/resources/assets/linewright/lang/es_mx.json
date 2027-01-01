@@ -464,7 +464,7 @@
   "linewright.esquema.puntas_bandas": "Puntas de eje para conectar a tu fuente de giro: %s. La del frente mueve las bandas y todas las máquinas conectadas; cada paso por conectar a mano trae la suya.",
   "linewright.esquema.sin_bandas": "No pude unir esta línea con bandas: se guardaron solo las máquinas.",
   "linewright.esquema.mano": "Por conectar a mano, entre sus barriles: %s",
-  "linewright.esquema.resto_bandas": "Llena los barriles del frente con los materiales. Primero se llenan las bandas, así que el resultado tarda en salir. Si las bandas corren al revés, invierte el giro.",
+  "linewright.esquema.resto_bandas": "Llena los barriles de materiales; cada letrero dice qué lleva y cuánto. Primero se llenan las bandas, así que el resultado tarda en salir. Si las bandas corren al revés, invierte el giro.",
   "linewright.esquema.quemadores": "Enciende los quemadores de blaze: esta línea necesita calor.",
   "linewright.esquema.ruedas_canon": "Si usas el esquematicañón, déjalo en el modo con que viene. El que también vacía el aire borra las ruedas grandes.",
   "linewright.guia.abre": "Está cerrada: dale clic para abrirla",

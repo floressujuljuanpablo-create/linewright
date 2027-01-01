@@ -59,6 +59,8 @@ public final class Traza {
     public record Barril(BlockPos pos, Thing thing, String use, long count) {
         /** count = cuanto de eso va aqui; 0 = todo, que es el unico que lo lleva. */
         public Barril(BlockPos pos, Thing thing, String use) { this(pos, thing, use, 0); }
+        /** Con cuanto, si lo mismo va repartido en varios barriles. */
+        public net.minecraft.network.chat.Component label() { return count > 0 ? net.minecraft.network.chat.Component.empty().append(thing.name()).append(" ×" + count) : thing.name(); }
         Barril at(BlockPos p) { return new Barril(p, thing, use, count); }
         Barril as(String u) { return new Barril(pos, thing, u, count); }
     }
