@@ -257,7 +257,7 @@ final class Arbol {
     }
     private static boolean shaft(BlockState s, Direction d) {
         return switch (Traza.id(s)) {
-            case "create:shaft", "create:cogwheel", "create:encased_chain_drive" -> axis(s) == d.getAxis();
+            case "create:shaft", "create:cogwheel", "create:crushing_wheel", "create:encased_chain_drive" -> axis(s) == d.getAxis();
             case "create:gearbox" -> axis(s) != d.getAxis();
             case "create:mechanical_press" -> flat(s).getAxis() == d.getAxis();
             case "create:encased_fan" -> facing(s).getOpposite() == d;

@@ -62,6 +62,7 @@ final class Fila {
         return switch (s.kind) {
             case SAW, FAN -> !keeps;
             case MILL -> s.machine.equals("create:millstone");
+            case WHEELS -> !keeps;
             case DEPOT -> s.machine.equals("create:mechanical_press");
             case BASIN -> s.in.size() < 4;
             case DEPLOYER -> s.in.size() == 2;
@@ -93,6 +94,7 @@ final class Fila {
                 case DEPOT -> press(s, from);
                 case FAN -> fan(s, from);
                 case MILL -> mill(s, from);
+                case WHEELS -> wheels(s, from);
                 case BASIN -> basin(s, from);
                 case DEPLOYER -> deployer(s, from);
                 case CRAFTER -> { if (!crafter(s, from)) return false; }
@@ -275,6 +277,39 @@ final class Fila {
         roofs.add(x);
         open = x++;
         sift(s);
+    }
+    /** Las dos ruedas a los lados de la fila. Muelen igual de rapido muchas piezas que una: entran por tandas. */
+    private void wheels(Bandas.Step s, Bandas.Net from) {
+        Thing raw = s.in.get(0).thing;
+        if (from == null) {
+            x++;
+            b.put(x, 2, 0, "create:smart_chute", "powered", "false");
+            b.data(x, 2, 0, Bandas.only("create:smart_chute", raw));
+            bring(x, 3, 0, s, s.in.get(0), 1);
+        } else {
+            int at = lift(from, null);
+            b.put(at, 1, 0, "minecraft:hopper", "facing", "down");
+            CompoundTag f = Bandas.only("create:funnel", raw);
+            f.putInt("FilterAmount", BATCH); f.putBoolean("UpTo", true);
+            funnel(at + 1, 0, "east", "pushing", f, true);
+            funnel(at + 2, 0, "west", "pulling", null, true);
+            belts.add(new int[]{at + 1, at + 2});
+            x = at + 3;
+        }
+        int at = x;
+        for (int z = -1; z <= 1; z += 2) b.put(at, 1, z, Traza.block(s.machine, "axis", "x"), PlanData.stackOf(ResourceLocation.parse(s.machine)));
+        // El giro llega a la de enfrente, la cruza, y pasa por atras de la tolva a la otra: asi giran al reves una de otra
+        taps.add(new Tap(new int[]{at - 1}, 'U', -1, s.index));
+        b.put(at - 1, 1, -1, "create:gearbox", "axis", "z");
+        b.put(at + 1, 1, -1, "create:gearbox", "axis", "y");
+        b.put(at + 1, 1, 0, "create:shaft", "axis", "z");
+        b.put(at + 1, 1, 1, "create:gearbox", "axis", "y");
+        b.air.add(new BlockPos(at, 1, 0));
+        mark(s, at, 4);
+        fromSaw = fromMill = false; top = false; saw = false;
+        roofs.add(at); roofs.add(at + 1);
+        if (root && last()) { b.put(at, 0, 0, "minecraft:hopper", "facing", "east"); x = at + 1; return; }
+        open = at; x = at + 1;
     }
     /** Lo que sale de mas se aparta de la banda. */
     private void sift(Bandas.Step s) {
@@ -488,6 +523,7 @@ final class Fila {
             return;
         }
         if (s.kind == Bandas.Kind.CRAFTER) { barrel(x, 0, 0, s.node.thing, Bandas.Uso.END); return; }
+        if (s.kind == Bandas.Kind.WHEELS) { barrel(x, 0, 0, s.node.thing, Bandas.Uso.END); return; }
         if (s.kind == Bandas.Kind.MILL) {
             b.put(x - 1, 0, 0, "minecraft:hopper", "facing", "east");
             barrel(x, 0, 0, s.node.thing, Bandas.Uso.END);
