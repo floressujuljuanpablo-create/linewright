@@ -141,29 +141,30 @@ In the space of the line, **Floor and walls** puts the line in a building of sto
 
 ### Plug and play
 
-A new line starts already joined and compact (**Mini**, in the space of the line): one machine for each step, stacked in floors around an item vault. There is little to do by hand:
+A new line starts already joined and compact (**Mini**, in the space of the line): one machine for each step, and each one hands its work straight to the next. There is little to do by hand:
 
-1. Fill the barrels in the row at the front. Each one has a sign with what goes in it, and belts carry it inside.
+1. Fill the barrels. Each one has a sign with what goes in it. In a line with side branches some barrels are higher up, beside the machine that uses them, and the same material can go in several: the sign says how much goes in each one.
 2. Pour water or lava where the signs say. An open trapdoor marks each spot: click through it with the bucket.
 3. Turn the shaft, or choose a power source and let the factory turn itself.
 4. Take the result from its barrel. That one has a sign too.
 
 ![A compact line](docs/mini.png)
 
-- The factory always keeps a few pieces inside, so put in some extra of each material, more if the line has many steps.
+- About one line in thirteen still works around an item vault, with its barrels in a row at the front: most sequenced assemblies, mixtures with a liquid and lines with a step by hand. Those always keep a few pieces inside, so put in some extra of each material, more if the line has many steps.
 - Mechanical arms hand out the ingredients of crafting recipes, big mixtures and sequenced assembly, so a precision mechanism comes out with nothing by hand.
-- What only another kind of machine can make, such as AE2's inscriber or a cooking pot, is asked for ready-made in the front barrels with the other materials, and so are the liquids another step would make. Click its card and pick the recipe if you want its steps drawn.
+- What only another kind of machine can make, such as AE2's inscriber or a cooking pot, is asked for ready-made in the barrels with the other materials, and so are the liquids another step would make. Click its card and pick the recipe if you want its steps drawn.
 - A few steps are still by hand, such as smithing or mechanical crafting larger than 3 × 3 when they make the item you asked for. Their machines go on one side with barrels, and the drawer tells you.
-- It needs brass funnels and threshold switches. The switches stop each material when the vault has enough of it. Placing it by hand, look at each ghost to see its filter and its numbers; the Schematicannon sets them itself.
+- Lines with a vault need brass funnels and threshold switches, which stop each material when the vault has enough of it. Placing any line by hand, look at each ghost to see its filter and its numbers; the Schematicannon sets them itself.
+- A factory keeps working while the barrel of the result has room: items that do not stack fill it with 27.
 - Set the largest height to get fewer floors on more ground.
 
 ### With belts
 
-Choose **With belts** in the space of the line when speed matters more than room: it uses all the machines the line needs, and each material has its own belt, so one that is left over never blocks another.
+Choose **With belts** in the space of the line when speed matters more than room: it uses all the machines the line needs. When one compact line already makes what you asked for, it stays that way. When it does not, you get several side by side on one shaft, or a longer line where each material has its own belt and one that is left over never blocks another.
 
 ![A line with its belts](docs/belts.png)
 
-- It needs a lot more ground. The map shows it before you build, and the size you set still counts. It takes a while to start: the belts fill up first.
+- It needs more ground. The map shows it before you build, and the size you set still counts. It takes a while to start: the belts fill up first.
 - What a step makes besides its product goes to a barrel of its own. Empty it now and then: if it fills up, that step stops.
 - A liquid you bring goes in the tank at the end of its pipe. A liquid made by a step goes by pipe to the next one when it is close enough.
 - If long belts would leave steps by hand that the compact layout can join, the line changes to compact by itself and tells you.
@@ -248,7 +249,7 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 
 **Hacer materia prima:** agrega un generador de piedra, hierro de grava lavada y una granja de árboles que tala y replanta sola, para juntar menos cosas a mano.
 
-**Conectar y listo:** una línea nueva ya empieza unida y compacta (**Mini**, en el espacio de la línea), con una sola máquina por paso, en pisos alrededor de una bóveda. Llena los barriles de la fila del frente: cada uno tiene un cartel con lo que lleva y unas bandas lo meten. Echa agua o lava donde dicen los carteles, gira el eje o elige una fuente de giro, y saca el resultado de su barril. La fábrica siempre guarda unas piezas adentro: mete un poco de más de cada material. Unos brazos mecánicos reparten los ingredientes, así que un mecanismo de precisión sale sin nada a mano. Lo que solo hace otro tipo de máquina, como el inscriptor de AE2 o la olla, y los líquidos que haría otro paso, se piden ya hechos; haz clic en su ficha y elige la receta si quieres ver sus pasos. Quedan a mano unos pocos pasos, como la mesa de herrería o los ensambles de más de 3 × 3 cuando hacen el objeto que pediste: van a un lado con sus barriles y la pantalla te avisa. Pide embudos de latón e interruptores de umbral, que detienen cada material cuando ya hay bastante en la bóveda. Si pones un alto máximo, usa menos pisos y más terreno.
+**Conectar y listo:** una línea nueva ya empieza unida y compacta (**Mini**, en el espacio de la línea), con una sola máquina por paso, y cada una le pasa lo suyo a la siguiente. Llena los barriles: cada uno tiene un cartel con lo que lleva. Si la línea tiene ramas, algunos quedan más arriba, junto a la máquina que los usa, y el mismo material puede ir en varios: el cartel dice cuánto va en cada uno. Echa agua o lava donde dicen los carteles, gira el eje o elige una fuente de giro, y saca el resultado de su barril. Una de cada trece todavía trabaja alrededor de una bóveda, con sus barriles en fila al frente; esas guardan unas piezas adentro: mete un poco de más de cada material. Unos brazos mecánicos reparten los ingredientes, así que un mecanismo de precisión sale sin nada a mano. Lo que solo hace otro tipo de máquina, como el inscriptor de AE2 o la olla, y los líquidos que haría otro paso, se piden ya hechos; haz clic en su ficha y elige la receta si quieres ver sus pasos. Quedan a mano unos pocos pasos, como la mesa de herrería o los ensambles de más de 3 × 3 cuando hacen el objeto que pediste: van a un lado con sus barriles y la pantalla te avisa. Las de bóveda piden embudos de latón e interruptores de umbral, que detienen cada material cuando ya hay bastante en la bóveda. Si pones un alto máximo, usa menos pisos y más terreno.
 
 **Una fábrica que trabaja sola:** en el espacio de la línea hay dos opciones más. **Fuente de giro** pone un motor al frente, ya unido y con los engranes para llegar a la velocidad que elegiste. Cada clic cambia el tipo: ruedas hidráulicas, molino, vapor o motores portátiles. Te dice cómo arrancarlo y cuánto carbón quema. **Mantener en el barril** para la línea cuando el barril del resultado junta la cantidad que escribas y la arranca otra vez cuando falta una cuarta parte. Usa un embrague y un par de enlaces de redstone. Para poner cerca otra fábrica de lo mismo, guarda el esquema otra vez y usa el archivo nuevo: cada archivo trae su propia señal. Si armas las dos a mano, cambia la frecuencia de los enlaces de una.
 
@@ -256,7 +257,7 @@ LGPL-3.0 (see `COPYING.LESSER` and `COPYING`). The bundled Noto Sans font uses t
 
 **Que quepa en tu base:** el último botón de la izquierda abre el espacio de la línea. Escribe lo más que puede ocupar, en bloques: ancho, largo y alto. Lo que dejes vacío no tiene límite. Las máquinas quedan lo más juntas que se pueda, con lugar para pasar, y si hace falta en un segundo piso; el mapa enseña dónde va cada paso. Si no caben, te dice cuánto lugar necesitan. Cuenta máquinas y ejes, y también las bandas, los tubos y la fuente de giro que prendas: deja lugar aparte para lo que pongas tú. Guarda la línea para conservar el tamaño.
 
-**Con bandas:** elígelo en el espacio de la línea cuando importa más la velocidad que el lugar. Usa todas las máquinas que hacen falta y cada material va en su propia banda. Ocupa bastante más y tarda en arrancar porque primero se llenan las bandas. Vacía de vez en cuando los barriles de lo que sale de más: si se llenan, ese paso se detiene. Si con bandas largas quedaran pasos a mano que en compacto sí se unen, la línea se cambia sola a compacta y te avisa.
+**Con bandas:** elígelo en el espacio de la línea cuando importa más la velocidad que el lugar. Usa todas las máquinas que hacen falta: si con una compacta alcanza, se queda así; si no, pone varias juntas en un mismo eje, o una más larga donde cada material va en su propia banda. Ocupa bastante más y tarda en arrancar porque primero se llenan las bandas. Vacía de vez en cuando los barriles de lo que sale de más: si se llenan, ese paso se detiene. Si con bandas largas quedaran pasos a mano que en compacto sí se unen, la línea se cambia sola a compacta y te avisa.
 
 **Recetas que no entiende:** si otro mod trae una receta que Linewright no sabe leer, la mesa te avisa abajo y el panel de ese objeto te dice que falta una forma de hacerlo.
 

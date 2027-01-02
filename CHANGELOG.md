@@ -3,7 +3,7 @@
 ## 2.1.0
 
 - **Much smaller factories.** Each machine now hands its work straight to the next one, with no storage in the middle, and the steps of a side branch sit on top of the machine that uses them. Over 1,595 items, compact lines take less than half the blocks (158 to 70 on average) and lines with normal belts less than a third (324 to 90). A one-step line went from about 69 blocks to 11. It applies to every line by itself; there is nothing to turn on. Lines saved before are drawn with the new layout, so a factory you are still building from the ghost changes shape: finish it from its schematic.
-- The same material can now go in several barrels. Each sign, and the label of the ghost, says how much goes in each one.
+- **Barrels sit beside the machine that uses them,** so in a line with side branches some are higher up, and the same material can go in several. Each sign, and the label of the ghost, says how much goes in each one. The few lines that still work around an item vault (121 of 1,595) keep their row of barrels at the front, and their signs say only the material.
 - Loose machines stand closer together and take a third less ground.
 - **Fixed: the Schematicannon did not put the slot covers on empty crafters,** so a line with them never started until you added them by hand. Now it places them, and asks for them with the other materials.
 - **The ghost factory costs far fewer frames.** Its blocks are prepared once instead of on every frame, and what is out of sight is not drawn.
